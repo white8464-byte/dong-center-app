@@ -1570,12 +1570,32 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     setTimeout(__loadAptsNow, 300);
   }
 
+  let aptMarker=null, aptPulseOverlay=null;
+  function clearAptPin(){
+    try{ if(aptMarker){ aptMarker.setMap(null); aptMarker=null; } }catch{}
+    try{ if(aptPulseOverlay){ aptPulseOverlay.setMap(null); aptPulseOverlay=null; } }catch{}
+  }
+  const origCloseHover=closeHover;
+  closeHover=function(){
+    origCloseHover();
+    clearAptPin();
+  };
   window.__openApt=function(name,lat,lng,road,addr){
     if(!map) return; closeHover();
-    const kUrl=kakaoRouteURL('car',lastSearch,{lat,lng},lastSearchLabel||'출발지',name), nUrl=naverRouteURL('car',lastSearch,{lat,lng},lastSearchLabel||'출발지',name);
+    const numLat=parseFloat(lat), numLng=parseFloat(lng);
+    if(!isFinite(numLat)||!isFinite(numLng)){ toast('좌표 정보가 없는 단지입니다.'); return; }
+    const pos=new kakao.maps.LatLng(numLat,numLng);
+    const kUrl=kakaoRouteURL('car',lastSearch,{lat:numLat,lng:numLng},lastSearchLabel||'출발지',name), nUrl=naverRouteURL('car',lastSearch,{lat:numLat,lng:numLng},lastSearchLabel||'출발지',name);
     const html=`<div style="max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="aptCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${road?`<div>도로명: ${escHtml(road)}</div>`:''}${addr?`<div>지번: ${escHtml(addr)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="aptSearchHere" class="iconbtn" style="color:#2563eb">여기로 검색</button></div></div>`;
-    hoverOverlay=new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(lat,lng),content:html,yAnchor:1.05,xAnchor:0.5,zIndex:10000}); hoverOverlay.setMap(map); if(typeof revealMap==='function') revealMap(); try{ map.relayout(); }catch{} map.setCenter(new kakao.maps.LatLng(lat,lng)); map.setLevel(4); setTimeout(()=>{ try{ map.relayout(); map.panTo(new kakao.maps.LatLng(lat,lng)); }catch{} }, 120);
-    setTimeout(()=>{ document.getElementById('aptCardClose')?.addEventListener('click',closeHover); document.getElementById('aptSearchHere')?.addEventListener('click',async()=>{ lastSearch={lat,lng}; lastSearchLabel=name; document.getElementById('echoRoad').textContent=road||'-'; document.getElementById('echoJibun').textContent=addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); }); },0);
+    clearAptPin();
+    aptMarker=new kakao.maps.Marker({position:pos,map,title:name||'',zIndex:9998});
+    if(typeof makePulseMarker==='function'){ aptPulseOverlay=makePulseMarker(numLat,numLng,name||'아파트'); aptPulseOverlay.setMap(map); }
+    hoverOverlay=new kakao.maps.CustomOverlay({position:pos,content:html,yAnchor:1.05,xAnchor:0.5,zIndex:10000}); hoverOverlay.setMap(map);
+    if(typeof revealMap==='function') revealMap();
+    try{ map.relayout(); }catch{}
+    map.setCenter(pos); map.setLevel(4);
+    setTimeout(()=>{ try{ map.relayout(); map.panTo(pos); }catch{} }, 120);
+    setTimeout(()=>{ document.getElementById('aptCardClose')?.addEventListener('click',closeHover); document.getElementById('aptSearchHere')?.addEventListener('click',async()=>{ lastSearch={lat:numLat,lng:numLng}; lastSearchLabel=name; document.getElementById('echoRoad').textContent=road||'-'; document.getElementById('echoJibun').textContent=addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); }); },0);
   };
 
   async function loadMyRestaurants(dong){

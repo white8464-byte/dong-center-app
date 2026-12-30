@@ -29,3 +29,4 @@
 - v1.1.28: `server.js` `/api/apartments-in-bounds`의 `return const __geom` 문법 오류 수정
 - v1.1.29: `/api/apartments-in-bounds`에서 `[]`로 덮어쓰던 버그 제거 및 응답 구조(`{ ok, source, count, items }`) 복구
 - v1.1.30: `/api/apartments-in-bounds`에 폴리곤 우선 + `coord2regioncode` 행정동 코드 검증(타 행정동 제외 및 경계선 단지 구제) 적용
+- v1.1.31: 관할 아파트 클릭 시 지도 마커 + 펄스 오버레이 표시 및 닫기 시 정리 추가
