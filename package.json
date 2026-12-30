@@ -1,10 +1,11 @@
 {
   "name": "dong-center-app",
-  "version": "1.0.0",
-  "description": "전국 관할 행정복지센터 및 아파트 검색 앱",
+  "version": "6.4.2",
+  "description": "행정동 경계·관할 아파트·주요시설 지도 서버 (v6.4.2)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node --check server.js"
   },
   "dependencies": {
     "axios": "^1.6.0",

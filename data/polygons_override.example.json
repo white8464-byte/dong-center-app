@@ -1,39 +1,6 @@
 {
-  "type": "FeatureCollection",
-  "features": [
-    {
-      "type": "Feature",
-      "properties": {
-        "adm_cd": "2714065000",
-        "adm_nm": "대구광역시 동구 혁신동"
-      },
-      "geometry": {
-        "type": "Polygon",
-        "coordinates": [
-          [
-            [
-              128.71,
-              35.87
-            ],
-            [
-              128.74,
-              35.87
-            ],
-            [
-              128.74,
-              35.89
-            ],
-            [
-              128.71,
-              35.89
-            ],
-            [
-              128.71,
-              35.87
-            ]
-          ]
-        ]
-      }
-    }
-  ]
+  "대구광역시": {
+    "type": "FeatureCollection",
+    "features": []
+  }
 }
