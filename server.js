@@ -1,8 +1,9 @@
-/* === server.js (v6.6.0, 2026-12-30) ===
+/* === server.js (v6.6.3) ===
    1) 간편 워크스페이스 인증 (/api/auth): 개인정보 없이 임의 아이디 + 비밀번호 (신규 자동생성 / 기존 검증)
-   2) 즐겨찾기 (/api/favorites): 개인 전용(ownerId 기준 분리), '전체 공용' 제외
+   2) 즐겨찾기 (/api/favorites): 개인 전용(ownerId 기준 분리)
    3) 맛집 (/api/restaurants): 개인 전용(ownerId 기준 분리) 및 비밀번호 해시 저장
-   4) __KAKAO_JS_KEY__ 치환 보장
+   4) 건의 관리 (/api/feedback): 등록, 관리자 조회, 상태/답변 수정(PATCH), 삭제(DELETE)
+   5) __KAKAO_JS_KEY__ 치환 보장
 */
 
 const express = require('express');
@@ -40,7 +41,7 @@ function hashPw(pw, salt){
 }
 function verifyPw(pw, stored){
   if (!stored) return false;
-  if (!stored.includes('$')) return stored === String(pw); // 구 평문 호환
+  if (!stored.includes('$')) return stored === String(pw);
   const [salt, h] = stored.split('$');
   const test = crypto.createHash('sha256').update(salt + ':' + String(pw)).digest('hex');
   return test === h;
@@ -99,8 +100,14 @@ if(CENTERS_SOURCE_URL && REFRESH_INTERVAL_MINUTES>0){
   setInterval(async()=>{ await fetchCentersFromRemote(); }, REFRESH_INTERVAL_MINUTES*60*1000);
 }
 
+function isAdminAuthorized(req){
+  const secret = ADMIN_TOKEN || '1234';
+  const token = String(req.query.token || req.headers['x-admin-token'] || req.body?.token || '').trim();
+  return token === secret;
+}
+
 app.get('/admin/refresh-centers', async (req,res)=>{
-  if(ADMIN_TOKEN && req.query.token!==ADMIN_TOKEN) return res.status(403).json({ok:false,error:'forbidden'});
+  if(!isAdminAuthorized(req)) return res.status(403).json({ok:false,error:'forbidden'});
   const r=await fetchCentersFromRemote();
   res.json({ok:r.ok, ...r, at:new Date().toISOString()});
 });
@@ -283,8 +290,64 @@ app.delete('/api/restaurants/:id', (req, res) => {
 /* -------------------- 건의 API -------------------- */
 const FB_JSON = path.join(DATA_DIR, 'feedback.json');
 if (!fs.existsSync(FB_JSON)) fs.writeFileSync(FB_JSON, '[]', 'utf8');
-app.post('/api/feedback', (req,res)=>{ try{ const {author, content}=req.body; if(!content) return res.status(400).json({error:'bad'}); const data=JSON.parse(fs.readFileSync(FB_JSON,'utf8')); data.push({id:Date.now().toString(), author:author||'익명', content, date:new Date().toISOString()}); fs.writeFileSync(FB_JSON,JSON.stringify(data,null,2),'utf8'); res.json({ok:true}); }catch(e){ res.status(500).json({error:e.message}); }});
-app.get('/api/feedback', (req,res)=>{ const secret = ADMIN_TOKEN || '1234'; if(req.query.token!==secret) return res.status(403).json({error:'forbidden'}); try{ res.json(JSON.parse(fs.readFileSync(FB_JSON,'utf8'))); }catch(e){ res.status(500).json({error:e.message}); }});
+
+function readFeedback(){
+  try{
+    const parsed = safeParseJSON(fs.readFileSync(FB_JSON, 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+  }catch{ return []; }
+}
+
+app.post('/api/feedback', (req,res)=>{
+  try{
+    const {author, content}=req.body || {};
+    if(!String(content||'').trim()) return res.status(400).json({error:'bad'});
+    const data = readFeedback();
+    const item = {
+      id: Date.now().toString() + '_' + Math.random().toString(36).slice(2,5),
+      author: String(author || '익명').trim(),
+      content: String(content).trim(),
+      status: '접수',
+      reply: '',
+      date: new Date().toISOString()
+    };
+    data.push(item);
+    fs.writeFileSync(FB_JSON, JSON.stringify(data, null, 2), 'utf8');
+    res.json({ ok:true, item });
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
+
+app.get('/api/feedback', (req,res)=>{
+  if(!isAdminAuthorized(req)) return res.status(403).json({error:'forbidden'});
+  try{ res.json(readFeedback()); }catch(e){ res.status(500).json({error:e.message}); }
+});
+
+app.patch('/api/feedback/:id', (req,res)=>{
+  if(!isAdminAuthorized(req)) return res.status(403).json({error:'forbidden'});
+  try{
+    const data = readFeedback();
+    const idx = data.findIndex(x=>x.id === req.params.id);
+    if(idx === -1) return res.status(404).json({error:'not_found'});
+    if(req.body?.status !== undefined) data[idx].status = String(req.body.status).trim();
+    if(req.body?.reply !== undefined) data[idx].reply = String(req.body.reply).trim();
+    if(req.body?.content !== undefined) data[idx].content = String(req.body.content).trim();
+    data[idx].updatedAt = new Date().toISOString();
+    fs.writeFileSync(FB_JSON, JSON.stringify(data, null, 2), 'utf8');
+    res.json({ ok:true, item:data[idx] });
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
+
+app.delete('/api/feedback/:id', (req,res)=>{
+  if(!isAdminAuthorized(req)) return res.status(403).json({error:'forbidden'});
+  try{
+    const data = readFeedback();
+    const idx = data.findIndex(x=>x.id === req.params.id);
+    if(idx === -1) return res.status(404).json({error:'not_found'});
+    data.splice(idx, 1);
+    fs.writeFileSync(FB_JSON, JSON.stringify(data, null, 2), 'utf8');
+    res.json({ ok:true });
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
 
 /* -------------------- Kakao REST 프록시 -------------------- */
 const kakao = axios.create({
@@ -294,7 +357,7 @@ const kakao = axios.create({
 });
 
 app.get('/api/health', (req,res)=>res.json({ok:true}));
-app.get('/api/version', (req,res)=>res.json({version:'v6.6.0',updatedAt:'2026-12-30'}));
+app.get('/api/version', (req,res)=>res.json({version:'v6.6.3',updatedAt:'2026-12-30'}));
 
 app.get('/api/geocode', async (req,res) => {
   try {
@@ -407,9 +470,9 @@ app.get(['/', '/index.html'], (req, res) => {
 
 app.use(express.static(PUBLIC_DIR));
 
-app.get('/version', (req, res) => res.json({ version:'v6.6.0', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
+app.get('/version', (req, res) => res.json({ version:'v6.6.3', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log('[OK] v6.6.0 on http://localhost:' + PORT);
+  console.log('[OK] v6.6.3 on http://localhost:' + PORT);
   console.log('[*] REST KEY:', (REST_KEY ? 'OK' : 'MISSING'), '| JS KEY:', (JS_KEY ? 'OK' : 'MISSING'), '| centers:', CENTER_DB.length);
 });
