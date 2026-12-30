@@ -508,8 +508,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   function kmDist(a, b){ return Math.hypot((a.lat - b.lat) * 111, (a.lng - b.lng) * 88); }
 
   const savedId = (localStorage.getItem('dc_saved_id') || '').trim().toLowerCase();
-  const autoLoginEnabled = localStorage.getItem('dc_auto_login') === '1';
-  const savedCred = autoLoginEnabled ? localStorage.getItem('dc_saved_cred') : '';
+  let savePwEnabled = localStorage.getItem('dc_save_pw') === '1';
+  const savedCred = savePwEnabled ? (localStorage.getItem('dc_saved_pw') || localStorage.getItem('dc_saved_cred') || '') : '';
   let currentUser = (localStorage.getItem('dc_user') || '').trim().toLowerCase();
   let isAdminMode = sessionStorage.getItem('dc_admin_mode') === '1';
   let adminToken = sessionStorage.getItem('dc_admin_token') || '';
@@ -1710,7 +1710,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(saveIdChk) saveIdChk.checked = Boolean(savedId);
     if(savePwChk) savePwChk.checked = savePwEnabled;
     if(savedId && !document.getElementById('loginId').value) document.getElementById('loginId').value = savedId;
-    if(autoLoginEnabled && savedCred && !document.getElementById('loginPw').value){
+    if(savePwEnabled && savedCred && !document.getElementById('loginPw').value){
       try{ document.getElementById('loginPw').value = atob(savedCred); }catch{}
     }
     const doAuth = async (mode)=>{
