@@ -261,6 +261,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           </div>
         </span>
         <button id="noticeBtn" class="smallpill">공지·안내</button>
+        <button id="acctManageBtn" class="smallpill" style="background:#f8fafc;color:#0f172a;border-color:#cbd5e1">계정관리</button>
         <button id="userBtn" class="smallpill">로그인</button>
         <button id="logoutBtn" class="smallpill" style="display:none;background:#fff;color:#dc2626;border-color:#fecaca">로그아웃</button>
       </div>
@@ -2491,25 +2492,35 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(it.jibunAddr && jibunEl) jibunEl.textContent = it.jibunAddr;
   }
   function renderJusoBox(items){
+    const srchPanel = document.getElementById('srchPanel');
     const topBar = document.querySelector('.top');
-    if(!topBar) return;
     let box = document.getElementById('jusoOfficialBox');
     if(!box){
       box = document.createElement('div');
       box.id = 'jusoOfficialBox';
-      box.style.cssText = 'position:relative;z-index:1500;margin:4px 0 0;padding:7px 10px;border:1px solid #bfdbfe;background:#f8fafc;border-radius:10px;font-size:12px;color:#0f172a;max-height:148px;overflow:auto';
-      topBar.appendChild(box);
+      box.style.cssText = 'margin:8px 0 4px;padding:8px 10px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;font-size:12px;color:#0f172a;max-height:132px;overflow:auto';
+    }
+    if(srchPanel && srchPanel.offsetParent !== null){
+      srchPanel.prepend(box);
+    } else if(topBar){
+      box.style.position = 'fixed';
+      box.style.top = (topBar.getBoundingClientRect().bottom + 6) + 'px';
+      box.style.left = '14px';
+      box.style.right = '14px';
+      box.style.zIndex = '2050';
+      box.style.boxShadow = '0 8px 24px rgba(15,23,42,.12)';
+      document.body.appendChild(box);
     }
     const top = items[0];
     syncEchoFromJuso(top);
     const rows = items.slice(0, 4).map((it, idx) => {
       const label = it.roadAddr || it.jibunAddr || '';
       const bldg = it.bdNm ? ` <b style="color:#1e3a8a">${it.bdNm}</b>` : ' <span style="color:#64748b">(건물명 미등록)</span>';
-      return `<button type="button" data-juso-idx="${idx}" style="display:block;width:100%;text-align:left;padding:4px 7px;margin-top:3px;border:1px solid ${idx===0?'#93c5fd':'#e2e8f0'};background:${idx===0?'#eff6ff':'#fff'};border-radius:7px;cursor:pointer;font-size:11.5px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}${bldg}</button>`;
+      return `<button type="button" data-juso-idx="${idx}" style="display:block;width:100%;text-align:left;padding:4px 7px;margin-top:3px;border:1px solid ${idx===0?'#93c5fd':'#e2e8f0'};background:${idx===0?'#dbeafe':'#fff'};border-radius:7px;cursor:pointer;font-size:11.5px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}${bldg}</button>`;
     }).join('');
     box.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-        <span style="font-weight:700;color:#1d4ed8">juso.go.kr 후보 (${items.length}건)</span>
+        <span style="font-weight:700;color:#1d4ed8">juso.go.kr 건물·주소 (${items.length}건)</span>
         <div style="display:flex;align-items:center;gap:6px">
           <span style="font-size:11px;color:#475569">${top.zipNo ? '우편 ' + top.zipNo : ''}</span>
           <button type="button" id="jusoBoxCloseBtn" style="border:0;background:none;color:#475569;cursor:pointer;font-size:12px">✕</button>
@@ -2543,9 +2554,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const inp = document.getElementById('addr') || document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
     const btn = document.getElementById('search') || document.querySelector('#searchBtn, #addrSearchBtn');
     if(btn && inp){
-      btn.addEventListener('click', () => setTimeout(() => window.__syncJusoForQuery(inp.value), 200), true);
+      btn.addEventListener('click', () => setTimeout(() => window.__syncJusoForQuery(inp.value), 220), true);
       inp.addEventListener('keydown', (e) => {
-        if(e.key === 'Enter') setTimeout(() => window.__syncJusoForQuery(inp.value), 200);
+        if(e.key === 'Enter') setTimeout(() => window.__syncJusoForQuery(inp.value), 220);
       }, true);
     }
   });
@@ -2580,6 +2591,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const acctFromLogin = document.getElementById('openAcctFromLoginBtn');
     if(acctFromLogin){
       acctFromLogin.addEventListener('click', () => {
+        document.getElementById('acctModalMask')?.classList.add('show');
+        document.getElementById('acctModal')?.classList.add('show');
+      });
+    }
+    const acctBtn = document.getElementById('acctManageBtn');
+    if(acctBtn){
+      acctBtn.addEventListener('click', () => {
         document.getElementById('acctModalMask')?.classList.add('show');
         document.getElementById('acctModal')?.classList.add('show');
       });
