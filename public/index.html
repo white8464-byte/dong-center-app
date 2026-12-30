@@ -1978,7 +1978,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const u = inp?.value.trim(); if (!u) return;
       neImages.push(u); inp.value = ''; rerenderNeImgs();
     });
-    document.getElementById('noticeBtn')?.addEventListener('click',openNoticeView);
+    // noticeBtn is handled by unified notice board (#nbModal)
     document.getElementById('adminNoticeBtn')?.addEventListener('click',openNoticeEditor);
     document.getElementById('noticeOpenAdminBtn')?.addEventListener('click',openNoticeEditor);
     document.getElementById('noticeModalClose')?.addEventListener('click',closeN);
@@ -2124,11 +2124,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 })();
 
   /* === 통합 공지·안내 게시판 (누구나 열람, 관리자만 작성/수정/삭제) === */
-  document.addEventListener('click', function(ev){
+  window.addEventListener('click', function(ev){
     const btn = ev.target && ev.target.closest ? ev.target.closest('#noticeBtn') : null;
     if(!btn) return;
     ev.preventDefault();
-    ev.stopImmediatePropagation();
+    ev.stopPropagation();
     if(typeof window.__openNoticeBoard === 'function'){
       window.__openNoticeBoard(false);
     }
@@ -2311,8 +2311,12 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const mask = document.getElementById('nbMask');
       curIdx = 0;
       render();
-      mask.style.display = 'block';
-      m.style.display = 'block';
+      const legacyMask = document.getElementById('noticeModalMask');
+      const legacyModal = document.getElementById('noticeModal');
+      if (legacyMask) legacyMask.style.display = 'none';
+      if (legacyModal) legacyModal.style.display = 'none';
+      mask.style.cssText = 'display:block;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:29500;pointer-events:auto;';
+      m.style.cssText = 'display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:86vh;overflow-y:auto;background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.28);z-index:29600;padding:20px;pointer-events:auto;';
     };
 
     const bindNoticeBtnNow = () => {
