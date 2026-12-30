@@ -986,15 +986,44 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       if(polygons[n]){ polygons[n].setOptions({strokeColor:pick.stroke,fillColor:pick.fill,strokeWeight:3,strokeStyle:'shortdash',fillOpacity:0.42,zIndex:2}); polygonMeta[n].stroke=pick.stroke; polygonMeta[n].fill=pick.fill; }
     }
   }
-  async function ensurePolygonsFor(sido,sigungu){
+  function pointInRawGeometry(lat,lng,geom){
+    if(!geom||!geom.coordinates) return false;
+    const inRing=(ring)=>{
+      let inside=false;
+      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+        if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/((yj-yi)||1e-12)+xi)) inside=!inside;
+      }
+      return inside;
+    };
+    if(geom.type==='Polygon') return geom.coordinates.some(inRing);
+    if(geom.type==='MultiPolygon') return geom.coordinates.some(poly=>poly.some(inRing));
+    return false;
+  }
+  async function ensurePolygonsFor(sido,sigungu,targetPt){
     if(polygonMeta.__sido===sido&&polygonMeta.__sigungu===sigungu) return true;
     const geo=await loadSidoGeojson(sido); if(!geo){ toast('행정동 경계 로드 실패'); return false; }
     cleanPolygons();
-    const prefix=sigungu?(sido+' '+sigungu+' '):(sido+' ');
-    const feats=geo.features.filter(f=>String(f.properties?.adm_nm||'').startsWith(prefix));
+    const sidoPrefix=sido+' ';
+    const fullPrefix=sigungu?(sido+' '+sigungu+' '):sidoPrefix;
+    let feats=geo.features.filter(f=>String(f.properties?.adm_nm||'').startsWith(fullPrefix));
+    let usedPrefix=fullPrefix;
+    if(!feats.length&&sigungu){
+      usedPrefix=sidoPrefix;
+      let sigunguCode='';
+      if(targetPt&&isFinite(targetPt.lat)&&isFinite(targetPt.lng)){
+        const hit=geo.features.find(f=>pointInRawGeometry(targetPt.lat,targetPt.lng,f.geometry));
+        if(hit&&hit.properties?.adm_cd) sigunguCode=String(hit.properties.adm_cd).slice(0,5);
+      }
+      if(sigunguCode){
+        feats=geo.features.filter(f=>String(f.properties?.adm_cd||'').startsWith(sigunguCode));
+      }else{
+        feats=geo.features.filter(f=>String(f.properties?.adm_nm||'').startsWith(sidoPrefix));
+      }
+    }
     boundsAll=new kakao.maps.LatLngBounds(); const names=[];
     for(const feat of feats){
-      const name=String(feat.properties.adm_nm).replace(prefix,''); names.push(name);
+      const name=String(feat.properties.adm_nm||'').replace(usedPrefix,'').trim(); names.push(name);
       const paths=[]; const toPath=ring=>ring.map(c=>new kakao.maps.LatLng(c[1],c[0]));
       if(feat.geometry.type==='Polygon') for(const ring of feat.geometry.coordinates) paths.push(toPath(ring));
       else if(feat.geometry.type==='MultiPolygon') for(const poly of feat.geometry.coordinates) for(const ring of poly) paths.push(toPath(ring));
@@ -1196,7 +1225,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   async function findDongAndShow(start){
     const r=await restCoord2Region(start.lat,start.lng); if(!r?.region_1depth_name){ toast('행정구역 판정 실패'); return; }
     const sido=r.region_1depth_name,sigungu=r.region_2depth_name||''; let dong=(r.region_type==='H'&&r.region_3depth_name)?r.region_3depth_name:null;
-    await ensurePolygonsFor(sido,sigungu);
+    await ensurePolygonsFor(sido,sigungu,start);
     if(!dong){ for(const name in polygonMeta){ if(name==='__sido'||name==='__sigungu') continue; if(polygonMeta[name]&&pointInPolygon(start.lat,start.lng,polygonMeta[name].paths)){ dong=name; break; } } }
     if(!dong){ toast('행정동 판정 실패'); return; }
     await showInfoByDong({sido,sigungu,dong},start);
