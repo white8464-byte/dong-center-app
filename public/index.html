@@ -214,19 +214,22 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       <button id="voiceBtn" class="btn" title="음성검색">음성</button>
       <button id="search" class="btn primary">검색</button>
       <button id="btnMyLoc" class="btn">현재위치</button>
-      <span class="dropdown-wrap" id="gpsMenuWrap">
-        <button id="gpsMenuBtn" class="btn">현재위치 길안내 ▾</button>
-        <div id="gpsMenu" class="dropdown-menu left" style="min-width:240px">
+      <button id="btnAddrToCenter" class="btn">관할센터</button>
+      <span class="dropdown-wrap" id="moreMenuWrap">
+        <button id="moreMenuBtn" class="btn">도구 ▾</button>
+        <div id="moreMenu" class="dropdown-menu left" style="min-width:240px">
           <div class="dm-body">
             <div class="dm-item" id="actToInputAddress">내 위치 → 검색한 주소</div>
             <div class="dm-item" id="actToInputCenter">내 위치 → 검색주소 관할센터</div>
             <div class="dm-item" id="actToNearestCenter">내 위치 → 가까운 행정복지센터</div>
+            <div class="dm-sep" style="height:1px;background:#e5e7eb;margin:4px 0"></div>
+            <div class="dm-item" id="menuFeedbackItem">건의 보내기</div>
+            <div class="dm-item" id="menuResetItem">화면 초기화</div>
           </div>
         </div>
       </span>
-      <button id="btnAddrToCenter" class="btn">검색→관할센터</button>
-      <button id="resetView" class="btn">초기화</button>
-      <button id="feedbackBtn" class="btn">건의</button>
+      <button id="feedbackBtn" class="btn" style="display:none">건의</button>
+      <button id="resetView" class="btn" style="display:none">초기화</button>
       <button id="aboutBtn" class="btn" style="display:none">안내</button>
     </div>
 
@@ -257,7 +260,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           </div>
         </span>
         <button id="noticeBtn" class="smallpill">공지·안내</button>
-        <button id="acctManageBtn" class="smallpill" style="display:none">계정관리</button>
         <button id="userBtn" class="smallpill">로그인</button>
         <button id="logoutBtn" class="smallpill" style="display:none;background:#fff;color:#dc2626;border-color:#fecaca">로그아웃</button>
       </div>
@@ -277,7 +279,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         <input id="loginPw" type="password" placeholder="비밀번호 입력" autocomplete="current-password">
       </div>
       <div class="hint">
-        <b>공용 계정 안내:</b> 팀·창구 공용 아이디로 생성해 두면 구성원이 같은 비밀번호로 접속할 수 있습니다. 이미 등록된 아이디는 중복 생성되지 않으며, <b>계정관리</b>에서 비밀번호 변경 및 삭제가 가능합니다.
+        <b>공용 계정 안내:</b> 팀·창구 공용 아이디로 생성해 두면 구성원이 같은 비밀번호로 접속할 수 있습니다. 이미 등록된 아이디는 중복 생성되지 않으며, 로그인 후 <button type="button" id="openAcctFromLoginBtn" style="background:none;border:0;padding:0;color:#1d4ed8;text-decoration:underline;cursor:pointer;font:inherit">계정관리</button>에서 비밀번호 변경 및 삭제가 가능합니다.
       </div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:#334155">
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="chkSaveId"> 아이디 저장</label>
@@ -593,7 +595,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   function closeHover(){ hoverSeq++; if(hoverOverlay){ try{ hoverOverlay.setMap(null); }catch{} hoverOverlay = null; } }
   function updateUserUI(){
-    const ub = document.getElementById('userBtn'); if(ub) ub.textContent = currentUser ? `${currentUser}${isAdminMode?' · 관리자':''} (전환)` : '로그인';
+    const ub = document.getElementById('userBtn'); if(ub) ub.textContent = currentUser ? `${currentUser}${isAdminMode?' · 관리자':''}` : '로그인';
     const lo = document.getElementById('logoutBtn'); if(lo) lo.style.display = currentUser ? 'inline-flex' : 'none';
     const am = document.getElementById('acctManageBtn'); if(am) am.style.display = currentUser ? 'inline-flex' : 'none';
     const an = document.getElementById('adminNoticeBtn'); if(an) an.style.display = isAdminMode ? 'inline-flex' : 'none';
@@ -2473,7 +2475,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const q = String(query || '').trim();
     if(!q || q.length < 2) return null;
     try{
-      const r = await fetch('/api/juso/search?keyword=' + encodeURIComponent(q) + '&size=5');
+      const r = await fetch('/api/juso/search?keyword=' + encodeURIComponent(q) + '&size=6');
       if(!r.ok) return null;
       const j = await r.json();
       if(!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return null;
@@ -2481,31 +2483,44 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     }catch{ return null; }
   }
   function renderJusoBox(items){
-    const wrap = document.getElementById('wrap');
-    if(!wrap) return;
+    const topBar = document.querySelector('.top');
+    if(!topBar) return;
     let box = document.getElementById('jusoOfficialBox');
     if(!box){
       box = document.createElement('div');
       box.id = 'jusoOfficialBox';
-      box.style.cssText = 'margin:8px 0;padding:10px 12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;font-size:12px;color:#0f172a';
-      const panel = document.querySelector('#infoPanel, .info-panel, #centerInfo, .detail-panel, #wrap');
-      if(panel && panel !== wrap) panel.prepend(box);
-      else wrap.appendChild(box);
+      box.style.cssText = 'margin:6px 0 2px;padding:8px 10px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;font-size:12px;color:#0f172a';
+      topBar.appendChild(box);
     }
     const top = items[0];
-    const others = items.slice(1, 4).map(it =>
-      `<div style="margin-top:4px;color:#334155">• ${it.roadAddr || it.jibunAddr}${it.bdNm ? ' <b>(' + it.bdNm + ')</b>' : ''}</div>`
-    ).join('');
+    const rows = items.slice(0, 5).map((it, idx) => {
+      const label = it.roadAddr || it.jibunAddr || '';
+      const bldg = it.bdNm ? ` <b style="color:#1e3a8a">${it.bdNm}</b>` : ' <span style="color:#64748b">(건물명 미등록)</span>';
+      return `<button type="button" data-juso-idx="${idx}" style="display:block;width:100%;text-align:left;padding:5px 7px;margin-top:4px;border:1px solid ${idx===0?'#93c5fd':'#dbeafe'};background:${idx===0?'#dbeafe':'#fff'};border-radius:7px;cursor:pointer;font-size:11.5px;color:#0f172a">${label}${bldg}</button>`;
+    }).join('');
     box.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
-        <b style="color:#1d4ed8">juso.go.kr 공식 주소·건물 기준</b>
-        <span style="font-size:11px;color:#475569">${top.zipNo ? '우편번호 ' + top.zipNo : ''}</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+        <b style="color:#1d4ed8">juso.go.kr 건물·주소 후보 (${items.length}건)</b>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-size:11px;color:#475569">${top.zipNo ? '우편 ' + top.zipNo : ''}</span>
+          <button type="button" id="jusoBoxCloseBtn" style="border:0;background:none;color:#475569;cursor:pointer;font-size:12px">✕</button>
+        </div>
       </div>
-      <div><b>도로명:</b> ${top.roadAddr || '-'}</div>
-      <div><b>지번:</b> ${top.jibunAddr || '-'}</div>
-      <div><b>건물명:</b> ${top.bdNm || '미등록/단독'} ${top.detBdNmList ? '(' + top.detBdNmList + ')' : ''}</div>
-      ${others ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #93c5fd">${others}</div>` : ''}
+      ${rows}
     `;
+    box.querySelector('#jusoBoxCloseBtn')?.addEventListener('click', () => box.remove());
+    box.querySelectorAll('[data-juso-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const it = items[Number(btn.dataset.jusoIdx)];
+        if(!it) return;
+        const inp = document.getElementById('addr') || document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
+        if(inp){
+          inp.value = it.roadAddr || it.jibunAddr;
+          inp.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        document.getElementById('search')?.click();
+      });
+    });
   }
   window.__syncJusoForQuery = async function(q){
     const clean = String(q || '').trim();
@@ -2515,13 +2530,43 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(items) renderJusoBox(items);
   };
   document.addEventListener('DOMContentLoaded', () => {
-    const inp = document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
-    const btn = document.querySelector('#searchBtn, #addrSearchBtn');
+    const inp = document.getElementById('addr') || document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
+    const btn = document.getElementById('search') || document.querySelector('#searchBtn, #addrSearchBtn');
     if(btn && inp){
-      btn.addEventListener('click', () => setTimeout(() => window.__syncJusoForQuery(inp.value), 250), true);
+      btn.addEventListener('click', () => setTimeout(() => window.__syncJusoForQuery(inp.value), 200), true);
       inp.addEventListener('keydown', (e) => {
-        if(e.key === 'Enter') setTimeout(() => window.__syncJusoForQuery(inp.value), 250);
+        if(e.key === 'Enter') setTimeout(() => window.__syncJusoForQuery(inp.value), 200);
       }, true);
+    }
+  });
+})();</script>
+
+
+<script>
+(function wireCompactToolbar(){
+  document.addEventListener('DOMContentLoaded', () => {
+    const moreBtn = document.getElementById('moreMenuBtn');
+    const moreMenu = document.getElementById('moreMenu');
+    if(moreBtn && moreMenu){
+      moreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        moreMenu.classList.toggle('open');
+      });
+      document.addEventListener('click', () => moreMenu.classList.remove('open'));
+    }
+    const bindClick = (id, targetId) => {
+      const el = document.getElementById(id);
+      const tgt = document.getElementById(targetId);
+      if(el && tgt) el.addEventListener('click', () => { moreMenu?.classList.remove('open'); tgt.click(); });
+    };
+    bindClick('menuFeedbackItem', 'feedbackBtn');
+    bindClick('menuResetItem', 'resetView');
+    const acctFromLogin = document.getElementById('openAcctFromLoginBtn');
+    if(acctFromLogin){
+      acctFromLogin.addEventListener('click', () => {
+        document.getElementById('acctModalMask')?.classList.add('show');
+        document.getElementById('acctModal')?.classList.add('show');
+      });
     }
   });
 })();
