@@ -1238,6 +1238,51 @@ setInterval(() => { refreshApartments(false); }, 12 * 60 * 60 * 1000);
 
 
 // 공식 행정동 폴리곤 영역(rect) 격자 분할 검색 + 폴리곤 내부 필터링 (법정동/행정동 불일치 & 45건 제한 해결)
+
+function pointInRing(lng, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1];
+    const xj = ring[j][0], yj = ring[j][1];
+    const intersect = ((yi > lat) !== (yj > lat)) &&
+      (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+function pointInGeometry(lng, lat, geom) {
+  if (!geom) return false;
+  if (geom.type === 'Polygon') {
+    const rings = geom.coordinates || [];
+    if (!rings.length || !pointInRing(lng, lat, rings[0])) return false;
+    for (let i = 1; i < rings.length; i++) {
+      if (pointInRing(lng, lat, rings[i])) return false;
+    }
+    return true;
+  }
+  if (geom.type === 'MultiPolygon') {
+    return (geom.coordinates || []).some(poly => pointInGeometry(lng, lat, { type: 'Polygon', coordinates: poly }));
+  }
+  return false;
+}
+function findAdmGeometry(sido, admCd) {
+  const safeSido = String(sido || '').replace(/[^가-힣a-zA-Z0-9_-]/g, '');
+  const fp = path.join(GEOJSON_DIR, safeSido + '.geojson');
+  if (!safeSido || !fs.existsSync(fp)) return null;
+  const gj = safeParseJSON(fs.readFileSync(fp, 'utf8'));
+  const feats = Array.isArray(gj?.features) ? gj.features : [];
+  const normAdm = String(admCd || '').trim();
+  if (normAdm) {
+    const hit = feats.find(f => {
+      const p = f?.properties || {};
+      const code = String(p.adm_cd || p.ADM_CD || p.code || p.EMD_CD || p.SIG_CD || '').trim();
+      return code && code === normAdm;
+    });
+    if (hit?.geometry) return hit.geometry;
+  }
+  return null;
+}
+
 app.get('/api/apartments-in-bounds', async (req, res) => {
   try {
     const sido = String(req.query.sido || '').trim();
@@ -1298,7 +1343,18 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
     }
 
     collected.sort((a, b) => String(a.place_name).localeCompare(String(b.place_name), 'ko'));
-    return res.json({ ok: true, source: 'rect_polygon', count: collected.length, items: collected });
+    return const __geom = findAdmGeometry(sido, admCd);
+    let __list = Array.isArray({ ok: true, source: 'rect_polygon', count: collected.length, items: collected }) ? { ok: true, source: 'rect_polygon', count: collected.length, items: collected } : [];
+    if (__geom) {
+      const __filtered = __list.filter(it => {
+        const lat = Number(it?.lat ?? it?.y);
+        const lng = Number(it?.lng ?? it?.x);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+        return pointInGeometry(lng, lat, __geom);
+      });
+      if (__filtered.length > 0) __list = __filtered;
+    }
+    return res.json(__list);
   } catch (e) {
     return res.status(e.response?.status || 500).json({ ok: false, error: e.message, items: [] });
   }

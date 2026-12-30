@@ -1574,7 +1574,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(!map) return; closeHover();
     const kUrl=kakaoRouteURL('car',lastSearch,{lat,lng},lastSearchLabel||'출발지',name), nUrl=naverRouteURL('car',lastSearch,{lat,lng},lastSearchLabel||'출발지',name);
     const html=`<div style="max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="aptCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${road?`<div>도로명: ${escHtml(road)}</div>`:''}${addr?`<div>지번: ${escHtml(addr)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="aptSearchHere" class="iconbtn" style="color:#2563eb">여기로 검색</button></div></div>`;
-    hoverOverlay=new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(lat,lng),content:html,yAnchor:1.05,xAnchor:0.5,zIndex:10000}); hoverOverlay.setMap(map); map.setCenter(new kakao.maps.LatLng(lat,lng)); map.setLevel(3);
+    hoverOverlay=new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(lat,lng),content:html,yAnchor:1.05,xAnchor:0.5,zIndex:10000}); hoverOverlay.setMap(map); if(typeof revealMap==='function') revealMap(); try{ map.relayout(); }catch{} map.setCenter(new kakao.maps.LatLng(lat,lng)); map.setLevel(4); setTimeout(()=>{ try{ map.relayout(); map.panTo(new kakao.maps.LatLng(lat,lng)); }catch{} }, 120);
     setTimeout(()=>{ document.getElementById('aptCardClose')?.addEventListener('click',closeHover); document.getElementById('aptSearchHere')?.addEventListener('click',async()=>{ lastSearch={lat,lng}; lastSearchLabel=name; document.getElementById('echoRoad').textContent=road||'-'; document.getElementById('echoJibun').textContent=addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); }); },0);
   };
 
@@ -2542,7 +2542,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(!targetMap || !window.kakao?.maps) return;
     const ll = new window.kakao.maps.LatLng(lat, lng);
     targetMap.setCenter(ll);
-    if(typeof targetMap.setLevel === 'function') targetMap.setLevel(3);
+    try{ targetMap.relayout && targetMap.relayout(); }catch{}
+    if(typeof targetMap.setLevel === 'function') targetMap.setLevel(4);
     if(jusoMarker){ jusoMarker.setMap(null); jusoMarker = null; }
     jusoMarker = new window.kakao.maps.Marker({ position: ll, map: targetMap, title: title || '' });
     if(typeof window.revealMap === 'function') window.revealMap();
