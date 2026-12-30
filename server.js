@@ -19,6 +19,7 @@ try { require('dotenv').config({ path: path.join(__dirname, '.env') }); } catch 
 const PORT     = process.env.PORT || 8888;
 const REST_KEY = (process.env.KAKAO_REST_KEY || '0d96cf1c89e7c72de3728e28dd1a524c').trim();
 const JS_KEY   = (process.env.KAKAO_JS_KEY || '2c9ce0d4d052c95ffb98b26ddc6c39ae').trim();
+const JUSO_KEY = (process.env.JUSO_API_KEY || process.env.JUSO_KEY || '').trim();
 
 if (!REST_KEY) console.warn('[WARN] Missing KAKAO_REST_KEY in .env');
 
@@ -782,6 +783,53 @@ app.put('/api/guide', async (req, res) => {
 
 /* -------------------- Kakao REST 프록시 -------------------- */
 const kakao = axios.create({ baseURL:'https://dapi.kakao.com', headers:{ Authorization:'KakaoAK '+REST_KEY }, timeout:8000 });
+
+/* -------------------- juso.go.kr 주소·건물 조회 프록시 -------------------- */
+app.get('/api/juso/search', async (req, res) => {
+  try {
+    const keyword = String(req.query.keyword || req.query.q || '').trim();
+    if (!keyword) return res.status(400).json({ ok: false, error: 'keyword_required' });
+    if (!JUSO_KEY) {
+      return res.json({ ok: false, configured: false, items: [], message: 'JUSO_API_KEY 미설정' });
+    }
+    const r = await axios.get('https://business.juso.go.kr/addrlink/addrLinkApi.do', {
+      params: {
+        confmKey: JUSO_KEY,
+        currentPage: Number(req.query.page || 1),
+        countPerPage: Math.min(20, Math.max(1, Number(req.query.size || 10))),
+        keyword,
+        resultType: 'json'
+      },
+      timeout: 8000
+    });
+    const results = r.data?.results || {};
+    const common = results.common || {};
+    const jusoList = Array.isArray(results.juso) ? results.juso : [];
+    const items = jusoList.map(j => ({
+      roadAddr: j.roadAddr || '',
+      jibunAddr: j.jibunAddr || '',
+      bdNm: j.bdNm || '',
+      bdMgtSn: j.bdMgtSn || '',
+      admCd: j.admCd || '',
+      rnMgtSn: j.rnMgtSn || '',
+      emdNm: j.emdNm || '',
+      sggNm: j.sggNm || '',
+      siNm: j.siNm || '',
+      detBdNmList: j.detBdNmList || '',
+      zipNo: j.zipNo || ''
+    }));
+    res.json({
+      ok: common.errorCode === '0',
+      configured: true,
+      totalCount: Number(common.totalCount || 0),
+      message: common.errorMessage || '',
+      items
+    });
+  } catch (e) {
+    res.status(502).json({ ok: false, configured: Boolean(JUSO_KEY), error: e.message || 'juso_error', items: [] });
+  }
+});
+
 
 /* -------------------- 5-2) 통합 공지·안내 게시판 (/api/notices, dc_notice 테이블 재사용) -------------------- */
 const NOTICE_CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
