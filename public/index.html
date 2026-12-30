@@ -181,7 +181,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 .modal .field{margin-bottom:10px}
 .modal .field label{display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px}
 .modal .close-x{background:transparent;border:0;font-size:22px;color:#64748b;cursor:pointer;padding:2px 6px}
-.modal .mbtn{height:36px;padding:0 13px;border-radius:9px;border:1px solid #cbd5e1;background:#f1f5f9;color:#0f172a;font-weight:700;cursor:pointer}
+.modal .mbtn{display:inline-flex;align-items:center;justify-content:center;line-height:1;box-sizing:border-box;height:36px;padding:0 13px;border-radius:9px;border:1px solid #cbd5e1;background:#f1f5f9;color:#0f172a;font-weight:700;cursor:pointer;white-space:nowrap}
 .modal .mbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .modal .mbtn.danger{background:#fef2f2;border-color:#fecaca;color:#dc2626}
 .search-list{margin-top:8px;border:1px solid var(--border);border-radius:10px;max-height:190px;overflow-y:auto;display:none}
@@ -410,6 +410,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 [데이터 출처]
 • 주소·좌표·관할 아파트: 카카오 로컬 API (실시간 조회 · DB 반영 시차 가능)
 • 행정동 경계: 브이월드·공공데이터포털 (센서스경계) 행정동경계 (확인 수정일: 2026-12-31)</div>
+    <div id="aboutModalImages" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
       <button id="guideOpenAdminBtn" class="mbtn" style="display:none;color:#2563eb;border-color:#bfdbfe;background:#eff6ff">안내 수정 (관리자)</button>
       <button id="aboutCloseBtn2" class="mbtn primary">닫기</button>
@@ -426,7 +427,16 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     </div>
     <div class="field">
       <label>안내 내용</label>
-      <textarea id="geBody" style="height:220px" placeholder="안내 내용을 입력하세요."></textarea>
+      <textarea id="geBody" style="height:190px" placeholder="안내 내용을 입력하세요."></textarea>
+    </div>
+    <div class="field">
+      <label>이미지 첨부 (선택 · 여러 장 가능)</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <input id="geImgFile" type="file" accept="image/*" multiple style="font-size:12px">
+        <input id="geImgUrl" type="text" placeholder="또는 이미지 URL 붙여넣기 후 추가" style="flex:1;min-width:160px;height:32px;font-size:12px">
+        <button id="geImgUrlAddBtn" type="button" class="mbtn" style="height:32px;font-size:12px;padding:0 10px">URL 추가</button>
+      </div>
+      <div id="geImgPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px">
       <button id="geCancelBtn" class="mbtn">취소</button>
@@ -440,6 +450,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   <div id="noticeModal" class="modal wide">
     <h3><span id="noticeModalTitle">공지사항</span><button id="noticeModalClose" class="close-x">×</button></h3>
     <div id="noticeModalBody" style="font-size:13.5px;line-height:1.65;color:#1e293b;white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px"></div>
+    <div id="noticeModalImages" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
       <button id="noticeOpenAdminBtn" class="mbtn" style="display:none;color:#2563eb;border-color:#bfdbfe;background:#eff6ff">공지 수정 (관리자)</button>
       <button id="noticeCloseBtn2" class="mbtn primary">닫기</button>
@@ -457,6 +468,15 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     <div class="field">
       <label>공지 내용</label>
       <textarea id="neBody" style="height:150px" placeholder="공지 내용을 입력하세요."></textarea>
+    </div>
+    <div class="field">
+      <label>이미지 첨부 (선택 · 여러 장 가능)</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <input id="neImgFile" type="file" accept="image/*" multiple style="font-size:12px">
+        <input id="neImgUrl" type="text" placeholder="또는 이미지 URL 붙여넣기 후 추가" style="flex:1;min-width:160px;height:32px;font-size:12px">
+        <button id="neImgUrlAddBtn" type="button" class="mbtn" style="height:32px;font-size:12px;padding:0 10px">URL 추가</button>
+      </div>
+      <div id="neImgPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
     </div>
     <label class="smallpill" style="border-radius:8px;width:100%;height:auto;padding:8px 10px;margin-bottom:12px">
       <input type="checkbox" id="neEnabled" checked> 공지 활성화 (사용자에게 표시)
@@ -1149,7 +1169,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     let aptPanel=document.getElementById('aptPanel');
     if(!aptPanel){
       aptPanel=document.createElement('div'); aptPanel.id='aptPanel'; aptPanel.className='panel'; aptPanel.style.cssText='right:auto;left:14px;top:14px';
-      aptPanel.innerHTML=`<div class="phdr" style="gap:4px"><b style="margin-right:auto"><span id="aptDongTitle">관할 아파트</span> <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptAddBtn" style="color:#047857;border-color:#a7f3d0;background:#ecfdf5">+ 추가</button><button id="aptExcelBtn" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff">CSV</button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
+      aptPanel.innerHTML=`<div class="phdr" style="gap:4px"><b style="margin-right:auto"><span id="aptDongTitle">관할 아파트</span> <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptManageBtn" style="color:#047857;border-color:#a7f3d0;background:#ecfdf5">수정</button><button id="aptExcelBtn" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff">CSV</button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
       document.getElementById('wrap').appendChild(aptPanel);
       document.getElementById('aptToggle').onclick=function(){ aptPanel.classList.toggle('collapsed'); this.textContent=aptPanel.classList.contains('collapsed')?'펼치기':'접기'; };
       document.getElementById('aptExcelBtn').onclick=function(){
@@ -1157,28 +1177,46 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         let csv='\uFEFF아파트명,도로명주소,지번주소\n'; window.__aptData.forEach(a=>{ csv+=[a.place_name,a.road_address_name,a.address_name].map(esc).join(',')+'\n'; });
         const link=document.createElement('a'); link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); link.download=(window.__aptDong||'관할')+'_아파트리스트.csv'; link.click();
       };
-      window.__openCustomAptModal = function(editItem){
+      window.__openCustomAptManageModal = async function(){
         if(!currentUser){ toast('로그인 후 이용할 수 있습니다.'); return; }
         const curArea=window.__currentArea;
         if(!curArea||!curArea.dong){ toast('먼저 행정동을 검색하세요.'); return; }
-        window.__editingCustomAptId = editItem ? editItem.id : null;
         let m=document.getElementById('customAptModal');
         if(!m){
           m=document.createElement('div'); m.id='customAptModal';
           m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20000;display:flex;align-items:center;justify-content:center;padding:16px';
-          m.innerHTML=`<div style="width:100%;max-width:360px;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.3);padding:18px;color:#0f172a">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><b id="caModalTitle" style="font-size:15px">내 관할 아파트 수동 추가</b><button id="caCloseBtn" style="border:0;background:transparent;font-size:20px;color:#64748b;cursor:pointer">×</button></div>
+          m.innerHTML=`<div style="width:100%;max-width:400px;max-height:85vh;overflow-y:auto;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.3);padding:18px;color:#0f172a">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><b style="font-size:15px">내 관할 아파트 수정 (추가·변경·삭제)</b><button id="caCloseBtn" style="border:0;background:transparent;font-size:20px;color:#64748b;cursor:pointer">×</button></div>
             <div id="caDongLabel" style="font-size:12px;color:#2563eb;margin-bottom:10px;font-weight:600"></div>
-            <div style="margin-bottom:8px"><label style="display:block;font-size:12px;color:#475569;margin-bottom:3px">아파트명 *</label><input id="caNameInput" type="text" placeholder="예: 신서○○아파트" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"></div>
-            <div style="margin-bottom:8px"><label style="display:block;font-size:12px;color:#475569;margin-bottom:3px">주소 (선택)</label><input id="caAddrInput" type="text" placeholder="도로명 또는 지번 주소" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"></div>
-            <div style="margin-bottom:12px"><label style="display:block;font-size:12px;color:#475569;margin-bottom:3px">메모 (선택)</label><input id="caMemoInput" type="text" placeholder="동/세대수 등 개인 메모" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"></div>
-            <div style="font-size:11px;color:#64748b;margin-bottom:12px">※ 추가·수정한 아파트는 현재 로그인한 계정(<b>${escHtml(currentUser)}</b>)에만 보입니다.</div>
-            <div style="display:flex;gap:8px;justify-content:flex-end"><button id="caCancelBtn" style="padding:7px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer">취소</button><button id="caSaveBtn" style="padding:7px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">저장</button></div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:12px">
+              <div id="caFormModeLabel" style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:8px">새 아파트 추가</div>
+              <div style="margin-bottom:7px"><input id="caNameInput" type="text" placeholder="아파트명 * (예: 신서○○아파트)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"></div>
+              <div style="margin-bottom:7px"><input id="caAddrInput" type="text" placeholder="주소 (선택)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"></div>
+              <div style="margin-bottom:9px"><input id="caMemoInput" type="text" placeholder="메모 (선택)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"></div>
+              <div style="display:flex;gap:6px;justify-content:flex-end">
+                <button id="caResetBtn" type="button" style="display:none;padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;font-size:12px">수정 취소</button>
+                <button id="caSaveBtn" type="button" style="padding:6px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;font-size:12.5px">추가</button>
+              </div>
+            </div>
+            <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px">내가 추가한 아파트 목록</div>
+            <div id="caManageList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
+            <div style="font-size:11px;color:#64748b;margin-bottom:10px">※ 이 목록은 현재 로그인한 계정(<b>${escHtml(currentUser)}</b>)에만 보입니다.</div>
+            <div style="display:flex;justify-content:flex-end"><button id="caDoneBtn" type="button" style="padding:7px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;font-weight:700;cursor:pointer">닫기</button></div>
           </div>`;
           document.body.appendChild(m);
           const closeM=()=>{ m.style.display='none'; window.__editingCustomAptId=null; };
           m.querySelector('#caCloseBtn').onclick=closeM;
-          m.querySelector('#caCancelBtn').onclick=closeM;
+          m.querySelector('#caDoneBtn').onclick=closeM;
+          const resetForm=()=>{
+            window.__editingCustomAptId=null;
+            m.querySelector('#caFormModeLabel').textContent='새 아파트 추가';
+            m.querySelector('#caSaveBtn').textContent='추가';
+            m.querySelector('#caResetBtn').style.display='none';
+            m.querySelector('#caNameInput').value='';
+            m.querySelector('#caAddrInput').value='';
+            m.querySelector('#caMemoInput').value='';
+          };
+          m.querySelector('#caResetBtn').onclick=resetForm;
           m.querySelector('#caSaveBtn').onclick=async()=>{
             const name=m.querySelector('#caNameInput').value.trim();
             const address=m.querySelector('#caAddrInput').value.trim();
@@ -1192,7 +1230,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                 body:JSON.stringify({ ownerId:currentUser, name, road_address:address, address, memo })
               });
               if(!r.ok){ toast('수정 실패'); return; }
-              closeM(); toast('수동 아파트가 수정되었습니다.');
+              toast('수정되었습니다.');
             } else {
               const a=window.__currentArea||{};
               const admCd=polygonMeta[a.dong]?.adm_cd||'';
@@ -1201,21 +1239,55 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                 headers:{'Content-Type':'application/json'},
                 body:JSON.stringify({ ownerId:currentUser, adm_cd:admCd, sido:a.sido||'', sigungu:a.sigungu||'', dong:a.dong||'', name, road_address:address, address, memo })
               });
-              if(!r.ok){ toast('저장 실패'); return; }
-              closeM(); toast('내 관할 아파트에 추가되었습니다.');
+              if(!r.ok){ toast('추가 실패'); return; }
+              toast('추가되었습니다.');
             }
+            resetForm();
+            await window.__refreshCustomAptManageList();
             if(typeof window.__reloadApartments==='function') window.__reloadApartments();
           };
         }
-        m.querySelector('#caModalTitle').textContent = editItem ? '내 관할 아파트 수정' : '내 관할 아파트 수동 추가';
-        m.querySelector('#caDongLabel').textContent = `대상 행정동: ${curArea.dong}`;
-        m.querySelector('#caNameInput').value = editItem ? (editItem.place_name || editItem.name || '') : '';
-        m.querySelector('#caAddrInput').value = editItem ? (editItem.road_address_name || editItem.address_name || '') : '';
-        m.querySelector('#caMemoInput').value = editItem ? (editItem.memo || '') : '';
+        window.__refreshCustomAptManageList = async function(){
+          const a=window.__currentArea||{};
+          const admCd=polygonMeta[a.dong]?.adm_cd||'';
+          const listBox=m.querySelector('#caManageList');
+          listBox.innerHTML='<div style="font-size:12px;color:#64748b">불러오는 중...</div>';
+          try{
+            const cr=await fetch('/api/custom-apartments?ownerId='+encodeURIComponent(currentUser)+'&adm_cd='+encodeURIComponent(admCd)+'&dong='+encodeURIComponent(a.dong||''));
+            const items=cr.ok ? await cr.json() : [];
+            if(!Array.isArray(items) || !items.length){
+              listBox.innerHTML='<div style="font-size:12px;color:#64748b;padding:8px;background:#f8fafc;border-radius:8px">이 행정동에 직접 추가한 아파트가 없습니다.</div>';
+              return;
+            }
+            listBox.innerHTML=items.map(it=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="min-width:0"><div style="font-weight:700;font-size:13px;color:#0f172a">${escHtml(it.place_name||it.name)}</div>${(it.road_address_name||it.address_name||it.memo)?`<div style="font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(it.road_address_name||it.address_name||'')}${it.memo?' · '+escHtml(it.memo):''}</div>`:''}</div><div style="display:flex;gap:4px;flex-shrink:0"><button type="button" class="ca-m-edit" data-id="${escHtml(it.id)}" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:11px;cursor:pointer">수정</button><button type="button" class="ca-m-del" data-id="${escHtml(it.id)}" style="padding:4px 8px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:11px;cursor:pointer">삭제</button></div></div>`).join('');
+            listBox.querySelectorAll('.ca-m-edit').forEach(b=>b.addEventListener('click',()=>{
+              const it=items.find(x=>x.id===b.dataset.id); if(!it) return;
+              window.__editingCustomAptId=it.id;
+              m.querySelector('#caFormModeLabel').textContent='아파트 정보 수정';
+              m.querySelector('#caSaveBtn').textContent='수정 저장';
+              m.querySelector('#caResetBtn').style.display='inline-block';
+              m.querySelector('#caNameInput').value=it.place_name||it.name||'';
+              m.querySelector('#caAddrInput').value=it.road_address_name||it.address_name||'';
+              m.querySelector('#caMemoInput').value=it.memo||'';
+              m.querySelector('#caNameInput').focus();
+            }));
+            listBox.querySelectorAll('.ca-m-del').forEach(b=>b.addEventListener('click',async()=>{
+              if(!confirm('이 수동 추가 아파트를 삭제할까요?')) return;
+              const dr=await fetch('/api/custom-apartments/'+encodeURIComponent(b.dataset.id)+'?ownerId='+encodeURIComponent(currentUser),{method:'DELETE'});
+              if(dr.ok){
+                toast('삭제되었습니다.');
+                await window.__refreshCustomAptManageList();
+                if(typeof window.__reloadApartments==='function') window.__reloadApartments();
+              } else toast('삭제 실패');
+            }));
+          }catch{ listBox.innerHTML='<div style="font-size:12px;color:#dc2626">목록 조회 실패</div>'; }
+        };
+        m.querySelector('#caDongLabel').textContent=`대상 행정동: ${curArea.dong}`;
+        m.querySelector('#caResetBtn').click();
         m.style.display='flex';
-        setTimeout(()=>m.querySelector('#caNameInput').focus(),50);
+        await window.__refreshCustomAptManageList();
       };
-      document.getElementById('aptAddBtn').onclick=function(){ window.__openCustomAptModal(null); };
+      document.getElementById('aptManageBtn').onclick=function(){ window.__openCustomAptManageModal(); };
     }
     window.__currentArea=area;
     aptPanel.dataset.active='1'; aptPanel.style.display='block'; aptPanel.classList.add('collapsed');
@@ -1295,8 +1367,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           window.__aptData=vApts; window.__aptDong=area.dong; document.getElementById('aptExcelBtn').style.display='inline-block'; const dt1=document.getElementById('aptDongTitle'); if(dt1) dt1.textContent=(area.dong?area.dong+' ':'')+'관할 아파트'; if(cntTxt) cntTxt.textContent=`(${vApts.length}개)`;
           aptC.innerHTML=vApts.map((a,i)=>{
             const badge=a.isCustom?`<span style="margin-left:5px;font-size:10px;padding:1px 5px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0">수동</span>`:'';
-            const actions=a.isCustom?`<span style="margin-left:auto;display:inline-flex;align-items:center;gap:2px"><button type="button" class="ca-edit-btn" data-id="${escHtml(a.id)}" title="수정" style="border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:6px;cursor:pointer;font-size:11px;padding:1px 6px">수정</button><button type="button" class="ca-del-btn" data-id="${escHtml(a.id)}" title="삭제" style="border:0;background:transparent;color:#dc2626;cursor:pointer;font-size:15px;padding:0 4px">×</button></span>`:'';
-            return `<div class="apt-item" data-idx="${i}" style="display:flex;align-items:center;gap:2px;cursor:pointer;color:#2563eb;font-weight:600;padding:5px 0;border-bottom:1px solid #f1f5f9"><span>• ${escHtml(a.place_name)}</span>${badge}${actions}</div>`;
+            return `<div class="apt-item" data-idx="${i}" style="display:flex;align-items:center;gap:2px;cursor:pointer;color:#2563eb;font-weight:600;padding:5px 0;border-bottom:1px solid #f1f5f9"><span>• ${escHtml(a.place_name)}</span>${badge}</div>`;
           }).join('');
           aptC.querySelectorAll('.apt-item').forEach(el=>el.addEventListener('click',(ev)=>{
             if(ev.target.classList.contains('ca-del-btn') || ev.target.classList.contains('ca-edit-btn')) return;
@@ -1607,20 +1678,75 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('fbCloseBtn')?.addEventListener('click',closeFb); fbMask?.addEventListener('click',closeFb);
     document.getElementById('fbAdminLink')?.addEventListener('click',loadFeedbackAdmin);
     
+    // 공지/안내 리치 본문(텍스트 + 이미지) 직렬화/파싱 헬퍼
+    const parseRichBody = (raw) => {
+      const str = String(raw || '');
+      try {
+        if (str.trim().startsWith('{"__rich":1')) {
+          const obj = JSON.parse(str);
+          return { text: String(obj.text || ''), images: Array.isArray(obj.images) ? obj.images.filter(Boolean) : [] };
+        }
+      } catch {}
+      return { text: str, images: [] };
+    };
+    const packRichBody = (text, images) => {
+      const cleanImgs = (Array.isArray(images) ? images : []).filter(Boolean);
+      if (!cleanImgs.length) return String(text || '');
+      return JSON.stringify({ __rich: 1, text: String(text || ''), images: cleanImgs });
+    };
+    const compressImageFile = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 900;
+          const scale = img.width > maxW ? (maxW / img.width) : 1;
+          const cw = Math.round(img.width * scale), ch = Math.round(img.height * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = cw; canvas.height = ch;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, cw, ch);
+          resolve(canvas.toDataURL('image/jpeg', 0.8));
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const renderViewImages = (boxId, images) => {
+      const box = document.getElementById(boxId); if (!box) return;
+      if (!images || !images.length) { box.innerHTML = ''; return; }
+      box.innerHTML = images.map(src => `<img src="${escHtml(src)}" style="max-width:100%;border-radius:8px;border:1px solid #e2e8f0;display:block">`).join('');
+    };
+    const renderEditImagePreviews = (boxId, list, rerender) => {
+      const box = document.getElementById(boxId); if (!box) return;
+      box.innerHTML = list.map((src, i) => `<div style="position:relative;width:82px;height:82px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#f8fafc"><img src="${escHtml(src)}" style="width:100%;height:100%;object-fit:cover"><button type="button" data-idx="${i}" style="position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;border-radius:999px;background:rgba(15,23,42,.75);color:#fff;font-size:12px;line-height:1;cursor:pointer">×</button></div>`).join('');
+      box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+        list.splice(parseInt(b.dataset.idx, 10), 1);
+        rerender();
+      }));
+    };
+
     // 공지 보기 / 관리자 공지 편집
     const nMask=document.getElementById('noticeModalMask'), nModal=document.getElementById('noticeModal');
     const neMask=document.getElementById('noticeEditMask'), neModal=document.getElementById('noticeEditModal');
+    let neImages = [];
+    const rerenderNeImgs = () => renderEditImagePreviews('neImgPreview', neImages, rerenderNeImgs);
     const closeN=()=>{ nMask.style.display='none'; nModal.style.display='none'; };
     const closeNE=()=>{ neMask.style.display='none'; neModal.style.display='none'; };
     const openNoticeView=async()=>{
       try{
         const r=await fetch('/api/notice'); const j=await r.json();
         const nt=j.notice||{title:'공지사항',body:'등록된 공지가 없습니다.'};
+        const rich=parseRichBody(nt.body);
         document.getElementById('noticeModalTitle').textContent=nt.title||'공지사항';
-        document.getElementById('noticeModalBody').textContent=nt.body||'등록된 공지가 없습니다.';
+        document.getElementById('noticeModalBody').textContent=rich.text||'등록된 공지가 없습니다.';
+        renderViewImages('noticeModalImages', rich.images);
       }catch{
         document.getElementById('noticeModalTitle').textContent='공지사항';
         document.getElementById('noticeModalBody').textContent='공지 불러오기에 실패했습니다.';
+        renderViewImages('noticeModalImages', []);
       }
       const noa2=document.getElementById('noticeOpenAdminBtn'); if(noa2) noa2.style.display=isAdminMode?'inline-flex':'none';
       nMask.style.display='block'; nModal.style.display='block';
@@ -1631,15 +1757,32 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         if(!t) return;
         adminToken=t.trim(); sessionStorage.setItem('dc_admin_token',adminToken);
       }
+      neImages = [];
       try{
         const r=await fetch('/api/notice'); const j=await r.json();
         const nt=j.notice||{};
+        const rich=parseRichBody(nt.body);
         document.getElementById('neTitle').value=nt.title||'';
-        document.getElementById('neBody').value=nt.body||'';
+        document.getElementById('neBody').value=rich.text||'';
         document.getElementById('neEnabled').checked=nt.enabled!==false;
+        neImages = rich.images.slice();
       }catch{}
+      rerenderNeImgs();
       closeN(); neMask.style.display='block'; neModal.style.display='block';
     };
+    document.getElementById('neImgFile')?.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const f of files) {
+        try { neImages.push(await compressImageFile(f)); } catch {}
+      }
+      e.target.value = '';
+      rerenderNeImgs();
+    });
+    document.getElementById('neImgUrlAddBtn')?.addEventListener('click', () => {
+      const inp = document.getElementById('neImgUrl');
+      const u = inp?.value.trim(); if (!u) return;
+      neImages.push(u); inp.value = ''; rerenderNeImgs();
+    });
     document.getElementById('noticeBtn')?.addEventListener('click',openNoticeView);
     document.getElementById('adminNoticeBtn')?.addEventListener('click',openNoticeEditor);
     document.getElementById('noticeOpenAdminBtn')?.addEventListener('click',openNoticeEditor);
@@ -1654,7 +1797,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         method:'PUT',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
           title:document.getElementById('neTitle').value.trim(),
-          body:document.getElementById('neBody').value.trim(),
+          body:packRichBody(document.getElementById('neBody').value.trim(), neImages),
           enabled:document.getElementById('neEnabled').checked
         })
       });
@@ -1664,14 +1807,18 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
     // 안내 보기(DB 연동) / 관리자 안내 편집
     const geMask=document.getElementById('guideEditMask'), geModal=document.getElementById('guideEditModal');
+    let geImages = [];
+    const rerenderGeImgs = () => renderEditImagePreviews('geImgPreview', geImages, rerenderGeImgs);
     const closeGE=()=>{ if(geMask) geMask.style.display='none'; if(geModal) geModal.style.display='none'; };
     const loadGuideIntoModal=async()=>{
       try{
         const r=await fetch('/api/guide'); const j=await r.json();
         const gd=j.guide;
         if(gd){
+          const rich=parseRichBody(gd.body);
           if(gd.title) document.getElementById('aboutModalTitle').textContent=gd.title;
-          if(gd.body) document.getElementById('aboutModalBody').textContent=gd.body;
+          if(rich.text!==undefined) document.getElementById('aboutModalBody').textContent=rich.text;
+          renderViewImages('aboutModalImages', rich.images);
         }
       }catch{}
       const goa=document.getElementById('guideOpenAdminBtn'); if(goa) goa.style.display=isAdminMode?'inline-flex':'none';
@@ -1684,16 +1831,33 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         if(!t) return;
         adminToken=t.trim(); sessionStorage.setItem('dc_admin_token',adminToken);
       }
+      geImages = [];
       try{
         const r=await fetch('/api/guide'); const j=await r.json();
         const gd=j.guide||{};
+        const rich=parseRichBody(gd.body || document.getElementById('aboutModalBody').textContent || '');
         document.getElementById('geTitle').value=gd.title||document.getElementById('aboutModalTitle').textContent||'';
-        document.getElementById('geBody').value=gd.body||document.getElementById('aboutModalBody').textContent||'';
+        document.getElementById('geBody').value=rich.text||'';
+        geImages = rich.images.slice();
       }catch{}
+      rerenderGeImgs();
       document.getElementById('aboutMask').style.display='none';
       document.getElementById('about').style.display='none';
       geMask.style.display='block'; geModal.style.display='block';
     };
+    document.getElementById('geImgFile')?.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const f of files) {
+        try { geImages.push(await compressImageFile(f)); } catch {}
+      }
+      e.target.value = '';
+      rerenderGeImgs();
+    });
+    document.getElementById('geImgUrlAddBtn')?.addEventListener('click', () => {
+      const inp = document.getElementById('geImgUrl');
+      const u = inp?.value.trim(); if (!u) return;
+      geImages.push(u); inp.value = ''; rerenderGeImgs();
+    });
     document.getElementById('guideOpenAdminBtn')?.addEventListener('click',openGuideEditor);
     document.getElementById('guideEditClose')?.addEventListener('click',closeGE);
     document.getElementById('geCancelBtn')?.addEventListener('click',closeGE);
@@ -1703,7 +1867,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         method:'PUT',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
           title:document.getElementById('geTitle').value.trim(),
-          body:document.getElementById('geBody').value.trim()
+          body:packRichBody(document.getElementById('geBody').value.trim(), geImages)
         })
       });
       if(!r.ok){ adminToken=''; sessionStorage.removeItem('dc_admin_token'); toast('관리자 인증 실패 또는 저장 오류'); return; }

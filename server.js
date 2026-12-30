@@ -145,20 +145,25 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '')
 const SUPABASE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || '').trim();
 const HAS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
+const sbHeaders = {
+  apikey: SUPABASE_KEY,
+  'Content-Type': 'application/json'
+};
+// 구버전 JWT 키(eyJ...)는 Authorization: Bearer 필요, 신규 sb_secret_ 키는 apikey 헤더만 전송
+if (SUPABASE_KEY && !SUPABASE_KEY.startsWith('sb_')) {
+  sbHeaders.Authorization = 'Bearer ' + SUPABASE_KEY;
+}
 const sb = HAS_SUPABASE ? axios.create({
   baseURL: SUPABASE_URL + '/rest/v1',
-  headers: {
-    apikey: SUPABASE_KEY,
-    Authorization: 'Bearer ' + SUPABASE_KEY,
-    'Content-Type': 'application/json'
-  },
+  headers: sbHeaders,
   timeout: 10000
 }) : null;
 
 console.log('[OK] Storage mode:', HAS_SUPABASE ? ('supabase (' + SUPABASE_URL + ')') : 'local_json');
 
 app.get('/api/storage/status', (req, res) => {
-  res.json({ ok: true, mode: HAS_SUPABASE ? 'supabase' : 'local_json', configured: HAS_SUPABASE });
+  const keyType = !SUPABASE_KEY ? 'none' : (SUPABASE_KEY.startsWith('sb_secret_') ? 'sb_secret' : (SUPABASE_KEY.startsWith('sb_publishable_') ? 'sb_publishable_WRONG_KEY' : (SUPABASE_KEY.startsWith('eyJ') ? 'legacy_jwt' : 'unknown')));
+  res.json({ ok: true, mode: HAS_SUPABASE ? 'supabase' : 'local_json', configured: HAS_SUPABASE, keyType });
 });
 
 function normalizeId(raw){ return String(raw || '').trim().toLowerCase(); }
@@ -707,7 +712,7 @@ app.put('/api/notice', async (req, res) => {
       version: 'v1.20',
       enabled: typeof req.body?.enabled === 'boolean' ? req.body.enabled : cur.enabled,
       title: typeof req.body?.title === 'string' && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : cur.title,
-      body: typeof req.body?.body === 'string' && req.body.body.trim() ? req.body.body.trim().slice(0, 4000) : cur.body,
+      body: typeof req.body?.body === 'string' && req.body.body.trim() ? req.body.body.trim().slice(0, 2000000) : cur.body,
       updatedAt: new Date().toISOString()
     };
     if (HAS_SUPABASE) {
@@ -761,7 +766,7 @@ app.put('/api/guide', async (req, res) => {
       version: 'v1.21',
       enabled: true,
       title: typeof req.body?.title === 'string' && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : cur.title,
-      body: typeof req.body?.body === 'string' && req.body.body.trim() ? req.body.body.trim().slice(0, 4000) : cur.body,
+      body: typeof req.body?.body === 'string' && req.body.body.trim() ? req.body.body.trim().slice(0, 2000000) : cur.body,
       updatedAt: new Date().toISOString()
     };
     if (HAS_SUPABASE) {
