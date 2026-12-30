@@ -1,0 +1,97 @@
+-- Supabase SQL Editor에 그대로 붙여넣고 Run 하세요.
+-- (dong-center 관할 행정복지센터 지도 앱 영구 DB 스키마)
+
+-- 1. 공용/개인 계정 테이블
+create table if not exists public.dc_users (
+  user_id text primary key,
+  display_id text not null,
+  pw_hash text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+
+-- 2. 계정별 즐겨찾기 테이블
+create table if not exists public.dc_favorites (
+  id text primary key,
+  owner_id text not null,
+  name text not null,
+  category text default '기관',
+  address text default '',
+  road_address text default '',
+  phone text default '',
+  memo text default '',
+  lat double precision,
+  lng double precision,
+  url text default '',
+  sido text default '',
+  sigungu text default '',
+  dong text default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+create index if not exists idx_dc_favorites_owner on public.dc_favorites (owner_id);
+
+-- 3. 계정별 내 맛집 테이블
+create table if not exists public.dc_restaurants (
+  id text primary key,
+  owner_id text not null,
+  author text default '',
+  dong text not null,
+  name text not null,
+  lat double precision,
+  lng double precision,
+  address text default '',
+  url text default '',
+  rating integer default 5,
+  memo text default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+create index if not exists idx_dc_restaurants_owner_dong on public.dc_restaurants (owner_id, dong);
+
+-- 4. 계정별 수동 추가 관할 아파트 테이블 (개인 전용)
+create table if not exists public.dc_custom_apartments (
+  id text primary key,
+  owner_id text not null,
+  adm_cd text default '',
+  sido text default '',
+  sigungu text default '',
+  dong text not null,
+  name text not null,
+  road_address text default '',
+  address text default '',
+  lat double precision,
+  lng double precision,
+  memo text default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_dc_custom_apts_owner_dong on public.dc_custom_apartments (owner_id, adm_cd, dong);
+
+-- 5. 건의사항 테이블
+create table if not exists public.dc_feedback (
+  id text primary key,
+  author text default '익명',
+  content text not null,
+  status text default '접수',
+  reply text default '',
+  date timestamptz not null default now(),
+  updated_at timestamptz
+);
+
+-- 6. 관리자 공지사항 테이블
+create table if not exists public.dc_notice (
+  id integer primary key,
+  version text default 'v1.20',
+  enabled boolean default true,
+  title text not null,
+  body text not null,
+  updated_at timestamptz not null default now()
+);
+
+-- 보안: 서버(service_role)에서만 접근하도록 RLS 활성화 (anon 키 직접 접근 차단)
+alter table public.dc_users enable row level security;
+alter table public.dc_favorites enable row level security;
+alter table public.dc_restaurants enable row level security;
+alter table public.dc_custom_apartments enable row level security;
+alter table public.dc_feedback enable row level security;
+alter table public.dc_notice enable row level security;

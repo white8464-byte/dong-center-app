@@ -140,13 +140,36 @@ app.get('/api/geojson/:sido', (req, res) => {
   } catch (e) { return res.status(500).json({ error: e.message }); }
 });
 
+/* -------------------- Supabase 영구 DB 연동 (미설정 시 로컬 JSON 자동 폴백) -------------------- */
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SUPABASE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || '').trim();
+const HAS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
+
+const sb = HAS_SUPABASE ? axios.create({
+  baseURL: SUPABASE_URL + '/rest/v1',
+  headers: {
+    apikey: SUPABASE_KEY,
+    Authorization: 'Bearer ' + SUPABASE_KEY,
+    'Content-Type': 'application/json'
+  },
+  timeout: 10000
+}) : null;
+
+console.log('[OK] Storage mode:', HAS_SUPABASE ? ('supabase (' + SUPABASE_URL + ')') : 'local_json');
+
+app.get('/api/storage/status', (req, res) => {
+  res.json({ ok: true, mode: HAS_SUPABASE ? 'supabase' : 'local_json', configured: HAS_SUPABASE });
+});
+
+function normalizeId(raw){ return String(raw || '').trim().toLowerCase(); }
+
+// 로컬 JSON 폴백 파일
 const USERS_JSON = path.join(DATA_DIR, 'users.json');
 if (!fs.existsSync(USERS_JSON)) fs.writeFileSync(USERS_JSON, '{}', 'utf8');
 let authQueue = Promise.resolve();
 function runAuthSerialized(fn){ const next = authQueue.then(fn, fn); authQueue = next.catch(()=>{}); return next; }
-function readUsers(){ try { return safeParseJSON(fs.readFileSync(USERS_JSON, 'utf8')) || {}; } catch { return {}; } }
-function saveUsers(u){ writeFileAtomic(USERS_JSON, JSON.stringify(u, null, 2)); }
-function normalizeId(raw){ return String(raw || '').trim().toLowerCase(); }
+function readUsersLocal(){ try { return safeParseJSON(fs.readFileSync(USERS_JSON, 'utf8')) || {}; } catch { return {}; } }
+function saveUsersLocal(u){ writeFileAtomic(USERS_JSON, JSON.stringify(u, null, 2)); }
 function findUserEntry(users, rawId){
   const norm = normalizeId(rawId);
   if (!norm) return { key: '', entry: null };
@@ -155,6 +178,64 @@ function findUserEntry(users, rawId){
   return matchedKey ? { key: matchedKey, entry: users[matchedKey] } : { key: norm, entry: null };
 }
 
+const FAV_JSON = path.join(DATA_DIR, 'favorites.json');
+if (!fs.existsSync(FAV_JSON)) fs.writeFileSync(FAV_JSON, '[]', 'utf8');
+function readFavoritesLocal(){ try { const p = safeParseJSON(fs.readFileSync(FAV_JSON,'utf8')); return Array.isArray(p)?p:[]; } catch { return []; } }
+function writeFavoritesLocal(list){ writeFileAtomic(FAV_JSON, JSON.stringify(list, null, 2)); }
+
+const REST_JSON = path.join(DATA_DIR, 'restaurants.json');
+if (!fs.existsSync(REST_JSON)) fs.writeFileSync(REST_JSON, '[]', 'utf8');
+function readRestaurantsLocal(){ try { const d = safeParseJSON(fs.readFileSync(REST_JSON,'utf8')); return Array.isArray(d)?d:[]; } catch { return []; } }
+function writeRestaurantsLocal(data){ writeFileAtomic(REST_JSON, JSON.stringify(data, null, 2)); }
+
+const CUSTOM_APT_JSON = path.join(DATA_DIR, 'custom_apartments.json');
+if (!fs.existsSync(CUSTOM_APT_JSON)) fs.writeFileSync(CUSTOM_APT_JSON, '[]', 'utf8');
+function readCustomAptsLocal(){ try { const d = safeParseJSON(fs.readFileSync(CUSTOM_APT_JSON,'utf8')); return Array.isArray(d)?d:[]; } catch { return []; } }
+function writeCustomAptsLocal(data){ writeFileAtomic(CUSTOM_APT_JSON, JSON.stringify(data, null, 2)); }
+
+const FB_JSON = path.join(DATA_DIR, 'feedback.json');
+if (!fs.existsSync(FB_JSON)) fs.writeFileSync(FB_JSON, '[]', 'utf8');
+function readFeedbackLocal(){ try { const p = safeParseJSON(fs.readFileSync(FB_JSON,'utf8')); return Array.isArray(p)?p:[]; } catch { return []; } }
+
+const NOTICE_JSON = path.join(DATA_DIR, 'notice.json');
+const DEFAULT_NOTICE = {
+  version: 'v1.20',
+  enabled: true,
+  title: '관할·주소 변동 참고 안내',
+  body: '본 화면의 관할·주소·아파트 목록은 참고용이며, 행정구역 개편·신축/재개발·DB 누락 등 변동사항으로 인해 정확하지 않을 수 있습니다. 오류가 확인되면 건의 메뉴에 남겨 주세요.',
+  updatedAt: new Date().toISOString()
+};
+if (!fs.existsSync(NOTICE_JSON)) writeFileAtomic(NOTICE_JSON, JSON.stringify(DEFAULT_NOTICE, null, 2));
+function readNoticeLocal(){ try { return safeParseJSON(fs.readFileSync(NOTICE_JSON,'utf8')) || DEFAULT_NOTICE; } catch { return DEFAULT_NOTICE; } }
+
+// 행 변환 헬퍼 (Supabase snake_case <-> 프론트엔드 camelCase)
+function favFromDb(r){
+  return {
+    id: r.id, ownerId: r.owner_id, name: r.name, category: r.category || '기관',
+    address: r.address || '', road_address: r.road_address || '', phone: r.phone || '',
+    memo: r.memo || '', lat: r.lat, lng: r.lng, url: r.url || '',
+    sido: r.sido || '', sigungu: r.sigungu || '', dong: r.dong || '',
+    createdAt: r.created_at, updatedAt: r.updated_at || undefined
+  };
+}
+function restFromDb(r){
+  return {
+    id: r.id, ownerId: r.owner_id, author: r.author || r.owner_id, dong: r.dong,
+    name: r.name, lat: r.lat, lng: r.lng, address: r.address || '', url: r.url || '',
+    rating: Number(r.rating) || 5, memo: r.memo || '',
+    createdAt: r.created_at, updatedAt: r.updated_at || undefined
+  };
+}
+function customAptFromDb(r){
+  return {
+    id: r.id, ownerId: r.owner_id, adm_cd: r.adm_cd || '', sido: r.sido || '', sigungu: r.sigungu || '',
+    dong: r.dong, place_name: r.name, name: r.name,
+    road_address_name: r.road_address || '', address_name: r.address || '',
+    x: r.lng, y: r.lat, memo: r.memo || '', isCustom: true, createdAt: r.created_at
+  };
+}
+
+/* -------------------- 1) 계정 인증 -------------------- */
 app.post('/api/auth', async (req, res) => {
   try {
     const rawId = String(req.body?.userId || '').trim();
@@ -164,13 +245,27 @@ app.post('/api/auth', async (req, res) => {
     if (rawId.length > 30) return res.status(400).json({ error: '아이디는 30자 이하로 입력하세요.' });
     if (password.length < 4) return res.status(400).json({ error: '비밀번호는 4자 이상 입력하세요.' });
     const normId = normalizeId(rawId);
+
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_users', { params: { user_id: 'eq.' + normId, select: '*' } });
+      const found = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!found) {
+        if (mode === 'login') return res.status(404).json({ error: '존재하지 않는 아이디입니다.' });
+        await sb.post('/dc_users', { user_id: normId, display_id: rawId, pw_hash: hashPw(password), created_at: new Date().toISOString() }, { headers: { Prefer: 'return=minimal' } });
+        return res.json({ ok: true, userId: normId, displayId: rawId, isNew: true });
+      }
+      if (mode === 'register') return res.status(409).json({ error: '이미 존재하는 아이디입니다.' });
+      if (!verifyPw(password, found.pw_hash)) return res.status(403).json({ error: '이미 등록된 아이디이거나 비밀번호가 일치하지 않습니다.' });
+      return res.json({ ok: true, userId: found.user_id, displayId: found.display_id || found.user_id, isNew: false });
+    }
+
     const result = await runAuthSerialized(() => {
-      const users = readUsers();
+      const users = readUsersLocal();
       const found = findUserEntry(users, normId);
       if (!found.entry) {
         if (mode === 'login') return { status: 404, body: { error: '존재하지 않는 아이디입니다.' } };
         users[normId] = { displayId: rawId, pw: hashPw(password), createdAt: new Date().toISOString() };
-        saveUsers(users);
+        saveUsersLocal(users);
         return { status: 200, body: { ok: true, userId: normId, displayId: rawId, isNew: true } };
       }
       if (mode === 'register') return { status: 409, body: { error: '이미 존재하는 아이디입니다.' } };
@@ -178,165 +273,416 @@ app.post('/api/auth', async (req, res) => {
       return { status: 200, body: { ok: true, userId: found.key, displayId: found.entry.displayId || found.key, isNew: false } };
     });
     return res.status(result.status).json(result.body);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.response?.data?.message || e.message }); }
 });
 
 app.patch('/api/auth/password', async (req, res) => {
   try {
-    const rawId = String(req.body?.userId || '').trim(), currentPassword = String(req.body?.currentPassword || '').trim(), newPassword = String(req.body?.newPassword || '').trim();
+    const rawId = String(req.body?.userId || '').trim();
+    const currentPassword = String(req.body?.currentPassword || '').trim();
+    const newPassword = String(req.body?.newPassword || '').trim();
+    const normId = normalizeId(rawId);
+
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_users', { params: { user_id: 'eq.' + normId, select: '*' } });
+      const found = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!found) return res.status(404).json({ error: '아이디를 찾을 수 없습니다.' });
+      if (!verifyPw(currentPassword, found.pw_hash)) return res.status(403).json({ error: '현재 비밀번호가 일치하지 않습니다.' });
+      await sb.patch('/dc_users', { pw_hash: hashPw(newPassword), updated_at: new Date().toISOString() }, { params: { user_id: 'eq.' + normId }, headers: { Prefer: 'return=minimal' } });
+      return res.json({ ok: true, message: '비밀번호가 변경되었습니다.' });
+    }
+
     const result = await runAuthSerialized(() => {
-      const users = readUsers(); const found = findUserEntry(users, rawId);
+      const users = readUsersLocal(); const found = findUserEntry(users, rawId);
       if (!found.entry) return { status: 404, body: { error: '아이디를 찾을 수 없습니다.' } };
       if (!verifyPw(currentPassword, found.entry.pw)) return { status: 403, body: { error: '현재 비밀번호가 일치하지 않습니다.' } };
-      found.entry.pw = hashPw(newPassword); found.entry.updatedAt = new Date().toISOString(); users[found.key] = found.entry; saveUsers(users);
+      found.entry.pw = hashPw(newPassword); found.entry.updatedAt = new Date().toISOString(); users[found.key] = found.entry; saveUsersLocal(users);
       return { status: 200, body: { ok: true, message: '비밀번호가 변경되었습니다.' } };
     });
     return res.status(result.status).json(result.body);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.response?.data?.message || e.message }); }
 });
 
 app.delete('/api/auth', async (req, res) => {
   try {
-    const rawId = String(req.body?.userId || req.query.userId || '').trim(), password = String(req.body?.password || req.query.password || '').trim(), purgeData = Boolean(req.body?.purgeData);
+    const rawId = String(req.body?.userId || req.query.userId || '').trim();
+    const password = String(req.body?.password || req.query.password || '').trim();
+    const purgeData = Boolean(req.body?.purgeData);
+    const normId = normalizeId(rawId);
+
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_users', { params: { user_id: 'eq.' + normId, select: '*' } });
+      const found = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!found) return res.status(404).json({ error: '아이디를 찾을 수 없습니다.' });
+      if (!verifyPw(password, found.pw_hash)) return res.status(403).json({ error: '비밀번호가 일치하지 않습니다.' });
+      await sb.delete('/dc_users', { params: { user_id: 'eq.' + normId } });
+      if (purgeData) {
+        await sb.delete('/dc_favorites', { params: { owner_id: 'eq.' + normId } });
+        await sb.delete('/dc_restaurants', { params: { owner_id: 'eq.' + normId } });
+        await sb.delete('/dc_custom_apartments', { params: { owner_id: 'eq.' + normId } });
+      }
+      return res.json({ ok: true, deletedUserId: normId, purged: purgeData });
+    }
+
     const result = await runAuthSerialized(() => {
-      const users = readUsers(); const found = findUserEntry(users, rawId);
+      const users = readUsersLocal(); const found = findUserEntry(users, rawId);
       if (!found.entry) return { status: 404, body: { error: '아이디를 찾을 수 없습니다.' } };
       if (!verifyPw(password, found.entry.pw)) return { status: 403, body: { error: '비밀번호가 일치하지 않습니다.' } };
-      delete users[found.key]; saveUsers(users);
+      delete users[found.key]; saveUsersLocal(users);
       if (purgeData) {
-        writeFavorites(readFavorites().filter(it => it && normalizeId(it.ownerId) !== found.key));
-        writeRestaurants(readRestaurants().filter(it => it && normalizeId(it.ownerId || it.author) !== found.key));
+        writeFavoritesLocal(readFavoritesLocal().filter(it => it && normalizeId(it.ownerId) !== found.key));
+        writeRestaurantsLocal(readRestaurantsLocal().filter(it => it && normalizeId(it.ownerId || it.author) !== found.key));
+        writeCustomAptsLocal(readCustomAptsLocal().filter(it => it && normalizeId(it.ownerId) !== found.key));
       }
       return { status: 200, body: { ok: true, deletedUserId: found.key, purged: purgeData } };
     });
     return res.status(result.status).json(result.body);
+  } catch (e) { res.status(500).json({ error: e.response?.data?.message || e.message }); }
+});
+
+/* -------------------- 2) 즐겨찾기 -------------------- */
+app.get('/api/favorites', async (req, res) => {
+  try {
+    const ownerId = normalizeId(req.query.ownerId);
+    if (!ownerId) return res.json([]);
+    if (HAS_SUPABASE) {
+      const { data } = await sb.get('/dc_favorites', { params: { owner_id: 'eq.' + ownerId, order: 'created_at.asc', select: '*' } });
+      return res.json((Array.isArray(data) ? data : []).map(favFromDb));
+    }
+    return res.json(readFavoritesLocal().filter(it => it && normalizeId(it.ownerId) === ownerId));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-const FAV_JSON = path.join(DATA_DIR, 'favorites.json');
-if (!fs.existsSync(FAV_JSON)) fs.writeFileSync(FAV_JSON, '[]', 'utf8');
-function readFavorites(){ try { const p = safeParseJSON(fs.readFileSync(FAV_JSON,'utf8')); return Array.isArray(p)?p:[]; } catch { return []; } }
-function writeFavorites(list){ writeFileAtomic(FAV_JSON, JSON.stringify(list, null, 2)); }
-app.get('/api/favorites', (req, res) => { const ownerId = normalizeId(req.query.ownerId); if (!ownerId) return res.json([]); res.json(readFavorites().filter(it => it && normalizeId(it.ownerId) === ownerId)); });
-app.post('/api/favorites', (req, res) => {
-  const { ownerId, name, category, address, road_address, phone, memo, lat, lng, url, sido, sigungu, dong } = req.body || {};
-  const normOwner = normalizeId(ownerId); if (!normOwner) return res.status(401).json({ error: 'login_required' });
-  const list = readFavorites();
-  const newItem = { id: Date.now().toString()+'_'+Math.random().toString(36).slice(2,6), ownerId: normOwner, name: String(name).trim(), category: String(category||'기관').trim(), address: String(address||'').trim(), road_address: String(road_address||'').trim(), phone: String(phone||'').trim(), memo: String(memo||'').trim(), lat: parseFloat(lat), lng: parseFloat(lng), url: String(url||'').trim(), sido: String(sido||'').trim(), sigungu: String(sigungu||'').trim(), dong: String(dong||'').trim(), createdAt: new Date().toISOString() };
-  list.push(newItem); writeFavorites(list); res.json(newItem);
-});
-app.patch('/api/favorites/:id', (req, res) => {
-  const id = String(req.params.id || ''), ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
-  const list = readFavorites(); const idx = list.findIndex(it => it && it.id === id);
-  if (idx === -1) return res.status(404).json({ error: 'not_found' });
-  if (ownerId && normalizeId(list[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
-  if (req.body?.name !== undefined) list[idx].name = String(req.body.name).trim() || list[idx].name;
-  if (req.body?.category !== undefined) list[idx].category = String(req.body.category).trim() || '장소';
-  if (req.body?.memo !== undefined) list[idx].memo = String(req.body.memo).trim();
-  list[idx].updatedAt = new Date().toISOString(); writeFavorites(list); res.json(list[idx]);
-});
-app.delete('/api/favorites/:id', (req, res) => {
-  const id = String(req.params.id || ''), ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
-  const list = readFavorites(); const idx = list.findIndex(it => it && it.id === id);
-  if (idx === -1) return res.status(404).json({ error: 'not_found' });
-  if (ownerId && normalizeId(list[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
-  list.splice(idx, 1); writeFavorites(list); res.json({ ok: true });
+app.post('/api/favorites', async (req, res) => {
+  try {
+    const { ownerId, name, category, address, road_address, phone, memo, lat, lng, url, sido, sigungu, dong } = req.body || {};
+    const normOwner = normalizeId(ownerId);
+    if (!normOwner) return res.status(401).json({ error: 'login_required' });
+    const id = Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6);
+    const now = new Date().toISOString();
+    const newItem = {
+      id, ownerId: normOwner, name: String(name || '').trim(), category: String(category || '기관').trim(),
+      address: String(address || '').trim(), road_address: String(road_address || '').trim(),
+      phone: String(phone || '').trim(), memo: String(memo || '').trim(),
+      lat: parseFloat(lat), lng: parseFloat(lng), url: String(url || '').trim(),
+      sido: String(sido || '').trim(), sigungu: String(sigungu || '').trim(), dong: String(dong || '').trim(),
+      createdAt: now
+    };
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_favorites', {
+        id, owner_id: normOwner, name: newItem.name, category: newItem.category,
+        address: newItem.address, road_address: newItem.road_address, phone: newItem.phone,
+        memo: newItem.memo, lat: isFinite(newItem.lat) ? newItem.lat : null, lng: isFinite(newItem.lng) ? newItem.lng : null,
+        url: newItem.url, sido: newItem.sido, sigungu: newItem.sigungu, dong: newItem.dong, created_at: now
+      }, { headers: { Prefer: 'return=minimal' } });
+      return res.json(newItem);
+    }
+    const list = readFavoritesLocal(); list.push(newItem); writeFavoritesLocal(list); return res.json(newItem);
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-const REST_JSON = path.join(DATA_DIR, 'restaurants.json');
-if (!fs.existsSync(REST_JSON)) fs.writeFileSync(REST_JSON, '[]', 'utf8');
-function readRestaurants(){ try { const d = safeParseJSON(fs.readFileSync(REST_JSON,'utf8')); return Array.isArray(d)?d:[]; } catch { return []; } }
-function writeRestaurants(data){ writeFileAtomic(REST_JSON, JSON.stringify(data, null, 2)); }
-app.get('/api/restaurants', (req, res) => {
-  const dong = String(req.query.dong || '').trim(), ownerId = normalizeId(req.query.ownerId);
-  let data = readRestaurants();
-  if (dong) data = data.filter(d => d.dong === dong);
-  if (ownerId) data = data.filter(d => normalizeId(d.ownerId) === ownerId || normalizeId(d.author) === ownerId);
-  res.json(data);
-});
-app.post('/api/restaurants', (req, res) => {
-  const { dong, name, ownerId, author, lat, lng, address, url, rating, memo } = req.body || {};
-  const normOwner = normalizeId(ownerId); if (!dong || !name || !normOwner) return res.status(400).json({ error: 'bad' });
-  const data = readRestaurants();
-  const newItem = { id: Date.now().toString(), dong, name: String(name).trim(), ownerId: normOwner, author: normalizeId(author||normOwner), lat, lng, address, url, rating: Number(rating)||5, memo: String(memo||'').trim(), createdAt: new Date().toISOString() };
-  data.push(newItem); writeRestaurants(data); res.json(newItem);
-});
-app.patch('/api/restaurants/:id', (req, res) => {
-  const ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
-  const data = readRestaurants(); const idx = data.findIndex(d => d.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'not_found' });
-  if (ownerId && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
-  if (req.body?.name !== undefined) data[idx].name = String(req.body.name).trim() || data[idx].name;
-  if (req.body?.rating !== undefined) data[idx].rating = Math.min(5, Math.max(1, Number(req.body.rating)||5));
-  if (req.body?.memo !== undefined) data[idx].memo = String(req.body.memo).trim();
-  data[idx].updatedAt = new Date().toISOString(); writeRestaurants(data); res.json(data[idx]);
-});
-app.delete('/api/restaurants/:id', (req, res) => {
-  const ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
-  const data = readRestaurants(); const idx = data.findIndex(d => d.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'not_found' });
-  if (ownerId && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
-  data.splice(idx, 1); writeRestaurants(data); res.json({ ok: true });
+app.patch('/api/favorites/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || ''), ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_favorites', { params: { id: 'eq.' + id, select: '*' } });
+      const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!cur) return res.status(404).json({ error: 'not_found' });
+      if (ownerId && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      const patch = { updated_at: new Date().toISOString() };
+      if (req.body?.name !== undefined) patch.name = String(req.body.name).trim() || cur.name;
+      if (req.body?.category !== undefined) patch.category = String(req.body.category).trim() || '장소';
+      if (req.body?.memo !== undefined) patch.memo = String(req.body.memo).trim();
+      const { data: updated } = await sb.patch('/dc_favorites', patch, { params: { id: 'eq.' + id }, headers: { Prefer: 'return=representation' } });
+      return res.json(favFromDb(updated[0] || { ...cur, ...patch }));
+    }
+    const list = readFavoritesLocal(); const idx = list.findIndex(it => it && it.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    if (ownerId && normalizeId(list[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (req.body?.name !== undefined) list[idx].name = String(req.body.name).trim() || list[idx].name;
+    if (req.body?.category !== undefined) list[idx].category = String(req.body.category).trim() || '장소';
+    if (req.body?.memo !== undefined) list[idx].memo = String(req.body.memo).trim();
+    list[idx].updatedAt = new Date().toISOString(); writeFavoritesLocal(list); return res.json(list[idx]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-const FB_JSON = path.join(DATA_DIR, 'feedback.json');
-if (!fs.existsSync(FB_JSON)) fs.writeFileSync(FB_JSON, '[]', 'utf8');
+app.delete('/api/favorites/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || ''), ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_favorites', { params: { id: 'eq.' + id, select: 'id,owner_id' } });
+      const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!cur) return res.status(404).json({ error: 'not_found' });
+      if (ownerId && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      await sb.delete('/dc_favorites', { params: { id: 'eq.' + id } });
+      return res.json({ ok: true });
+    }
+    const list = readFavoritesLocal(); const idx = list.findIndex(it => it && it.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    if (ownerId && normalizeId(list[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    list.splice(idx, 1); writeFavoritesLocal(list); return res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+/* -------------------- 3) 맛집 -------------------- */
+app.get('/api/restaurants', async (req, res) => {
+  try {
+    const dong = String(req.query.dong || '').trim(), ownerId = normalizeId(req.query.ownerId);
+    if (HAS_SUPABASE) {
+      const params = { order: 'created_at.asc', select: '*' };
+      if (dong) params.dong = 'eq.' + dong;
+      if (ownerId) params.owner_id = 'eq.' + ownerId;
+      const { data } = await sb.get('/dc_restaurants', { params });
+      return res.json((Array.isArray(data) ? data : []).map(restFromDb));
+    }
+    let data = readRestaurantsLocal();
+    if (dong) data = data.filter(d => d.dong === dong);
+    if (ownerId) data = data.filter(d => normalizeId(d.ownerId) === ownerId || normalizeId(d.author) === ownerId);
+    return res.json(data);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/restaurants', async (req, res) => {
+  try {
+    const { dong, name, ownerId, author, lat, lng, address, url, rating, memo } = req.body || {};
+    const normOwner = normalizeId(ownerId);
+    if (!dong || !name || !normOwner) return res.status(400).json({ error: 'bad' });
+    const id = Date.now().toString();
+    const now = new Date().toISOString();
+    const newItem = {
+      id, dong, name: String(name).trim(), ownerId: normOwner, author: normalizeId(author || normOwner),
+      lat: parseFloat(lat), lng: parseFloat(lng), address: String(address || ''), url: String(url || ''),
+      rating: Number(rating) || 5, memo: String(memo || '').trim(), createdAt: now
+    };
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_restaurants', {
+        id, owner_id: normOwner, author: newItem.author, dong, name: newItem.name,
+        lat: isFinite(newItem.lat) ? newItem.lat : null, lng: isFinite(newItem.lng) ? newItem.lng : null,
+        address: newItem.address, url: newItem.url, rating: newItem.rating, memo: newItem.memo, created_at: now
+      }, { headers: { Prefer: 'return=minimal' } });
+      return res.json(newItem);
+    }
+    const data = readRestaurantsLocal(); data.push(newItem); writeRestaurantsLocal(data); return res.json(newItem);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.patch('/api/restaurants/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || ''), ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_restaurants', { params: { id: 'eq.' + id, select: '*' } });
+      const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!cur) return res.status(404).json({ error: 'not_found' });
+      if (ownerId && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      const patch = { updated_at: new Date().toISOString() };
+      if (req.body?.name !== undefined) patch.name = String(req.body.name).trim() || cur.name;
+      if (req.body?.rating !== undefined) patch.rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
+      if (req.body?.memo !== undefined) patch.memo = String(req.body.memo).trim();
+      const { data: updated } = await sb.patch('/dc_restaurants', patch, { params: { id: 'eq.' + id }, headers: { Prefer: 'return=representation' } });
+      return res.json(restFromDb(updated[0] || { ...cur, ...patch }));
+    }
+    const data = readRestaurantsLocal(); const idx = data.findIndex(d => d.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    if (ownerId && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (req.body?.name !== undefined) data[idx].name = String(req.body.name).trim() || data[idx].name;
+    if (req.body?.rating !== undefined) data[idx].rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
+    if (req.body?.memo !== undefined) data[idx].memo = String(req.body.memo).trim();
+    data[idx].updatedAt = new Date().toISOString(); writeRestaurantsLocal(data); return res.json(data[idx]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/restaurants/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || ''), ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_restaurants', { params: { id: 'eq.' + id, select: 'id,owner_id' } });
+      const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!cur) return res.status(404).json({ error: 'not_found' });
+      if (ownerId && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      await sb.delete('/dc_restaurants', { params: { id: 'eq.' + id } });
+      return res.json({ ok: true });
+    }
+    const data = readRestaurantsLocal(); const idx = data.findIndex(d => d.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    if (ownerId && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    data.splice(idx, 1); writeRestaurantsLocal(data); return res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+/* -------------------- 3-1) 계정별 개인 수동 아파트 추가 -------------------- */
+app.get('/api/custom-apartments', async (req, res) => {
+  try {
+    const ownerId = normalizeId(req.query.ownerId);
+    const admCd = String(req.query.adm_cd || '').trim();
+    const dong = String(req.query.dong || '').trim();
+    if (!ownerId) return res.json([]);
+    if (HAS_SUPABASE) {
+      const params = { owner_id: 'eq.' + ownerId, order: 'created_at.asc', select: '*' };
+      if (admCd) params.adm_cd = 'eq.' + admCd;
+      else if (dong) params.dong = 'eq.' + dong;
+      const { data } = await sb.get('/dc_custom_apartments', { params });
+      return res.json((Array.isArray(data) ? data : []).map(customAptFromDb));
+    }
+    let data = readCustomAptsLocal().filter(d => d && normalizeId(d.ownerId) === ownerId);
+    if (admCd) data = data.filter(d => String(d.adm_cd || '') === admCd || (!d.adm_cd && d.dong === dong));
+    else if (dong) data = data.filter(d => d.dong === dong);
+    return res.json(data);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/custom-apartments', async (req, res) => {
+  try {
+    const { ownerId, adm_cd, sido, sigungu, dong, name, road_address, address, lat, lng, memo } = req.body || {};
+    const normOwner = normalizeId(ownerId);
+    const cleanName = String(name || '').trim();
+    const cleanDong = String(dong || '').trim();
+    if (!normOwner) return res.status(401).json({ error: 'login_required' });
+    if (!cleanName || !cleanDong) return res.status(400).json({ error: '아파트명과 행정동을 입력하세요.' });
+    const id = 'ca_' + Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6);
+    const now = new Date().toISOString();
+    const item = {
+      id, ownerId: normOwner, adm_cd: String(adm_cd || '').trim(),
+      sido: String(sido || '').trim(), sigungu: String(sigungu || '').trim(), dong: cleanDong,
+      place_name: cleanName, name: cleanName,
+      road_address_name: String(road_address || '').trim(),
+      address_name: String(address || '').trim(),
+      x: isFinite(parseFloat(lng)) ? parseFloat(lng) : null,
+      y: isFinite(parseFloat(lat)) ? parseFloat(lat) : null,
+      memo: String(memo || '').trim(), isCustom: true, createdAt: now
+    };
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_custom_apartments', {
+        id, owner_id: normOwner, adm_cd: item.adm_cd, sido: item.sido, sigungu: item.sigungu,
+        dong: item.dong, name: item.name, road_address: item.road_address_name, address: item.address_name,
+        lat: item.y, lng: item.x, memo: item.memo, created_at: now
+      }, { headers: { Prefer: 'return=minimal' } });
+      return res.json(item);
+    }
+    const data = readCustomAptsLocal(); data.push(item); writeCustomAptsLocal(data); return res.json(item);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/custom-apartments/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || ''), ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
+    if (!ownerId) return res.status(401).json({ error: 'login_required' });
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_custom_apartments', { params: { id: 'eq.' + id, select: 'id,owner_id' } });
+      const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!cur) return res.status(404).json({ error: 'not_found' });
+      if (normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      await sb.delete('/dc_custom_apartments', { params: { id: 'eq.' + id } });
+      return res.json({ ok: true });
+    }
+    const data = readCustomAptsLocal(); const idx = data.findIndex(d => d && d.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    if (normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    data.splice(idx, 1); writeCustomAptsLocal(data); return res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+/* -------------------- 4) 건의사항 -------------------- */
 const feedbackRateMap = new Map();
-function readFeedback(){ try { const p = safeParseJSON(fs.readFileSync(FB_JSON,'utf8')); return Array.isArray(p)?p:[]; } catch { return []; } }
-app.post('/api/feedback', async (req,res)=>{
-  const author = String(req.body?.author||'익명').trim().slice(0,30) || '익명';
-  const content = String(req.body?.content||'').trim();
-  if(content.length < 5) return res.status(400).json({ error:'건의 내용은 5자 이상 입력하세요.' });
-  const ip = (req.headers['x-forwarded-for']||req.socket?.remoteAddress||'').toString().split(',')[0].trim();
-  const rateKey = `${ip}|${normalizeId(author)}`;
-  const prev = feedbackRateMap.get(rateKey); const now = Date.now();
-  if(prev && now - prev.ts < 60000) return res.status(429).json({ error:'도배 방지를 위해 잠시 후 다시 등록해 주세요.' });
-  const data = readFeedback();
-  const item = { id: Date.now().toString()+'_'+Math.random().toString(36).slice(2,5), author, content, status:'접수', reply:'', date:new Date().toISOString() };
-  data.push(item); writeFileAtomic(FB_JSON, JSON.stringify(data, null, 2));
-  feedbackRateMap.set(rateKey, { ts: now, lastContent: content });
-  res.json({ ok:true, item, mailSent:false });
-});
-app.get('/api/feedback', (req,res)=>{ if(!isAdminAuthorized(req)) return res.status(403).json({error:'forbidden'}); res.json(readFeedback()); });
-app.patch('/api/feedback/:id', (req,res)=>{
-  if(!isAdminAuthorized(req)) return res.status(403).json({error:'forbidden'});
-  const data = readFeedback(); const idx = data.findIndex(x=>x.id===req.params.id);
-  if(idx===-1) return res.status(404).json({error:'not_found'});
-  if(req.body?.status!==undefined) data[idx].status=String(req.body.status).trim();
-  if(req.body?.reply!==undefined) data[idx].reply=String(req.body.reply).trim();
-  data[idx].updatedAt=new Date().toISOString(); writeFileAtomic(FB_JSON, JSON.stringify(data,null,2)); res.json({ok:true,item:data[idx]});
-});
-app.delete('/api/feedback/:id', (req,res)=>{
-  if(!isAdminAuthorized(req)) return res.status(403).json({error:'forbidden'});
-  const data = readFeedback(); const idx = data.findIndex(x=>x.id===req.params.id);
-  if(idx===-1) return res.status(404).json({error:'not_found'});
-  data.splice(idx,1); writeFileAtomic(FB_JSON, JSON.stringify(data,null,2)); res.json({ok:true});
+app.post('/api/feedback', async (req, res) => {
+  try {
+    const author = String(req.body?.author || '익명').trim().slice(0, 30) || '익명';
+    const content = String(req.body?.content || '').trim();
+    if (content.length < 5) return res.status(400).json({ error: '건의 내용은 5자 이상 입력하세요.' });
+    const ip = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').toString().split(',')[0].trim();
+    const rateKey = `${ip}|${normalizeId(author)}`;
+    const prev = feedbackRateMap.get(rateKey); const now = Date.now();
+    if (prev && now - prev.ts < 60000) return res.status(429).json({ error: '도배 방지를 위해 잠시 후 다시 등록해 주세요.' });
+    const item = { id: now.toString() + '_' + Math.random().toString(36).slice(2, 5), author, content, status: '접수', reply: '', date: new Date().toISOString() };
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_feedback', item, { headers: { Prefer: 'return=minimal' } });
+    } else {
+      const data = readFeedbackLocal(); data.push(item); writeFileAtomic(FB_JSON, JSON.stringify(data, null, 2));
+    }
+    feedbackRateMap.set(rateKey, { ts: now, lastContent: content });
+    res.json({ ok: true, item, mailSent: false });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-/* -------------------- 관리자 공지사항 (v1.00 추가) -------------------- */
-const NOTICE_JSON = path.join(DATA_DIR, 'notice.json');
-const DEFAULT_NOTICE = {
-  version: 'v1.00',
-  enabled: true,
-  title: '관할·주소 변동 참고 안내',
-  body: '본 화면의 관할·주소·아파트 목록은 참고용이며, 행정구역 개편·신축/재개발·DB 누락 등 변동사항으로 인해 정확하지 않을 수 있습니다. 오류가 확인되면 건의 메뉴에 남겨 주세요.',
-  updatedAt: new Date().toISOString()
-};
-if (!fs.existsSync(NOTICE_JSON)) writeFileAtomic(NOTICE_JSON, JSON.stringify(DEFAULT_NOTICE, null, 2));
-function readNotice(){ try { return safeParseJSON(fs.readFileSync(NOTICE_JSON,'utf8')) || DEFAULT_NOTICE; } catch { return DEFAULT_NOTICE; } }
-app.get('/api/notice', (req,res)=> res.json({ ok:true, version:'v1.10', notice:readNotice() }));
-app.put('/api/notice', (req,res)=>{
-  if(!isAdminAuthorized(req)) return res.status(403).json({ ok:false, error:'forbidden' });
-  const cur = readNotice();
-  const next = {
-    version: 'v1.00',
-    enabled: typeof req.body?.enabled==='boolean' ? req.body.enabled : cur.enabled,
-    title: typeof req.body?.title==='string' && req.body.title.trim() ? req.body.title.trim().slice(0,140) : cur.title,
-    body: typeof req.body?.body==='string' && req.body.body.trim() ? req.body.body.trim().slice(0,4000) : cur.body,
-    updatedAt: new Date().toISOString()
-  };
-  writeFileAtomic(NOTICE_JSON, JSON.stringify(next,null,2));
-  res.json({ ok:true, notice:next });
+app.get('/api/feedback', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ error: 'forbidden' });
+    if (HAS_SUPABASE) {
+      const { data } = await sb.get('/dc_feedback', { params: { order: 'date.desc', select: '*' } });
+      return res.json(Array.isArray(data) ? data : []);
+    }
+    res.json(readFeedbackLocal());
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.patch('/api/feedback/:id', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ error: 'forbidden' });
+    const id = String(req.params.id || '');
+    if (HAS_SUPABASE) {
+      const patch = { updated_at: new Date().toISOString() };
+      if (req.body?.status !== undefined) patch.status = String(req.body.status).trim();
+      if (req.body?.reply !== undefined) patch.reply = String(req.body.reply).trim();
+      const { data: updated } = await sb.patch('/dc_feedback', patch, { params: { id: 'eq.' + id }, headers: { Prefer: 'return=representation' } });
+      if (!updated || !updated.length) return res.status(404).json({ error: 'not_found' });
+      return res.json({ ok: true, item: updated[0] });
+    }
+    const data = readFeedbackLocal(); const idx = data.findIndex(x => x.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    if (req.body?.status !== undefined) data[idx].status = String(req.body.status).trim();
+    if (req.body?.reply !== undefined) data[idx].reply = String(req.body.reply).trim();
+    data[idx].updatedAt = new Date().toISOString(); writeFileAtomic(FB_JSON, JSON.stringify(data, null, 2));
+    res.json({ ok: true, item: data[idx] });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/feedback/:id', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ error: 'forbidden' });
+    const id = String(req.params.id || '');
+    if (HAS_SUPABASE) {
+      await sb.delete('/dc_feedback', { params: { id: 'eq.' + id } });
+      return res.json({ ok: true });
+    }
+    const data = readFeedbackLocal(); const idx = data.findIndex(x => x.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    data.splice(idx, 1); writeFileAtomic(FB_JSON, JSON.stringify(data, null, 2));
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+/* -------------------- 5) 관리자 공지사항 -------------------- */
+app.get('/api/notice', async (req, res) => {
+  try {
+    if (HAS_SUPABASE) {
+      const { data } = await sb.get('/dc_notice', { params: { id: 'eq.1', select: '*' } });
+      const row = Array.isArray(data) && data[0] ? data[0] : null;
+      const notice = row ? { version: row.version, enabled: row.enabled, title: row.title, body: row.body, updatedAt: row.updated_at } : DEFAULT_NOTICE;
+      return res.json({ ok: true, version: 'v1.20', notice });
+    }
+    res.json({ ok: true, version: 'v1.20', notice: readNoticeLocal() });
+  } catch (e) { res.json({ ok: true, version: 'v1.20', notice: readNoticeLocal() }); }
+});
+
+app.put('/api/notice', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const cur = HAS_SUPABASE
+      ? ((await sb.get('/dc_notice', { params: { id: 'eq.1', select: '*' } })).data?.[0] || DEFAULT_NOTICE)
+      : readNoticeLocal();
+    const next = {
+      version: 'v1.20',
+      enabled: typeof req.body?.enabled === 'boolean' ? req.body.enabled : cur.enabled,
+      title: typeof req.body?.title === 'string' && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : cur.title,
+      body: typeof req.body?.body === 'string' && req.body.body.trim() ? req.body.body.trim().slice(0, 4000) : cur.body,
+      updatedAt: new Date().toISOString()
+    };
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_notice', { id: 1, version: next.version, enabled: next.enabled, title: next.title, body: next.body, updated_at: next.updatedAt }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    } else {
+      writeFileAtomic(NOTICE_JSON, JSON.stringify(next, null, 2));
+    }
+    res.json({ ok: true, notice: next });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 /* -------------------- Kakao REST 프록시 -------------------- */

@@ -1129,7 +1129,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     let aptPanel=document.getElementById('aptPanel');
     if(!aptPanel){
       aptPanel=document.createElement('div'); aptPanel.id='aptPanel'; aptPanel.className='panel'; aptPanel.style.cssText='right:auto;left:14px;top:14px';
-      aptPanel.innerHTML=`<div class="phdr"><b style="margin-right:auto"><span id="aptDongTitle">관할 아파트</span> <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptExcelBtn" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff">CSV</button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
+      aptPanel.innerHTML=`<div class="phdr" style="gap:4px"><b style="margin-right:auto"><span id="aptDongTitle">관할 아파트</span> <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptAddBtn" style="color:#047857;border-color:#a7f3d0;background:#ecfdf5">+ 추가</button><button id="aptExcelBtn" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff">CSV</button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
       document.getElementById('wrap').appendChild(aptPanel);
       document.getElementById('aptToggle').onclick=function(){ aptPanel.classList.toggle('collapsed'); this.textContent=aptPanel.classList.contains('collapsed')?'펼치기':'접기'; };
       document.getElementById('aptExcelBtn').onclick=function(){
@@ -1137,12 +1137,58 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         let csv='\uFEFF아파트명,도로명주소,지번주소\n'; window.__aptData.forEach(a=>{ csv+=[a.place_name,a.road_address_name,a.address_name].map(esc).join(',')+'\n'; });
         const link=document.createElement('a'); link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); link.download=(window.__aptDong||'관할')+'_아파트리스트.csv'; link.click();
       };
+      document.getElementById('aptAddBtn').onclick=function(){
+        if(!currentUser){ toast('로그인 후 수동으로 추가할 수 있습니다.'); return; }
+        const curArea=window.__currentArea;
+        if(!curArea||!curArea.dong){ toast('먼저 행정동을 검색하세요.'); return; }
+        let m=document.getElementById('customAptModal');
+        if(!m){
+          m=document.createElement('div'); m.id='customAptModal';
+          m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20000;display:flex;align-items:center;justify-content:center;padding:16px';
+          m.innerHTML=`<div style="width:100%;max-width:360px;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.3);padding:18px;color:#0f172a">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><b style="font-size:15px">내 관할 아파트 수동 추가</b><button id="caCloseBtn" style="border:0;background:transparent;font-size:20px;color:#64748b;cursor:pointer">×</button></div>
+            <div id="caDongLabel" style="font-size:12px;color:#2563eb;margin-bottom:10px;font-weight:600"></div>
+            <div style="margin-bottom:8px"><label style="display:block;font-size:12px;color:#475569;margin-bottom:3px">아파트명 *</label><input id="caNameInput" type="text" placeholder="예: 신서○○아파트" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"></div>
+            <div style="margin-bottom:8px"><label style="display:block;font-size:12px;color:#475569;margin-bottom:3px">주소 (선택)</label><input id="caAddrInput" type="text" placeholder="도로명 또는 지번 주소" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"></div>
+            <div style="margin-bottom:12px"><label style="display:block;font-size:12px;color:#475569;margin-bottom:3px">메모 (선택)</label><input id="caMemoInput" type="text" placeholder="동/세대수 등 개인 메모" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"></div>
+            <div style="font-size:11px;color:#64748b;margin-bottom:12px">※ 추가한 아파트는 현재 로그인한 계정(<b>${escHtml(currentUser)}</b>)에만 보입니다.</div>
+            <div style="display:flex;gap:8px;justify-content:flex-end"><button id="caCancelBtn" style="padding:7px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer">취소</button><button id="caSaveBtn" style="padding:7px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">저장</button></div>
+          </div>`;
+          document.body.appendChild(m);
+          const closeM=()=>{ m.style.display='none'; };
+          m.querySelector('#caCloseBtn').onclick=closeM;
+          m.querySelector('#caCancelBtn').onclick=closeM;
+          m.querySelector('#caSaveBtn').onclick=async()=>{
+            const name=m.querySelector('#caNameInput').value.trim();
+            const address=m.querySelector('#caAddrInput').value.trim();
+            const memo=m.querySelector('#caMemoInput').value.trim();
+            if(!name){ toast('아파트명을 입력하세요.'); return; }
+            const a=window.__currentArea||{};
+            const admCd=polygonMeta[a.dong]?.adm_cd||'';
+            const r=await fetch('/api/custom-apartments',{
+              method:'POST',
+              headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({ ownerId:currentUser, adm_cd:admCd, sido:a.sido||'', sigungu:a.sigungu||'', dong:a.dong||'', name, road_address:address, address, memo })
+            });
+            if(!r.ok){ toast('저장 실패'); return; }
+            closeM(); toast('내 관할 아파트에 추가되었습니다.');
+            if(typeof window.__reloadApartments==='function') window.__reloadApartments();
+          };
+        }
+        m.querySelector('#caDongLabel').textContent=`대상 행정동: ${curArea.dong}`;
+        m.querySelector('#caNameInput').value='';
+        m.querySelector('#caAddrInput').value='';
+        m.querySelector('#caMemoInput').value='';
+        m.style.display='flex';
+        setTimeout(()=>m.querySelector('#caNameInput').focus(),50);
+      };
     }
+    window.__currentArea=area;
     aptPanel.dataset.active='1'; aptPanel.style.display='block'; aptPanel.classList.add('collapsed');
     document.getElementById('aptToggle').textContent='펼치기'; document.getElementById('aptBody').innerHTML='목록 불러오는 중...';
     panelsEverOpened=true; syncMobilePanels();
 
-    setTimeout(async ()=>{
+    const __loadAptsNow = async ()=>{
       try{
         const aptC=document.getElementById('aptBody'); if(!aptC) return;
         let list=[];
@@ -1195,15 +1241,51 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           seenApt.add(key);
           return true;
         });
+        // 현재 로그인 계정의 개인 수동 추가 아파트 병합 (중복 이름 제외)
+        let customList=[];
+        if(currentUser){
+          try{
+            const admCdC=polygonMeta[area.dong]?.adm_cd||'';
+            const cr=await fetch('/api/custom-apartments?ownerId='+encodeURIComponent(currentUser)+'&adm_cd='+encodeURIComponent(admCdC)+'&dong='+encodeURIComponent(area.dong||''));
+            if(cr.ok){ const cj=await cr.json(); if(Array.isArray(cj)) customList=cj; }
+          }catch{}
+        }
+        const normNameSet=new Set(vApts.map(a=>String(a.place_name||'').replace(/\s+/g,'').toLowerCase()));
+        customList.forEach(c=>{
+          const nn=String(c.place_name||c.name||'').replace(/\s+/g,'').toLowerCase();
+          if(nn && !normNameSet.has(nn)){ vApts.push({...c, isCustom:true}); normNameSet.add(nn); }
+        });
         const cntTxt=document.getElementById('aptCountTxt');
         if(!vApts.length){ aptC.innerHTML='조회된 관내 아파트가 없습니다.'; document.getElementById('aptExcelBtn').style.display='none'; const dt0=document.getElementById('aptDongTitle'); if(dt0) dt0.textContent=(area.dong?area.dong+' ':'')+'관할 아파트'; if(cntTxt) cntTxt.textContent='(0개)'; }
         else{
           window.__aptData=vApts; window.__aptDong=area.dong; document.getElementById('aptExcelBtn').style.display='inline-block'; const dt1=document.getElementById('aptDongTitle'); if(dt1) dt1.textContent=(area.dong?area.dong+' ':'')+'관할 아파트'; if(cntTxt) cntTxt.textContent=`(${vApts.length}개)`;
-          aptC.innerHTML=vApts.map((a,i)=>`<div class="apt-item" data-idx="${i}" style="cursor:pointer;color:#2563eb;font-weight:600;padding:5px 0;border-bottom:1px solid #f1f5f9">• ${escHtml(a.place_name)}</div>`).join('');
-          aptC.querySelectorAll('.apt-item').forEach(el=>el.addEventListener('click',()=>{ const a=vApts[parseInt(el.dataset.idx,10)]; if(a) window.__openApt(a.place_name,parseFloat(a.y),parseFloat(a.x),a.road_address_name||'',a.address_name||''); }));
+          aptC.innerHTML=vApts.map((a,i)=>{
+            const badge=a.isCustom?`<span style="margin-left:5px;font-size:10px;padding:1px 5px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0">수동</span>`:'';
+            const delBtn=a.isCustom?`<button type="button" class="ca-del-btn" data-id="${escHtml(a.id)}" title="수동 항목 삭제" style="margin-left:auto;border:0;background:transparent;color:#94a3b8;cursor:pointer;font-size:14px;padding:0 4px">×</button>`:'';
+            return `<div class="apt-item" data-idx="${i}" style="display:flex;align-items:center;gap:2px;cursor:pointer;color:#2563eb;font-weight:600;padding:5px 0;border-bottom:1px solid #f1f5f9"><span>• ${escHtml(a.place_name)}</span>${badge}${delBtn}</div>`;
+          }).join('');
+          aptC.querySelectorAll('.apt-item').forEach(el=>el.addEventListener('click',(ev)=>{
+            if(ev.target.classList.contains('ca-del-btn')) return;
+            const a=vApts[parseInt(el.dataset.idx,10)];
+            if(!a) return;
+            if(a.isCustom && (!isFinite(parseFloat(a.y)) || !isFinite(parseFloat(a.x)))){
+              toast(`${a.place_name}${a.address_name?' · '+a.address_name:''}${a.memo?' ('+a.memo+')':''}`);
+              return;
+            }
+            window.__openApt(a.place_name,parseFloat(a.y),parseFloat(a.x),a.road_address_name||'',a.address_name||'');
+          }));
+          aptC.querySelectorAll('.ca-del-btn').forEach(btn=>btn.addEventListener('click',async(ev)=>{
+            ev.stopPropagation();
+            if(!confirm('이 수동 추가 아파트를 삭제할까요?')) return;
+            const dr=await fetch('/api/custom-apartments/'+encodeURIComponent(btn.dataset.id)+'?ownerId='+encodeURIComponent(currentUser),{method:'DELETE'});
+            if(dr.ok){ toast('삭제되었습니다.'); if(typeof window.__reloadApartments==='function') window.__reloadApartments(); }
+            else toast('삭제 실패');
+          }));
         }
       }catch{ const aptC=document.getElementById('aptBody'); if(aptC) aptC.innerHTML='불러오기 실패'; }
-    },300);
+    };
+    window.__reloadApartments = __loadAptsNow;
+    setTimeout(__loadAptsNow, 300);
   }
 
   window.__openApt=function(name,lat,lng,road,addr){
