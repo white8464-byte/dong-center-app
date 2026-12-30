@@ -1711,7 +1711,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(savePwChk) savePwChk.checked = savePwEnabled;
     if(savedId && !document.getElementById('loginId').value) document.getElementById('loginId').value = savedId;
     if(savePwEnabled && savedCred && !document.getElementById('loginPw').value){
-      try{ document.getElementById('loginPw').value = atob(savedCred); }catch{}
+      try{ document.getElementById('loginPw').value = decodeURIComponent(escape(atob(savedCred))); }
+      catch{ try{ document.getElementById('loginPw').value = atob(savedCred); }catch{} }
     }
     const doAuth = async (mode)=>{
       const userId=document.getElementById('loginId').value.trim(), password=document.getElementById('loginPw').value.trim();
@@ -1720,17 +1721,27 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const j=await r.json(); if(!r.ok){ toast(j.error||'접속 실패'); return; }
       currentUser=j.userId; restUnlocked=false; localStorage.setItem('dc_user',currentUser);
       if(saveIdChk?.checked) localStorage.setItem('dc_saved_id', currentUser); else localStorage.removeItem('dc_saved_id');
-      if(autoLoginChk?.checked){ localStorage.setItem('dc_auto_login','1'); localStorage.setItem('dc_saved_cred', btoa(unescape(encodeURIComponent(password)))); }
-      else{ localStorage.removeItem('dc_auto_login'); localStorage.removeItem('dc_saved_cred'); }
+      if(savePwChk?.checked){ localStorage.setItem('dc_save_pw','1'); localStorage.setItem('dc_saved_pw', btoa(unescape(encodeURIComponent(password)))); localStorage.setItem('dc_saved_cred', btoa(unescape(encodeURIComponent(password)))); }
+      else{ localStorage.removeItem('dc_save_pw'); localStorage.removeItem('dc_saved_pw'); localStorage.removeItem('dc_saved_cred'); }
       updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
       toast(j.isNew?`${currentUser} 계정이 생성되었습니다.`:`${currentUser}님 환영합니다.`);
     };
     document.getElementById('secretAdminBtn')?.addEventListener('click', async ()=>{
       const tok = prompt('관리자 토큰을 입력하세요:');
       if(!tok) return;
-      const chk = await fetch('/api/notice');
-      if(!chk.ok){ toast('서버 연결 확인 필요'); return; }
-      adminToken = tok.trim();
+      const cleanTok = tok.trim();
+      if(!cleanTok){ toast('관리자 토큰을 입력하세요.'); return; }
+      const chk = await fetch('/api/admin/verify?token=' + encodeURIComponent(cleanTok));
+      if(chk.status === 403){
+        adminToken = '';
+        isAdminMode = false;
+        sessionStorage.removeItem('dc_admin_token');
+        sessionStorage.removeItem('dc_admin_mode');
+        toast('관리자 토큰이 일치하지 않습니다.');
+        return;
+      }
+      if(!chk.ok){ toast('서버 연결 확인 필요 (' + chk.status + ')'); return; }
+      adminToken = cleanTok;
       sessionStorage.setItem('dc_admin_token', adminToken);
       isAdminMode = true;
       sessionStorage.setItem('dc_admin_mode', '1');
@@ -2108,11 +2119,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const mask = document.createElement('div');
       mask.id = 'nbMask';
       mask.className = 'modal-mask';
-      mask.style.zIndex = '19500';
+      mask.style.cssText = 'z-index:29500;pointer-events:auto';
       m = document.createElement('div');
       m.id = 'nbModal';
       m.className = 'modal wide';
-      m.style.cssText = 'z-index:19600;max-width:560px;max-height:86vh;overflow-y:auto';
+      m.style.cssText = 'z-index:29600;pointer-events:auto;max-width:560px;max-height:86vh;overflow-y:auto';
       m.innerHTML = `
         <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           <span>공지·안내 게시판</span>
@@ -2277,15 +2288,20 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       m.style.display = 'block';
     };
 
-    document.addEventListener('DOMContentLoaded', () => {
+    const bindNoticeBtnNow = () => {
       const nbBtn = document.getElementById('noticeBtn');
-      if (nbBtn) {
+      if (nbBtn && !nbBtn.dataset.nbBound) {
+        nbBtn.dataset.nbBound = '1';
         nbBtn.addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopImmediatePropagation();
           window.__openNoticeBoard(false);
         }, true);
       }
+    };
+    bindNoticeBtnNow();
+    document.addEventListener('DOMContentLoaded', () => {
+      bindNoticeBtnNow();
       // Auto-open board once when map (#wrap) becomes visible (both login & guest)
       const wrapEl = document.getElementById('wrap');
       if (wrapEl && window.MutationObserver) {

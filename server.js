@@ -911,6 +911,12 @@ app.delete('/api/notices/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
+
+app.get('/api/admin/verify', (req, res) => {
+  if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+  return res.json({ ok: true });
+});
+
 app.get('/api/health', (req,res)=>res.json({ok:true, version:'v1.1'}));
 app.get('/api/version', (req,res)=>res.json({version:'v1.1', updatedAt:'2026-12-31'}));
 app.get('/api/geocode', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); if(!q) return res.status(400).json({error:'query required'}); const {data}=await kakao.get('/v2/local/search/address.json',{params:{query:q,analyze_type:'similar'}}); const doc=data.documents?.[0]; if(!doc) return res.status(404).json({error:'not_found'}); res.json({x:parseFloat(doc.x),y:parseFloat(doc.y),address_type:doc.address_type,address_name:doc.address?.address_name||'',road_address_name:doc.road_address?.address_name||''}); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
