@@ -562,6 +562,40 @@ app.post('/api/custom-apartments', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+app.patch('/api/custom-apartments/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || ''), ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
+    if (!ownerId) return res.status(401).json({ error: 'login_required' });
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : undefined;
+    const road_address = req.body?.road_address !== undefined ? String(req.body.road_address).trim() : undefined;
+    const address = req.body?.address !== undefined ? String(req.body.address).trim() : undefined;
+    const memo = req.body?.memo !== undefined ? String(req.body.memo).trim() : undefined;
+    if (name !== undefined && !name) return res.status(400).json({ error: '아파트명을 입력하세요.' });
+
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_custom_apartments', { params: { id: 'eq.' + id, select: '*' } });
+      const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!cur) return res.status(404).json({ error: 'not_found' });
+      if (normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      const patch = {};
+      if (name !== undefined) patch.name = name;
+      if (road_address !== undefined) patch.road_address = road_address;
+      if (address !== undefined) patch.address = address;
+      if (memo !== undefined) patch.memo = memo;
+      const { data: updated } = await sb.patch('/dc_custom_apartments', patch, { params: { id: 'eq.' + id }, headers: { Prefer: 'return=representation' } });
+      return res.json(customAptFromDb(updated[0] || { ...cur, ...patch }));
+    }
+    const data = readCustomAptsLocal(); const idx = data.findIndex(d => d && d.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    if (normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (name !== undefined) { data[idx].name = name; data[idx].place_name = name; }
+    if (road_address !== undefined) data[idx].road_address_name = road_address;
+    if (address !== undefined) data[idx].address_name = address;
+    if (memo !== undefined) data[idx].memo = memo;
+    writeCustomAptsLocal(data); return res.json(data[idx]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.delete('/api/custom-apartments/:id', async (req, res) => {
   try {
     const id = String(req.params.id || ''), ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
@@ -682,6 +716,60 @@ app.put('/api/notice', async (req, res) => {
       writeFileAtomic(NOTICE_JSON, JSON.stringify(next, null, 2));
     }
     res.json({ ok: true, notice: next });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+/* -------------------- 5-1) 관리자 안내(이용방법/출처) 편집 (dc_notice id=2 재사용) -------------------- */
+const GUIDE_JSON = path.join(DATA_DIR, 'guide.json');
+const DEFAULT_GUIDE = {
+  version: 'v1.21',
+  enabled: true,
+  title: '이용방법 · 데이터 출처 안내',
+  body: [
+    '1. 공용 계정 권장: 여러 직원이 함께 쓸 때는 부서·창구 단위 공용 아이디를 만들어 공유하세요. 계정관리에서 비밀번호 변경과 삭제가 가능합니다.',
+    '2. QR 바로 열림: QR은 웹 브라우저 기반 지도 주소로 연결되어 네이버지도·카카오맵 앱이 없어도 모바일 웹에서 열립니다.',
+    '3. A4 인쇄: ★ 즐겨찾기 → QR 만들기 → A4 인쇄에서 이미지 삽입, QR 추가·삭제, 안내문 편집 후 인쇄할 수 있습니다.',
+    '',
+    '[데이터 출처]',
+    '• 주소·좌표·관할 아파트: 카카오 로컬 API (실시간 조회 · DB 반영 시차 가능)',
+    '• 행정동 경계: 브이월드·공공데이터포털 (센서스경계) 행정동경계 (확인 수정일: 2026-12-31)'
+  ].join('\n'),
+  updatedAt: new Date().toISOString()
+};
+if (!fs.existsSync(GUIDE_JSON)) writeFileAtomic(GUIDE_JSON, JSON.stringify(DEFAULT_GUIDE, null, 2));
+function readGuideLocal(){ try { return safeParseJSON(fs.readFileSync(GUIDE_JSON, 'utf8')) || DEFAULT_GUIDE; } catch { return DEFAULT_GUIDE; } }
+
+app.get('/api/guide', async (req, res) => {
+  try {
+    if (HAS_SUPABASE) {
+      const { data } = await sb.get('/dc_notice', { params: { id: 'eq.2', select: '*' } });
+      const row = Array.isArray(data) && data[0] ? data[0] : null;
+      const guide = row ? { version: row.version, enabled: row.enabled, title: row.title, body: row.body, updatedAt: row.updated_at } : DEFAULT_GUIDE;
+      return res.json({ ok: true, guide });
+    }
+    res.json({ ok: true, guide: readGuideLocal() });
+  } catch (e) { res.json({ ok: true, guide: readGuideLocal() }); }
+});
+
+app.put('/api/guide', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const cur = HAS_SUPABASE
+      ? ((await sb.get('/dc_notice', { params: { id: 'eq.2', select: '*' } })).data?.[0] || DEFAULT_GUIDE)
+      : readGuideLocal();
+    const next = {
+      version: 'v1.21',
+      enabled: true,
+      title: typeof req.body?.title === 'string' && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : cur.title,
+      body: typeof req.body?.body === 'string' && req.body.body.trim() ? req.body.body.trim().slice(0, 4000) : cur.body,
+      updatedAt: new Date().toISOString()
+    };
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_notice', { id: 2, version: next.version, enabled: next.enabled, title: next.title, body: next.body, updated_at: next.updatedAt }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    } else {
+      writeFileAtomic(GUIDE_JSON, JSON.stringify(next, null, 2));
+    }
+    res.json({ ok: true, guide: next });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
