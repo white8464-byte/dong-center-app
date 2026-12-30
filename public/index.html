@@ -254,6 +254,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             <div id="favQrPreview" style="display:none;border-top:1px solid #e2e8f0;background:#f8fafc;padding:8px 10px;max-height:220px;overflow-y:auto"></div>
           </div>
         </span>
+        <button id="noticeBtn" class="smallpill">공지</button>
+        <button id="adminNoticeBtn" class="smallpill">관리자·공지편집</button>
         <button id="acctManageBtn" class="smallpill" style="display:none">계정관리</button>
         <button id="userBtn" class="smallpill">로그인</button>
         <button id="logoutBtn" class="smallpill" style="display:none;background:#fff;color:#dc2626;border-color:#fecaca">로그아웃</button>
@@ -399,11 +401,44 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       <li><b>공용 계정 권장:</b> 여러 직원이 함께 쓸 때는 부서·창구 단위 공용 아이디를 만들어 공유하세요. 이미 있는 아이디는 중복 생성되지 않으며, <b>계정관리</b>에서 비밀번호 변경과 삭제가 가능합니다.</li>
       <li><b>앱이 없어도 QR 열림:</b> QR은 <b>웹 브라우저 기반 지도 검색 주소</b>로 연결되므로 네이버지도·카카오맵 앱이 없어도 모바일 웹에서 바로 열립니다.</li>
       <li><b>편집·이미지·QR 추가/삭제 가능한 A4 인쇄:</b> <b>★ 즐겨찾기 → QR 만들기 → A4 인쇄</b>를 누르면 폰트 선택, 배너/로고/칸별 이미지 삽입, QR 추가·삭제, 안내문 편집 후 인쇄할 수 있습니다.</li>
-      <li><b>건의 메일:</b> 서버 환경변수에 `MAIL_PROVIDER=resend`, `RESEND_API_KEY`, `FEEDBACK_MAIL_TO`를 넣으면 건의 접수 시 메일로도 발송됩니다.</li>
+      
     </ol>
     <ul style="line-height:1.65;margin:0;padding-left:18px;font-size:12.5px;color:#64748b">
       <li><b>주소/좌표</b>: 카카오 로컬 API · <b>행정동 경계</b>: 공개 GeoJSON (전국)</li>
     </ul>
+  </div>
+
+
+  <!-- 공지 보기 모달 -->
+  <div id="noticeModalMask" class="modal-mask"></div>
+  <div id="noticeModal" class="modal wide">
+    <h3><span id="noticeModalTitle">공지사항</span><button id="noticeModalClose" class="close-x">×</button></h3>
+    <div id="noticeModalBody" style="font-size:13.5px;line-height:1.65;color:#1e293b;white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button id="noticeOpenAdminBtn" class="mbtn">관리자 편집</button>
+      <button id="noticeCloseBtn2" class="mbtn primary">닫기</button>
+    </div>
+  </div>
+
+  <!-- 관리자 공지 편집 모달 -->
+  <div id="noticeEditMask" class="modal-mask"></div>
+  <div id="noticeEditModal" class="modal wide">
+    <h3><span>관리자 공지 편집</span><button id="noticeEditClose" class="close-x">×</button></h3>
+    <div class="field">
+      <label>공지 제목</label>
+      <input id="neTitle" type="text" placeholder="공지 제목">
+    </div>
+    <div class="field">
+      <label>공지 내용</label>
+      <textarea id="neBody" style="height:150px" placeholder="공지 내용을 입력하세요."></textarea>
+    </div>
+    <label class="smallpill" style="border-radius:8px;width:100%;height:auto;padding:8px 10px;margin-bottom:12px">
+      <input type="checkbox" id="neEnabled" checked> 공지 활성화 (사용자에게 표시)
+    </label>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button id="neCancelBtn" class="mbtn">취소</button>
+      <button id="neSaveBtn" class="mbtn primary">공지 저장</button>
+    </div>
   </div>
 
 <script>
@@ -695,8 +730,17 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       <option value="font-serif">명조체 (공문서 느낌)</option>
     </select>
     <button id="addQrBtn">+ QR 칸 추가</button>
+    <select id="fontSizeSel" title="글자 크기">
+      <option value="90">글자 90%</option>
+      <option value="100" selected>글자 100%</option>
+      <option value="110">글자 110%</option>
+      <option value="120">글자 120%</option>
+      <option value="135">글자 135%</option>
+    </select>
     <label>상단 로고/이미지<input type="file" id="logoFile" accept="image/*" style="display:none"></label>
+    <button type="button" id="logoDelBtn">로고삭제</button>
     <label>안내문 삽화<input type="file" id="guideFile" accept="image/*" style="display:none"></label>
+    <button type="button" id="guideDelBtn">삽화삭제</button>
     <button class="primary" onclick="window.print()">A4 인쇄하기</button>
   </div>
 
@@ -780,13 +824,25 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       document.body.classList.remove('font-noto','font-serif');
       if(e.target.value) document.body.classList.add(e.target.value);
     });
+    document.getElementById('fontSizeSel').addEventListener('change', e=>{
+      const pct = Number(e.target.value || 100);
+      document.querySelectorAll('.sheet').forEach(sh=>{ sh.style.fontSize = pct + '%'; });
+    });
     document.getElementById('logoFile').addEventListener('change', e=>{
       const f = e.target.files?.[0]; if(!f) return;
       const r = new FileReader(); r.onload = ()=>{ const el=document.getElementById('bannerLogo'); el.src=r.result; el.classList.add('show'); }; r.readAsDataURL(f);
     });
+    document.getElementById('logoDelBtn').addEventListener('click', ()=>{
+      const el=document.getElementById('bannerLogo'); el.src=''; el.classList.remove('show');
+      document.getElementById('logoFile').value='';
+    });
     document.getElementById('guideFile').addEventListener('change', e=>{
       const f = e.target.files?.[0]; if(!f) return;
       const r = new FileReader(); r.onload = ()=>{ const el=document.getElementById('guideImg'); el.src=r.result; el.classList.add('show'); }; r.readAsDataURL(f);
+    });
+    document.getElementById('guideDelBtn').addEventListener('click', ()=>{
+      const el=document.getElementById('guideImg'); el.src=''; el.classList.remove('show');
+      document.getElementById('guideFile').value='';
     });
     render();
   <\/script>
@@ -998,7 +1054,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     let aptPanel=document.getElementById('aptPanel');
     if(!aptPanel){
       aptPanel=document.createElement('div'); aptPanel.id='aptPanel'; aptPanel.className='panel'; aptPanel.style.cssText='right:auto;left:14px;top:14px';
-      aptPanel.innerHTML=`<div class="phdr"><b style="margin-right:auto">관할 아파트 <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptExcelBtn" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff">CSV</button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
+      aptPanel.innerHTML=`<div class="phdr"><b style="margin-right:auto"><span id="aptDongTitle">관할 아파트</span> <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptExcelBtn" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff">CSV</button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
       document.getElementById('wrap').appendChild(aptPanel);
       document.getElementById('aptToggle').onclick=function(){ aptPanel.classList.toggle('collapsed'); this.textContent=aptPanel.classList.contains('collapsed')?'펼치기':'접기'; };
       document.getElementById('aptExcelBtn').onclick=function(){
@@ -1018,9 +1074,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         const list=await r.json(); const aptC=document.getElementById('aptBody'); if(!aptC) return;
         let vApts=list; if(polygonMeta[area.dong]?.paths) vApts=list.filter(a=>pointInPolygon(parseFloat(a.y),parseFloat(a.x),polygonMeta[area.dong].paths));
         const cntTxt=document.getElementById('aptCountTxt');
-        if(!vApts.length){ aptC.innerHTML='조회된 관내 아파트가 없습니다.'; document.getElementById('aptExcelBtn').style.display='none'; if(cntTxt) cntTxt.textContent='(0)'; }
+        if(!vApts.length){ aptC.innerHTML='조회된 관내 아파트가 없습니다.'; document.getElementById('aptExcelBtn').style.display='none'; const dt0=document.getElementById('aptDongTitle'); if(dt0) dt0.textContent=(area.dong?area.dong+' ':'')+'관할 아파트'; if(cntTxt) cntTxt.textContent='(0개)'; }
         else{
-          window.__aptData=vApts; window.__aptDong=area.dong; document.getElementById('aptExcelBtn').style.display='inline-block'; if(cntTxt) cntTxt.textContent=`(${vApts.length})`;
+          window.__aptData=vApts; window.__aptDong=area.dong; document.getElementById('aptExcelBtn').style.display='inline-block'; const dt1=document.getElementById('aptDongTitle'); if(dt1) dt1.textContent=(area.dong?area.dong+' ':'')+'관할 아파트'; if(cntTxt) cntTxt.textContent=`(${vApts.length}개)`;
           aptC.innerHTML=vApts.map((a,i)=>`<div class="apt-item" data-idx="${i}" style="cursor:pointer;color:#2563eb;font-weight:600;padding:5px 0;border-bottom:1px solid #f1f5f9">• ${escHtml(a.place_name)}</div>`).join('');
           aptC.querySelectorAll('.apt-item').forEach(el=>el.addEventListener('click',()=>{ const a=vApts[parseInt(el.dataset.idx,10)]; if(a) window.__openApt(a.place_name,parseFloat(a.y),parseFloat(a.x),a.road_address_name||'',a.address_name||''); }));
         }
@@ -1091,7 +1147,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     srchPanel.innerHTML='';
     normalized.forEach(obj=>{
       const row=document.createElement('div'); row.className='sitem';
-      row.innerHTML=`<div><div class="sname">${escHtml(obj.name)}</div><div class="saddr">${escHtml(obj.road||obj.addr)}</div></div><div class="sdist">${obj.dkm!=null?obj.dkm.toFixed(2)+' km':''}</div>`;
+      row.innerHTML=`<div style="flex:1;min-width:0"><div class="sname">${escHtml(obj.name)}</div><div class="saddr">${escHtml(obj.road||obj.addr)}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="sdist">${obj.dkm!=null?obj.dkm.toFixed(2)+' km':''}</span><button type="button" class="btn sm srch-fav-btn" style="height:26px;padding:0 8px;font-size:11px">★ 즐겨찾기</button></div>`;
+      row.querySelector('.srch-fav-btn')?.addEventListener('click', async e=>{
+        e.stopPropagation();
+        if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
+        const res = await fetch('/api/favorites',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ownerId:currentUser,name:obj.name,category:'검색결과',address:obj.addr||'',road_address:obj.road||'',lat:obj.lat,lng:obj.lng,sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
+        if(res.ok){ const saved=await res.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
+      });
       row.addEventListener('click',async()=>{ srchPanel.style.display='none'; lastSearch={lat:obj.lat,lng:obj.lng}; lastSearchLabel=obj.name||obj.road||obj.addr||'검색위치'; revealMap(); document.getElementById('echoRoad').textContent=obj.road||'-'; document.getElementById('echoJibun').textContent=obj.addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); });
       srchPanel.append(row);
     });
@@ -1235,6 +1297,61 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('feedbackBtn')?.addEventListener('click',()=>{ fbMask.style.display='block'; fbModal.style.display='block'; });
     document.getElementById('fbCloseBtn')?.addEventListener('click',closeFb); fbMask?.addEventListener('click',closeFb);
     document.getElementById('fbAdminLink')?.addEventListener('click',loadFeedbackAdmin);
+    
+    // 공지 보기 / 관리자 공지 편집
+    const nMask=document.getElementById('noticeModalMask'), nModal=document.getElementById('noticeModal');
+    const neMask=document.getElementById('noticeEditMask'), neModal=document.getElementById('noticeEditModal');
+    const closeN=()=>{ nMask.style.display='none'; nModal.style.display='none'; };
+    const closeNE=()=>{ neMask.style.display='none'; neModal.style.display='none'; };
+    const openNoticeView=async()=>{
+      try{
+        const r=await fetch('/api/notice'); const j=await r.json();
+        const nt=j.notice||{title:'공지사항',body:'등록된 공지가 없습니다.'};
+        document.getElementById('noticeModalTitle').textContent=nt.title||'공지사항';
+        document.getElementById('noticeModalBody').textContent=nt.body||'등록된 공지가 없습니다.';
+      }catch{
+        document.getElementById('noticeModalTitle').textContent='공지사항';
+        document.getElementById('noticeModalBody').textContent='공지 불러오기에 실패했습니다.';
+      }
+      nMask.style.display='block'; nModal.style.display='block';
+    };
+    const openNoticeEditor=async()=>{
+      if(!adminToken){
+        const t=prompt('관리자 토큰을 입력하세요 (기본값 1234):');
+        if(!t) return;
+        adminToken=t.trim(); sessionStorage.setItem('dc_admin_token',adminToken);
+      }
+      try{
+        const r=await fetch('/api/notice'); const j=await r.json();
+        const nt=j.notice||{};
+        document.getElementById('neTitle').value=nt.title||'';
+        document.getElementById('neBody').value=nt.body||'';
+        document.getElementById('neEnabled').checked=nt.enabled!==false;
+      }catch{}
+      closeN(); neMask.style.display='block'; neModal.style.display='block';
+    };
+    document.getElementById('noticeBtn')?.addEventListener('click',openNoticeView);
+    document.getElementById('adminNoticeBtn')?.addEventListener('click',openNoticeEditor);
+    document.getElementById('noticeOpenAdminBtn')?.addEventListener('click',openNoticeEditor);
+    document.getElementById('noticeModalClose')?.addEventListener('click',closeN);
+    document.getElementById('noticeCloseBtn2')?.addEventListener('click',closeN);
+    nMask?.addEventListener('click',closeN);
+    document.getElementById('noticeEditClose')?.addEventListener('click',closeNE);
+    document.getElementById('neCancelBtn')?.addEventListener('click',closeNE);
+    neMask?.addEventListener('click',closeNE);
+    document.getElementById('neSaveBtn')?.addEventListener('click',async()=>{
+      const r=await fetch('/api/notice?token='+encodeURIComponent(adminToken),{
+        method:'PUT',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          title:document.getElementById('neTitle').value.trim(),
+          body:document.getElementById('neBody').value.trim(),
+          enabled:document.getElementById('neEnabled').checked
+        })
+      });
+      if(!r.ok){ adminToken=''; sessionStorage.removeItem('dc_admin_token'); toast('관리자 인증 실패 또는 저장 오류'); return; }
+      closeNE(); toast('공지가 저장되었습니다.');
+    });
+
     document.getElementById('fbSubmitBtn')?.addEventListener('click',async()=>{
       const c=document.getElementById('fbContent').value.trim(); if(c.length<5){ toast('건의 내용은 5자 이상 입력하세요.'); return; }
       const r=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({author:document.getElementById('fbAuthor').value.trim()||currentUser||'익명',content:c})});
