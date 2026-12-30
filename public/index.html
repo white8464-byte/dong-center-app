@@ -2488,6 +2488,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(it.jibunAddr && jibunEl) jibunEl.textContent = it.jibunAddr;
   }
   function dismissStrip(){
+    lastQuery = '';
     document.getElementById('jusoUnifiedStrip')?.remove();
     document.getElementById('jusoOfficialBox')?.remove();
   }
@@ -2533,14 +2534,18 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           inp.value = it.roadAddr || it.jibunAddr;
           inp.dispatchEvent(new Event('change', { bubbles: true }));
         }
-        dismissStrip();
+        const chosen = it.roadAddr || it.jibunAddr || '';
+        lastQuery = chosen;
+        document.getElementById('jusoUnifiedStrip')?.remove();
+        document.getElementById('jusoOfficialBox')?.remove();
         document.getElementById('search')?.click();
       });
     });
   }
-  window.__syncJusoForQuery = async function(q){
+  window.__syncJusoForQuery = async function(q, force){
     const clean = String(q || '').trim();
-    if(!clean || clean === lastQuery) return;
+    if(!clean) return;
+    if(!force && clean === lastQuery && document.getElementById('jusoUnifiedStrip')) return;
     lastQuery = clean;
     const items = await fetchJusoInfo(clean);
     if(items) renderUnifiedJuso(items);
@@ -2549,10 +2554,17 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const inp = document.getElementById('addr') || document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
     const btn = document.getElementById('search') || document.querySelector('#searchBtn, #addrSearchBtn');
     if(btn && inp){
-      btn.addEventListener('click', () => setTimeout(() => window.__syncJusoForQuery(inp.value), 250), true);
+      const triggerSync = () => {
+        lastQuery = '';
+        setTimeout(() => window.__syncJusoForQuery(inp.value), 250);
+      };
+      btn.addEventListener('click', triggerSync, true);
       inp.addEventListener('keydown', (e) => {
-        if(e.key === 'Enter') setTimeout(() => window.__syncJusoForQuery(inp.value), 250);
+        if(e.key === 'Enter') triggerSync();
       }, true);
+      inp.addEventListener('input', () => {
+        if(!inp.value.trim()) { lastQuery = ''; dismissStrip(); }
+      });
     }
   });
 })();</script>
