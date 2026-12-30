@@ -62,6 +62,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 .smallpill input{margin:0;accent-color:var(--accent);cursor:pointer}
 
 .dropdown-wrap{position:relative;display:inline-block}
+.dropdown-menu.open{display:block !important;}
 .dropdown-menu{
   display:none;position:absolute;right:0;top:40px;background:#fff;color:var(--text);
   border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-lg);
@@ -2482,6 +2483,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       return j.items;
     }catch{ return null; }
   }
+  function syncEchoFromJuso(it){
+    if(!it) return;
+    const roadEl = document.getElementById('echoRoad');
+    const jibunEl = document.getElementById('echoJibun');
+    if(it.roadAddr && roadEl) roadEl.textContent = it.roadAddr;
+    if(it.jibunAddr && jibunEl) jibunEl.textContent = it.jibunAddr;
+  }
   function renderJusoBox(items){
     const topBar = document.querySelector('.top');
     if(!topBar) return;
@@ -2489,18 +2497,19 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(!box){
       box = document.createElement('div');
       box.id = 'jusoOfficialBox';
-      box.style.cssText = 'margin:6px 0 2px;padding:8px 10px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;font-size:12px;color:#0f172a';
+      box.style.cssText = 'position:relative;z-index:1500;margin:4px 0 0;padding:7px 10px;border:1px solid #bfdbfe;background:#f8fafc;border-radius:10px;font-size:12px;color:#0f172a;max-height:148px;overflow:auto';
       topBar.appendChild(box);
     }
     const top = items[0];
-    const rows = items.slice(0, 5).map((it, idx) => {
+    syncEchoFromJuso(top);
+    const rows = items.slice(0, 4).map((it, idx) => {
       const label = it.roadAddr || it.jibunAddr || '';
       const bldg = it.bdNm ? ` <b style="color:#1e3a8a">${it.bdNm}</b>` : ' <span style="color:#64748b">(건물명 미등록)</span>';
-      return `<button type="button" data-juso-idx="${idx}" style="display:block;width:100%;text-align:left;padding:5px 7px;margin-top:4px;border:1px solid ${idx===0?'#93c5fd':'#dbeafe'};background:${idx===0?'#dbeafe':'#fff'};border-radius:7px;cursor:pointer;font-size:11.5px;color:#0f172a">${label}${bldg}</button>`;
+      return `<button type="button" data-juso-idx="${idx}" style="display:block;width:100%;text-align:left;padding:4px 7px;margin-top:3px;border:1px solid ${idx===0?'#93c5fd':'#e2e8f0'};background:${idx===0?'#eff6ff':'#fff'};border-radius:7px;cursor:pointer;font-size:11.5px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}${bldg}</button>`;
     }).join('');
     box.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-        <b style="color:#1d4ed8">juso.go.kr 건물·주소 후보 (${items.length}건)</b>
+        <span style="font-weight:700;color:#1d4ed8">juso.go.kr 후보 (${items.length}건)</span>
         <div style="display:flex;align-items:center;gap:6px">
           <span style="font-size:11px;color:#475569">${top.zipNo ? '우편 ' + top.zipNo : ''}</span>
           <button type="button" id="jusoBoxCloseBtn" style="border:0;background:none;color:#475569;cursor:pointer;font-size:12px">✕</button>
@@ -2513,6 +2522,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       btn.addEventListener('click', () => {
         const it = items[Number(btn.dataset.jusoIdx)];
         if(!it) return;
+        syncEchoFromJuso(it);
         const inp = document.getElementById('addr') || document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
         if(inp){
           inp.value = it.roadAddr || it.jibunAddr;
@@ -2550,9 +2560,15 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(moreBtn && moreMenu){
       moreBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        moreMenu.classList.toggle('open');
+        const willOpen = !moreMenu.classList.contains('open');
+        moreMenu.classList.toggle('open', willOpen);
+        moreMenu.style.display = willOpen ? 'block' : 'none';
       });
-      document.addEventListener('click', () => moreMenu.classList.remove('open'));
+      moreMenu.addEventListener('click', (e) => e.stopPropagation());
+      document.addEventListener('click', () => {
+        moreMenu.classList.remove('open');
+        moreMenu.style.display = 'none';
+      });
     }
     const bindClick = (id, targetId) => {
       const el = document.getElementById(id);
