@@ -16,3 +16,10 @@
    python scripts/convert_shp_to_geojson.py --input "경로/bnd_dong_00_2025_2Q.shp" --out "data/geojson"
    ```
 4. 생성된 `data/geojson/{시도명}.geojson` 파일들을 확인하고 서버를 재시작합니다.
+
+## 최근 변경 (v1.1.16 -> v1.1.23)
+- 상단 툴바 정리 및 `초기화` -> `리셋` 라벨 변경
+- 로그인 상태에서 아이디 클릭 시 계정관리 모달 연결
+- `juso.go.kr` 후보 스트립을 `#srchPanel`에 통합하고, 기존 후보 목록(`.sitem`)이 떠 있을 때 중복 패널이 쌓이지 않도록 보완
+- 닫기(`✕`) 및 재검색 시 `lastQuery` 캐시 초기화
+- v1.1.24: `#srchPanel`을 `juso.go.kr` 중심 단일 후보 패널로 전환하고, 항목 클릭 시 카카오 지오코딩으로 지도 이동 및 관할 행정복지센터 매칭을 연동
