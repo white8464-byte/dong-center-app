@@ -1,8 +1,10 @@
-/* === server.js (v6.6.4) ===
-   1) 간편 워크스페이스 인증 (/api/auth)
+/* === server.js (v6.7.0) ===
+   1) 간편 공용 계정 인증 (/api/auth), 비밀번호 변경 (/api/auth/password), 계정 삭제 (/api/auth DELETE)
+      - 동시 가입 레이스 컨디션 방지(직렬화 큐 + 원자적 파일 저장)
+      - 중복 아이디 존재 시 명확한 안내(409)
    2) 즐겨찾기 (/api/favorites): 조회, 등록, 수정(PATCH), 삭제(DELETE)
    3) 맛집 (/api/restaurants): 조회, 등록, 수정(PATCH), 삭제(DELETE)
-   4) 건의 (/api/feedback): 도배 방지 + 메일 발송(nodemailer 선택적 연동) + 관리자 조회/수정/삭제
+   4) 건의 (/api/feedback): 도배 방지 + 메일 발송(Resend HTTPS 선택적 연동) + 관리자 조회/수정/삭제
    5) __KAKAO_JS_KEY__ 치환 보장
 */
 
@@ -11,11 +13,9 @@ const axios   = require('axios');
 const path    = require('path');
 const fs      = require('fs');
 const crypto  = require('crypto');
+const https   = require('https');
 
 try { require('dotenv').config({ path: path.join(__dirname, '.env') }); } catch {}
-
-let nodemailer = null;
-try { nodemailer = require('nodemailer'); } catch {}
 
 const PORT     = process.env.PORT || 8888;
 const REST_KEY = (process.env.KAKAO_REST_KEY || '0d96cf1c89e7c72de3728e28dd1a524c').trim();
@@ -24,7 +24,7 @@ const JS_KEY   = (process.env.KAKAO_JS_KEY || '2c9ce0d4d052c95ffb98b26ddc6c39ae'
 if (!REST_KEY) console.warn('[WARN] Missing KAKAO_REST_KEY in .env');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 function safeParseJSON(raw){
   try{ return JSON.parse(raw); }catch(e){
@@ -35,6 +35,12 @@ function safeParseJSON(raw){
     t = t.replace(/,(\s*[}\]])/g, '$1');
     return JSON.parse(t);
   }
+}
+
+function writeFileAtomic(targetPath, content){
+  const tmp = targetPath + '.tmp.' + process.pid + '.' + Math.random().toString(36).slice(2, 6);
+  fs.writeFileSync(tmp, content, 'utf8');
+  fs.renameSync(tmp, targetPath);
 }
 
 function hashPw(pw, salt){
@@ -84,7 +90,7 @@ async function fetchCentersFromRemote(){
     const {data}=await axios.get(CENTERS_SOURCE_URL,{timeout:20000});
     if(!Array.isArray(data)) return {ok:false,error:'bad_format'};
     setCenterDB(data,'remote');
-    try{ fs.writeFileSync(CACHE_JSON, JSON.stringify(data,null,2),'utf8'); }catch{}
+    try{ writeFileAtomic(CACHE_JSON, JSON.stringify(data,null,2)); }catch{}
     return {ok:true,count:data.length};
   }catch(e){ return {ok:false,error:e.message}; }
 }
@@ -138,40 +144,140 @@ app.get('/api/geojson/:sido', (req, res) => {
   }
 });
 
-/* -------------------- 간편 계정 인증 (/api/auth) -------------------- */
+/* -------------------- 간편 공용 계정 인증 + 비밀번호 변경 + 삭제 -------------------- */
 const USERS_JSON = path.join(DATA_DIR, 'users.json');
 if (!fs.existsSync(USERS_JSON)) fs.writeFileSync(USERS_JSON, '{}', 'utf8');
+
+let authQueue = Promise.resolve();
+function runAuthSerialized(fn){
+  const next = authQueue.then(fn, fn);
+  authQueue = next.catch(()=>{});
+  return next;
+}
 
 function readUsers(){
   try { return safeParseJSON(fs.readFileSync(USERS_JSON, 'utf8')) || {}; } catch { return {}; }
 }
 function saveUsers(u){
-  fs.writeFileSync(USERS_JSON, JSON.stringify(u, null, 2), 'utf8');
+  writeFileAtomic(USERS_JSON, JSON.stringify(u, null, 2));
+}
+function normalizeId(raw){
+  return String(raw || '').trim().toLowerCase();
+}
+function findUserEntry(users, rawId){
+  const norm = normalizeId(rawId);
+  if (!norm) return { key: '', entry: null };
+  if (users[norm]) return { key: norm, entry: users[norm] };
+  const matchedKey = Object.keys(users).find(k => normalizeId(k) === norm);
+  return matchedKey ? { key: matchedKey, entry: users[matchedKey] } : { key: norm, entry: null };
 }
 
-app.post('/api/auth', (req, res) => {
+app.post('/api/auth', async (req, res) => {
   try {
-    const userId = String(req.body?.userId || '').trim();
+    const rawId = String(req.body?.userId || '').trim();
     const password = String(req.body?.password || '').trim();
-    if (!userId || !password) return res.status(400).json({ error: '아이디와 비밀번호를 입력하세요.' });
-    if (userId.length > 30) return res.status(400).json({ error: '아이디는 30자 이하로 입력하세요.' });
+    const mode = String(req.body?.mode || 'auto').trim(); // 'auto' | 'register' | 'login'
+    if (!rawId || !password) return res.status(400).json({ error: '아이디와 비밀번호를 입력하세요.' });
+    if (rawId.length > 30) return res.status(400).json({ error: '아이디는 30자 이하로 입력하세요.' });
+    if (password.length < 4) return res.status(400).json({ error: '비밀번호는 4자 이상 입력하세요.' });
 
-    const users = readUsers();
-    if (!users[userId]) {
-      users[userId] = { pw: hashPw(password), createdAt: new Date().toISOString() };
-      saveUsers(users);
-      return res.json({ ok: true, userId, isNew: true });
-    }
-    if (!verifyPw(password, users[userId].pw)) {
-      return res.status(403).json({ error: '비밀번호가 일치하지 않습니다.' });
-    }
-    return res.json({ ok: true, userId, isNew: false });
+    const normId = normalizeId(rawId);
+    const result = await runAuthSerialized(() => {
+      const users = readUsers();
+      const found = findUserEntry(users, normId);
+
+      if (!found.entry) {
+        if (mode === 'login') {
+          return { status: 404, body: { error: '존재하지 않는 아이디입니다.' } };
+        }
+        users[normId] = {
+          displayId: rawId,
+          pw: hashPw(password),
+          createdAt: new Date().toISOString()
+        };
+        saveUsers(users);
+        return { status: 200, body: { ok: true, userId: normId, displayId: rawId, isNew: true } };
+      }
+
+      if (mode === 'register') {
+        return { status: 409, body: { error: '이미 존재하는 아이디입니다. 다른 아이디를 사용하거나 비밀번호로 로그인하세요.' } };
+      }
+
+      if (!verifyPw(password, found.entry.pw)) {
+        return { status: 403, body: { error: '이미 등록된 아이디이거나 비밀번호가 일치하지 않습니다.' } };
+      }
+      return { status: 200, body: { ok: true, userId: found.key, displayId: found.entry.displayId || found.key, isNew: false } };
+    });
+
+    return res.status(result.status).json(result.body);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 });
 
-/* -------------------- 즐겨찾기 API (개인 전용) -------------------- */
+app.patch('/api/auth/password', async (req, res) => {
+  try {
+    const rawId = String(req.body?.userId || '').trim();
+    const currentPassword = String(req.body?.currentPassword || '').trim();
+    const newPassword = String(req.body?.newPassword || '').trim();
+    if (!rawId || !currentPassword || !newPassword) {
+      return res.status(400).json({ error: '아이디, 현재 비밀번호, 새 비밀번호를 모두 입력하세요.' });
+    }
+    if (newPassword.length < 4) {
+      return res.status(400).json({ error: '새 비밀번호는 4자 이상 입력하세요.' });
+    }
+    const result = await runAuthSerialized(() => {
+      const users = readUsers();
+      const found = findUserEntry(users, rawId);
+      if (!found.entry) return { status: 404, body: { error: '아이디를 찾을 수 없습니다.' } };
+      if (!verifyPw(currentPassword, found.entry.pw)) {
+        return { status: 403, body: { error: '현재 비밀번호가 일치하지 않습니다.' } };
+      }
+      found.entry.pw = hashPw(newPassword);
+      found.entry.updatedAt = new Date().toISOString();
+      users[found.key] = found.entry;
+      saveUsers(users);
+      return { status: 200, body: { ok: true, message: '비밀번호가 변경되었습니다.' } };
+    });
+    return res.status(result.status).json(result.body);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/auth', async (req, res) => {
+  try {
+    const rawId = String(req.body?.userId || req.query.userId || '').trim();
+    const password = String(req.body?.password || req.query.password || '').trim();
+    const purgeData = Boolean(req.body?.purgeData);
+    if (!rawId || !password) {
+      return res.status(400).json({ error: '아이디와 비밀번호를 입력하세요.' });
+    }
+    const result = await runAuthSerialized(() => {
+      const users = readUsers();
+      const found = findUserEntry(users, rawId);
+      if (!found.entry) return { status: 404, body: { error: '아이디를 찾을 수 없습니다.' } };
+      if (!verifyPw(password, found.entry.pw)) {
+        return { status: 403, body: { error: '비밀번호가 일치하지 않습니다.' } };
+      }
+      delete users[found.key];
+      saveUsers(users);
+
+      if (purgeData) {
+        const favs = readFavorites().filter(it => it && normalizeId(it.ownerId) !== found.key);
+        writeFavorites(favs);
+        const rests = readRestaurants().filter(it => it && normalizeId(it.ownerId || it.author) !== found.key);
+        writeRestaurants(rests);
+      }
+      return { status: 200, body: { ok: true, deletedUserId: found.key, purged: purgeData } };
+    });
+    return res.status(result.status).json(result.body);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+/* -------------------- 즐겨찾기 API (계정별 분리) -------------------- */
 const FAV_JSON = path.join(DATA_DIR, 'favorites.json');
 if (!fs.existsSync(FAV_JSON)) fs.writeFileSync(FAV_JSON, '[]', 'utf8');
 
@@ -182,14 +288,14 @@ function readFavorites() {
   } catch { return []; }
 }
 function writeFavorites(list) {
-  fs.writeFileSync(FAV_JSON, JSON.stringify(list, null, 2), 'utf8');
+  writeFileAtomic(FAV_JSON, JSON.stringify(list, null, 2));
 }
 
 app.get('/api/favorites', (req, res) => {
   try {
-    const ownerId = String(req.query.ownerId || '').trim();
+    const ownerId = normalizeId(req.query.ownerId);
     if (!ownerId) return res.json([]);
-    const list = readFavorites().filter(it => it && it.ownerId === ownerId);
+    const list = readFavorites().filter(it => it && normalizeId(it.ownerId) === ownerId);
     res.json(list);
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -199,14 +305,15 @@ app.get('/api/favorites', (req, res) => {
 app.post('/api/favorites', (req, res) => {
   try {
     const { ownerId, name, category, address, road_address, phone, memo, lat, lng, url, sido, sigungu, dong } = req.body || {};
-    if (!ownerId) return res.status(401).json({ error: 'login_required' });
+    const normOwner = normalizeId(ownerId);
+    if (!normOwner) return res.status(401).json({ error: 'login_required' });
     if (!name || !isFinite(parseFloat(lat)) || !isFinite(parseFloat(lng))) {
       return res.status(400).json({ error: 'name, lat, lng required' });
     }
     const list = readFavorites();
     const newItem = {
       id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6),
-      ownerId: String(ownerId).trim(),
+      ownerId: normOwner,
       name: String(name).trim(),
       category: String(category || '기관').trim(),
       address: String(address || '').trim(),
@@ -232,12 +339,12 @@ app.post('/api/favorites', (req, res) => {
 app.patch('/api/favorites/:id', (req, res) => {
   try {
     const id = String(req.params.id || '');
-    const ownerId = String(req.body?.ownerId || req.query.ownerId || '').trim();
+    const ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
     if (!ownerId) return res.status(401).json({ error: 'login_required' });
     const list = readFavorites();
     const idx = list.findIndex(it => it && it.id === id);
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
-    if (list[idx].ownerId !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (normalizeId(list[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
 
     if (req.body?.name !== undefined) list[idx].name = String(req.body.name).trim() || list[idx].name;
     if (req.body?.category !== undefined) list[idx].category = String(req.body.category).trim() || '장소';
@@ -257,11 +364,11 @@ app.patch('/api/favorites/:id', (req, res) => {
 app.delete('/api/favorites/:id', (req, res) => {
   try {
     const id = String(req.params.id || '');
-    const ownerId = String(req.query.ownerId || req.body?.ownerId || '').trim();
+    const ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
     const list = readFavorites();
     const idx = list.findIndex(it => it && it.id === id);
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
-    if (ownerId && list[idx].ownerId !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (ownerId && normalizeId(list[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
     list.splice(idx, 1);
     writeFavorites(list);
     res.json({ ok: true });
@@ -270,7 +377,7 @@ app.delete('/api/favorites/:id', (req, res) => {
   }
 });
 
-/* -------------------- 맛집 API (개인별 분리) -------------------- */
+/* -------------------- 맛집 API (계정별 분리) -------------------- */
 const REST_JSON = path.join(DATA_DIR, 'restaurants.json');
 if (!fs.existsSync(REST_JSON)) fs.writeFileSync(REST_JSON, '[]', 'utf8');
 
@@ -281,16 +388,16 @@ function readRestaurants(){
   }catch{ return []; }
 }
 function writeRestaurants(data){
-  fs.writeFileSync(REST_JSON, JSON.stringify(data, null, 2), 'utf8');
+  writeFileAtomic(REST_JSON, JSON.stringify(data, null, 2));
 }
 
 app.get('/api/restaurants', (req, res) => {
   try {
     const dong = String(req.query.dong || '').trim();
-    const ownerId = String(req.query.ownerId || '').trim();
+    const ownerId = normalizeId(req.query.ownerId);
     let data = readRestaurants();
     if (dong) data = data.filter(d => d.dong === dong);
-    if (ownerId) data = data.filter(d => d.ownerId === ownerId || d.author === ownerId);
+    if (ownerId) data = data.filter(d => normalizeId(d.ownerId) === ownerId || normalizeId(d.author) === ownerId);
     res.json(data);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -298,13 +405,14 @@ app.get('/api/restaurants', (req, res) => {
 app.post('/api/restaurants', (req, res) => {
   try {
     const { dong, name, ownerId, author, lat, lng, address, url, rating, memo } = req.body || {};
-    if (!dong || !name || !ownerId) return res.status(400).json({ error: 'bad' });
+    const normOwner = normalizeId(ownerId);
+    if (!dong || !name || !normOwner) return res.status(400).json({ error: 'bad' });
     const data = readRestaurants();
     const newItem = {
       id: Date.now().toString(),
       dong, name: String(name).trim(),
-      ownerId: String(ownerId).trim(),
-      author: String(author || ownerId).trim(),
+      ownerId: normOwner,
+      author: normalizeId(author || normOwner),
       lat, lng, address, url,
       rating: Number(rating) || 5,
       memo: String(memo || '').trim(),
@@ -318,12 +426,12 @@ app.post('/api/restaurants', (req, res) => {
 
 app.patch('/api/restaurants/:id', (req, res) => {
   try {
-    const ownerId = String(req.body?.ownerId || req.query.ownerId || '').trim();
+    const ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
     if (!ownerId) return res.status(401).json({ error: 'login_required' });
     const data = readRestaurants();
     const idx = data.findIndex(d => d.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
-    if (data[idx].ownerId !== ownerId && data[idx].author !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (normalizeId(data[idx].ownerId) !== ownerId && normalizeId(data[idx].author) !== ownerId) return res.status(403).json({ error: 'forbidden' });
 
     if (req.body?.name !== undefined) data[idx].name = String(req.body.name).trim() || data[idx].name;
     if (req.body?.rating !== undefined) data[idx].rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
@@ -337,59 +445,73 @@ app.patch('/api/restaurants/:id', (req, res) => {
 
 app.delete('/api/restaurants/:id', (req, res) => {
   try {
-    const ownerId = String(req.query.ownerId || req.body?.ownerId || '').trim();
+    const ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
     const data = readRestaurants();
     const idx = data.findIndex(d => d.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
-    if (ownerId && data[idx].ownerId !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (ownerId && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
     data.splice(idx, 1);
     writeRestaurants(data);
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-/* -------------------- 건의 API (도배 방지 + 메일 발송) -------------------- */
+/* -------------------- 건의 API (도배 방지 + Resend HTTPS 메일 선택적 발송) -------------------- */
 const FB_JSON = path.join(DATA_DIR, 'feedback.json');
 if (!fs.existsSync(FB_JSON)) fs.writeFileSync(FB_JSON, '[]', 'utf8');
 
 const feedbackRateMap = new Map();
+const MAIL_CFG = {
+  provider: (process.env.MAIL_PROVIDER || 'none').trim(),
+  apiKey: (process.env.RESEND_API_KEY || '').trim(),
+  from: (process.env.MAIL_FROM || 'onboarding@resend.dev').trim(),
+  to: (process.env.FEEDBACK_MAIL_TO || '').trim()
+};
+
+function postJsonHttps(urlStr, headers, bodyObj){
+  return new Promise((resolve, reject)=>{
+    const u = new URL(urlStr);
+    const payload = JSON.stringify(bodyObj);
+    const req = https.request({
+      hostname: u.hostname,
+      path: u.pathname + u.search,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(payload),
+        ...headers
+      }
+    }, res=>{
+      let raw = '';
+      res.on('data', d => raw += d);
+      res.on('end', ()=> res.statusCode >= 200 && res.statusCode < 300 ? resolve(raw) : reject(new Error(`HTTP ${res.statusCode}: ${raw}`)));
+    });
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
+async function sendFeedbackEmail(item){
+  if (MAIL_CFG.provider !== 'resend' || !MAIL_CFG.apiKey || !MAIL_CFG.to) return false;
+  await postJsonHttps(
+    'https://api.resend.com/emails',
+    { Authorization: `Bearer ${MAIL_CFG.apiKey}` },
+    {
+      from: MAIL_CFG.from,
+      to: [MAIL_CFG.to],
+      subject: `[관할센터 건의] ${item.author}님의 제보`,
+      text: [`작성자: ${item.author}`, `접수일시: ${item.date}`, `상태: ${item.status}`, '', item.content].join('\n')
+    }
+  );
+  return true;
+}
 
 function readFeedback(){
   try{
     const parsed = safeParseJSON(fs.readFileSync(FB_JSON, 'utf8'));
     return Array.isArray(parsed) ? parsed : [];
   }catch{ return []; }
-}
-
-async function sendFeedbackEmail(item){
-  const host = (process.env.SMTP_HOST || '').trim();
-  const to   = (process.env.FEEDBACK_MAIL_TO || '').trim();
-  if(!nodemailer || !host || !to) return false;
-  const port = parseInt(process.env.SMTP_PORT || '587', 10);
-  const user = (process.env.SMTP_USER || '').trim();
-  const pass = (process.env.SMTP_PASS || '').trim();
-  const from = (process.env.SMTP_FROM || user || 'noreply@localhost').trim();
-
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: user ? { user, pass } : undefined
-  });
-
-  await transporter.sendMail({
-    from,
-    to,
-    subject: `[관할센터 건의] ${item.author}님의 제보`,
-    text: [
-      `작성자: ${item.author}`,
-      `접수일시: ${item.date}`,
-      `상태: ${item.status}`,
-      '',
-      item.content
-    ].join('\n')
-  });
-  return true;
 }
 
 app.post('/api/feedback', async (req,res)=>{
@@ -400,7 +522,7 @@ app.post('/api/feedback', async (req,res)=>{
     if(content.length > 1000) return res.status(400).json({ error:'건의 내용은 1000자 이내로 입력하세요.' });
 
     const ip = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').toString().split(',')[0].trim();
-    const rateKey = `${ip}|${author}`;
+    const rateKey = `${ip}|${normalizeId(author)}`;
     const prev = feedbackRateMap.get(rateKey);
     const now = Date.now();
     if(prev && now - prev.ts < 60000){
@@ -421,7 +543,7 @@ app.post('/api/feedback', async (req,res)=>{
       date: new Date().toISOString()
     };
     data.push(item);
-    fs.writeFileSync(FB_JSON, JSON.stringify(data, null, 2), 'utf8');
+    writeFileAtomic(FB_JSON, JSON.stringify(data, null, 2));
     feedbackRateMap.set(rateKey, { ts: now, lastContent: content });
 
     let mailSent = false;
@@ -447,7 +569,7 @@ app.patch('/api/feedback/:id', (req,res)=>{
     if(req.body?.reply !== undefined) data[idx].reply = String(req.body.reply).trim();
     if(req.body?.content !== undefined) data[idx].content = String(req.body.content).trim();
     data[idx].updatedAt = new Date().toISOString();
-    fs.writeFileSync(FB_JSON, JSON.stringify(data, null, 2), 'utf8');
+    writeFileAtomic(FB_JSON, JSON.stringify(data, null, 2));
     res.json({ ok:true, item:data[idx] });
   }catch(e){ res.status(500).json({error:e.message}); }
 });
@@ -459,7 +581,7 @@ app.delete('/api/feedback/:id', (req,res)=>{
     const idx = data.findIndex(x=>x.id === req.params.id);
     if(idx === -1) return res.status(404).json({error:'not_found'});
     data.splice(idx, 1);
-    fs.writeFileSync(FB_JSON, JSON.stringify(data, null, 2), 'utf8');
+    writeFileAtomic(FB_JSON, JSON.stringify(data, null, 2));
     res.json({ ok:true });
   }catch(e){ res.status(500).json({error:e.message}); }
 });
@@ -472,7 +594,7 @@ const kakao = axios.create({
 });
 
 app.get('/api/health', (req,res)=>res.json({ok:true}));
-app.get('/api/version', (req,res)=>res.json({version:'v6.6.4',updatedAt:'2026-12-30'}));
+app.get('/api/version', (req,res)=>res.json({version:'v6.7.0',updatedAt:'2026-12-30'}));
 
 app.get('/api/geocode', async (req,res) => {
   try {
@@ -585,9 +707,9 @@ app.get(['/', '/index.html'], (req, res) => {
 
 app.use(express.static(PUBLIC_DIR));
 
-app.get('/version', (req, res) => res.json({ version:'v6.6.4', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
+app.get('/version', (req, res) => res.json({ version:'v6.7.0', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log('[OK] v6.6.4 on http://localhost:' + PORT);
+  console.log('[OK] v6.7.0 on http://localhost:' + PORT);
   console.log('[*] REST KEY:', (REST_KEY ? 'OK' : 'MISSING'), '| JS KEY:', (JS_KEY ? 'OK' : 'MISSING'), '| centers:', CENTER_DB.length);
 });
