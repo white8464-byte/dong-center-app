@@ -1,8 +1,8 @@
-/* === server.js (v6.6.3) ===
-   1) 간편 워크스페이스 인증 (/api/auth): 개인정보 없이 임의 아이디 + 비밀번호 (신규 자동생성 / 기존 검증)
-   2) 즐겨찾기 (/api/favorites): 개인 전용(ownerId 기준 분리)
-   3) 맛집 (/api/restaurants): 개인 전용(ownerId 기준 분리) 및 비밀번호 해시 저장
-   4) 건의 관리 (/api/feedback): 등록, 관리자 조회, 상태/답변 수정(PATCH), 삭제(DELETE)
+/* === server.js (v6.6.4) ===
+   1) 간편 워크스페이스 인증 (/api/auth)
+   2) 즐겨찾기 (/api/favorites): 조회, 등록, 수정(PATCH), 삭제(DELETE)
+   3) 맛집 (/api/restaurants): 조회, 등록, 수정(PATCH), 삭제(DELETE)
+   4) 건의 (/api/feedback): 도배 방지 + 메일 발송(nodemailer 선택적 연동) + 관리자 조회/수정/삭제
    5) __KAKAO_JS_KEY__ 치환 보장
 */
 
@@ -13,6 +13,9 @@ const fs      = require('fs');
 const crypto  = require('crypto');
 
 try { require('dotenv').config({ path: path.join(__dirname, '.env') }); } catch {}
+
+let nodemailer = null;
+try { nodemailer = require('nodemailer'); } catch {}
 
 const PORT     = process.env.PORT || 8888;
 const REST_KEY = (process.env.KAKAO_REST_KEY || '0d96cf1c89e7c72de3728e28dd1a524c').trim();
@@ -178,6 +181,9 @@ function readFavorites() {
     return Array.isArray(parsed) ? parsed : [];
   } catch { return []; }
 }
+function writeFavorites(list) {
+  fs.writeFileSync(FAV_JSON, JSON.stringify(list, null, 2), 'utf8');
+}
 
 app.get('/api/favorites', (req, res) => {
   try {
@@ -216,8 +222,33 @@ app.post('/api/favorites', (req, res) => {
       createdAt: new Date().toISOString()
     };
     list.push(newItem);
-    fs.writeFileSync(FAV_JSON, JSON.stringify(list, null, 2), 'utf8');
+    writeFavorites(list);
     res.json(newItem);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.patch('/api/favorites/:id', (req, res) => {
+  try {
+    const id = String(req.params.id || '');
+    const ownerId = String(req.body?.ownerId || req.query.ownerId || '').trim();
+    if (!ownerId) return res.status(401).json({ error: 'login_required' });
+    const list = readFavorites();
+    const idx = list.findIndex(it => it && it.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    if (list[idx].ownerId !== ownerId) return res.status(403).json({ error: 'forbidden' });
+
+    if (req.body?.name !== undefined) list[idx].name = String(req.body.name).trim() || list[idx].name;
+    if (req.body?.category !== undefined) list[idx].category = String(req.body.category).trim() || '장소';
+    if (req.body?.memo !== undefined) list[idx].memo = String(req.body.memo).trim();
+    if (req.body?.road_address !== undefined) list[idx].road_address = String(req.body.road_address).trim();
+    if (req.body?.address !== undefined) list[idx].address = String(req.body.address).trim();
+    if (req.body?.phone !== undefined) list[idx].phone = String(req.body.phone).trim();
+    list[idx].updatedAt = new Date().toISOString();
+
+    writeFavorites(list);
+    res.json(list[idx]);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -232,7 +263,7 @@ app.delete('/api/favorites/:id', (req, res) => {
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
     if (ownerId && list[idx].ownerId !== ownerId) return res.status(403).json({ error: 'forbidden' });
     list.splice(idx, 1);
-    fs.writeFileSync(FAV_JSON, JSON.stringify(list, null, 2), 'utf8');
+    writeFavorites(list);
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -243,12 +274,21 @@ app.delete('/api/favorites/:id', (req, res) => {
 const REST_JSON = path.join(DATA_DIR, 'restaurants.json');
 if (!fs.existsSync(REST_JSON)) fs.writeFileSync(REST_JSON, '[]', 'utf8');
 
+function readRestaurants(){
+  try{
+    const d = safeParseJSON(fs.readFileSync(REST_JSON, 'utf8'));
+    return Array.isArray(d) ? d : [];
+  }catch{ return []; }
+}
+function writeRestaurants(data){
+  fs.writeFileSync(REST_JSON, JSON.stringify(data, null, 2), 'utf8');
+}
+
 app.get('/api/restaurants', (req, res) => {
   try {
     const dong = String(req.query.dong || '').trim();
     const ownerId = String(req.query.ownerId || '').trim();
-    let data = safeParseJSON(fs.readFileSync(REST_JSON, 'utf8'));
-    if (!Array.isArray(data)) data = [];
+    let data = readRestaurants();
     if (dong) data = data.filter(d => d.dong === dong);
     if (ownerId) data = data.filter(d => d.ownerId === ownerId || d.author === ownerId);
     res.json(data);
@@ -259,37 +299,60 @@ app.post('/api/restaurants', (req, res) => {
   try {
     const { dong, name, ownerId, author, lat, lng, address, url, rating, memo } = req.body || {};
     if (!dong || !name || !ownerId) return res.status(400).json({ error: 'bad' });
-    const data = safeParseJSON(fs.readFileSync(REST_JSON, 'utf8')) || [];
+    const data = readRestaurants();
     const newItem = {
       id: Date.now().toString(),
-      dong, name,
+      dong, name: String(name).trim(),
       ownerId: String(ownerId).trim(),
       author: String(author || ownerId).trim(),
-      lat, lng, address, url, rating, memo,
+      lat, lng, address, url,
+      rating: Number(rating) || 5,
+      memo: String(memo || '').trim(),
       createdAt: new Date().toISOString()
     };
     data.push(newItem);
-    fs.writeFileSync(REST_JSON, JSON.stringify(data, null, 2), 'utf8');
+    writeRestaurants(data);
     res.json(newItem);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.patch('/api/restaurants/:id', (req, res) => {
+  try {
+    const ownerId = String(req.body?.ownerId || req.query.ownerId || '').trim();
+    if (!ownerId) return res.status(401).json({ error: 'login_required' });
+    const data = readRestaurants();
+    const idx = data.findIndex(d => d.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'not_found' });
+    if (data[idx].ownerId !== ownerId && data[idx].author !== ownerId) return res.status(403).json({ error: 'forbidden' });
+
+    if (req.body?.name !== undefined) data[idx].name = String(req.body.name).trim() || data[idx].name;
+    if (req.body?.rating !== undefined) data[idx].rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
+    if (req.body?.memo !== undefined) data[idx].memo = String(req.body.memo).trim();
+    data[idx].updatedAt = new Date().toISOString();
+
+    writeRestaurants(data);
+    res.json(data[idx]);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/restaurants/:id', (req, res) => {
   try {
     const ownerId = String(req.query.ownerId || req.body?.ownerId || '').trim();
-    const data = safeParseJSON(fs.readFileSync(REST_JSON, 'utf8')) || [];
+    const data = readRestaurants();
     const idx = data.findIndex(d => d.id === req.params.id);
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
     if (ownerId && data[idx].ownerId !== ownerId) return res.status(403).json({ error: 'forbidden' });
     data.splice(idx, 1);
-    fs.writeFileSync(REST_JSON, JSON.stringify(data, null, 2), 'utf8');
+    writeRestaurants(data);
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-/* -------------------- 건의 API -------------------- */
+/* -------------------- 건의 API (도배 방지 + 메일 발송) -------------------- */
 const FB_JSON = path.join(DATA_DIR, 'feedback.json');
 if (!fs.existsSync(FB_JSON)) fs.writeFileSync(FB_JSON, '[]', 'utf8');
+
+const feedbackRateMap = new Map();
 
 function readFeedback(){
   try{
@@ -298,22 +361,74 @@ function readFeedback(){
   }catch{ return []; }
 }
 
-app.post('/api/feedback', (req,res)=>{
+async function sendFeedbackEmail(item){
+  const host = (process.env.SMTP_HOST || '').trim();
+  const to   = (process.env.FEEDBACK_MAIL_TO || '').trim();
+  if(!nodemailer || !host || !to) return false;
+  const port = parseInt(process.env.SMTP_PORT || '587', 10);
+  const user = (process.env.SMTP_USER || '').trim();
+  const pass = (process.env.SMTP_PASS || '').trim();
+  const from = (process.env.SMTP_FROM || user || 'noreply@localhost').trim();
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: user ? { user, pass } : undefined
+  });
+
+  await transporter.sendMail({
+    from,
+    to,
+    subject: `[관할센터 건의] ${item.author}님의 제보`,
+    text: [
+      `작성자: ${item.author}`,
+      `접수일시: ${item.date}`,
+      `상태: ${item.status}`,
+      '',
+      item.content
+    ].join('\n')
+  });
+  return true;
+}
+
+app.post('/api/feedback', async (req,res)=>{
   try{
-    const {author, content}=req.body || {};
-    if(!String(content||'').trim()) return res.status(400).json({error:'bad'});
+    const author = String(req.body?.author || '익명').trim().slice(0, 30) || '익명';
+    const content = String(req.body?.content || '').trim();
+    if(content.length < 5) return res.status(400).json({ error:'건의 내용은 5자 이상 입력하세요.' });
+    if(content.length > 1000) return res.status(400).json({ error:'건의 내용은 1000자 이내로 입력하세요.' });
+
+    const ip = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').toString().split(',')[0].trim();
+    const rateKey = `${ip}|${author}`;
+    const prev = feedbackRateMap.get(rateKey);
+    const now = Date.now();
+    if(prev && now - prev.ts < 60000){
+      const waitSec = Math.ceil((60000 - (now - prev.ts)) / 1000);
+      return res.status(429).json({ error:`도배 방지를 위해 ${waitSec}초 후 다시 등록해 주세요.` });
+    }
+    if(prev && prev.lastContent === content){
+      return res.status(409).json({ error:'동일한 내용의 건의가 이미 접수되었습니다.' });
+    }
+
     const data = readFeedback();
     const item = {
       id: Date.now().toString() + '_' + Math.random().toString(36).slice(2,5),
-      author: String(author || '익명').trim(),
-      content: String(content).trim(),
+      author,
+      content,
       status: '접수',
       reply: '',
       date: new Date().toISOString()
     };
     data.push(item);
     fs.writeFileSync(FB_JSON, JSON.stringify(data, null, 2), 'utf8');
-    res.json({ ok:true, item });
+    feedbackRateMap.set(rateKey, { ts: now, lastContent: content });
+
+    let mailSent = false;
+    try{ mailSent = await sendFeedbackEmail(item); }
+    catch(mailErr){ console.warn('[!] feedback mail fail:', mailErr.message); }
+
+    res.json({ ok:true, item, mailSent });
   }catch(e){ res.status(500).json({error:e.message}); }
 });
 
@@ -357,7 +472,7 @@ const kakao = axios.create({
 });
 
 app.get('/api/health', (req,res)=>res.json({ok:true}));
-app.get('/api/version', (req,res)=>res.json({version:'v6.6.3',updatedAt:'2026-12-30'}));
+app.get('/api/version', (req,res)=>res.json({version:'v6.6.4',updatedAt:'2026-12-30'}));
 
 app.get('/api/geocode', async (req,res) => {
   try {
@@ -470,9 +585,9 @@ app.get(['/', '/index.html'], (req, res) => {
 
 app.use(express.static(PUBLIC_DIR));
 
-app.get('/version', (req, res) => res.json({ version:'v6.6.3', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
+app.get('/version', (req, res) => res.json({ version:'v6.6.4', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log('[OK] v6.6.3 on http://localhost:' + PORT);
+  console.log('[OK] v6.6.4 on http://localhost:' + PORT);
   console.log('[*] REST KEY:', (REST_KEY ? 'OK' : 'MISSING'), '| JS KEY:', (JS_KEY ? 'OK' : 'MISSING'), '| centers:', CENTER_DB.length);
 });
