@@ -1,0 +1,16 @@
+{
+  "name": "hangjeongdong-map-server",
+  "version": "6.4.2",
+  "description": "행정동 경계·관할 아파트·주요시설 지도 서버 (v6.4.2)",
+  "main": "server_v6.4.2.js",
+  "scripts": {
+    "start": "node server_v6.4.2.js",
+    "check": "node --check server_v6.4.2.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
