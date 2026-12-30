@@ -598,27 +598,37 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const an = document.getElementById('adminNoticeBtn'); if(an) an.style.display = isAdminMode ? 'inline-flex' : 'none';
     const noa = document.getElementById('noticeOpenAdminBtn'); if(noa) noa.style.display = isAdminMode ? 'inline-flex' : 'none';
     const goa = document.getElementById('guideOpenAdminBtn'); if(goa) goa.style.display = isAdminMode ? 'inline-flex' : 'none';
+    const isAdmNow = Boolean(isAdminMode && adminToken);
+    const fbLink = document.getElementById('fbAdminLink'); if(fbLink) fbLink.style.display = isAdmNow ? 'inline-flex' : 'none';
+    const fbBox = document.getElementById('fbAdminBox'); if(fbBox && !isAdmNow){ fbBox.style.display = 'none'; fbBox.innerHTML = ''; }
     const lbl = document.getElementById('favScopeLabel'); if(lbl) lbl.textContent = currentUser ? `${currentUser} 공용/개인 계정` : '로그인 필요';
   }
   function logoutUser(){
     currentUser=''; isAdminMode=false; adminToken=''; restUnlocked=false; checkedFavIds.clear(); clearFavOverlays();
-    localStorage.removeItem('dc_user'); localStorage.removeItem('dc_auto_login'); localStorage.removeItem('dc_saved_cred');
+    localStorage.removeItem('dc_user'); localStorage.removeItem('dc_auto_login');
     sessionStorage.removeItem('dc_admin_mode'); sessionStorage.removeItem('dc_admin_token'); updateUserUI();
-    try{
-      const _idEl=document.getElementById('loginId'), _pwEl=document.getElementById('loginPw');
-      const _cId=document.getElementById('chkSaveId'), _cPw=document.getElementById('chkSavePw');
-      const _sId=localStorage.getItem('dc_saved_id')||'';
-      const _sPw=localStorage.getItem('dc_saved_pw')||'';
-      if(_cId) _cId.checked = Boolean(_sId);
-      if(_cPw) _cPw.checked = localStorage.getItem('dc_save_pw')==='1';
-      if(_idEl && _sId) _idEl.value = _sId;
-      if(_pwEl && localStorage.getItem('dc_save_pw')==='1' && _sPw) _pwEl.value = _sPw;
-    }catch{}
     const rl=document.getElementById('restList'); if(rl) rl.innerHTML='';
     const fl=document.getElementById('favList'); if(fl) fl.innerHTML='<div class="fav-empty">로그인 후 즐겨찾기를 이용할 수 있습니다.</div>';
     document.getElementById('favCountBadge').textContent='';
-    document.getElementById('loginId').value=''; document.getElementById('loginPw').value='';
     document.getElementById('wrap').style.display='none'; document.getElementById('welcome').style.display='flex'; mapShown=false;
+    try{
+      const _idEl=document.getElementById('loginId'), _pwEl=document.getElementById('loginPw');
+      const _cId=document.getElementById('chkSaveId'), _cPw=document.getElementById('chkSavePw');
+      const _sId=(localStorage.getItem('dc_saved_id')||'').trim();
+      const _savePwFlag=localStorage.getItem('dc_save_pw')==='1';
+      const _sPw=localStorage.getItem('dc_saved_pw')||localStorage.getItem('dc_saved_cred')||'';
+      if(_cId) _cId.checked = Boolean(_sId);
+      if(_cPw) _cPw.checked = _savePwFlag;
+      if(_idEl) _idEl.value = _sId;
+      if(_pwEl){
+        if(_savePwFlag && _sPw){
+          try{ _pwEl.value = decodeURIComponent(escape(atob(_sPw))); }
+          catch{ try{ _pwEl.value = atob(_sPw); }catch{ _pwEl.value = _sPw; } }
+        } else {
+          _pwEl.value = '';
+        }
+      }
+    }catch{}
     toast('로그아웃되었습니다.');
   }
 
@@ -1851,7 +1861,15 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
     const fbMask=document.getElementById('fbModalMask'), fbModal=document.getElementById('fbModal');
     const closeFb=()=>{ fbMask.style.display='none'; fbModal.style.display='none'; };
-    document.getElementById('feedbackBtn')?.addEventListener('click',()=>{ fbMask.style.display='block'; fbModal.style.display='block'; if(isAdminMode && adminToken){ loadFeedbackAdmin(); } });
+    document.getElementById('feedbackBtn')?.addEventListener('click',()=>{
+      const isAdm = Boolean(isAdminMode && adminToken);
+      const fbLink = document.getElementById('fbAdminLink');
+      const fbBox = document.getElementById('fbAdminBox');
+      if(fbLink) fbLink.style.display = isAdm ? 'inline-flex' : 'none';
+      if(fbBox && !isAdm){ fbBox.style.display = 'none'; fbBox.innerHTML = ''; }
+      fbMask.style.display='block'; fbModal.style.display='block';
+      if(isAdm){ loadFeedbackAdmin(); }
+    });
     document.getElementById('fbCloseBtn')?.addEventListener('click',closeFb); fbMask?.addEventListener('click',closeFb);
     document.getElementById('fbAdminLink')?.addEventListener('click',loadFeedbackAdmin);
     
@@ -2106,6 +2124,15 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 })();
 
   /* === 통합 공지·안내 게시판 (누구나 열람, 관리자만 작성/수정/삭제) === */
+  document.addEventListener('click', function(ev){
+    const btn = ev.target && ev.target.closest ? ev.target.closest('#noticeBtn') : null;
+    if(!btn) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    if(typeof window.__openNoticeBoard === 'function'){
+      window.__openNoticeBoard(false);
+    }
+  }, true);
   (function initNoticeBoard(){
     const CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
     let allItems = [];
