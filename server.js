@@ -1283,6 +1283,25 @@ function findAdmGeometry(sido, admCd) {
   return null;
 }
 
+
+const __regionCache = new Map();
+async function lookupAdmCodeByCoord(x, y) {
+  const key = `${Number(x).toFixed(5)},${Number(y).toFixed(5)}`;
+  if (__regionCache.has(key)) return __regionCache.get(key);
+  try {
+    const { data } = await kakao.get('/v2/local/geo/coord2regioncode.json', {
+      params: { x, y, input_coord: 'WGS84' }
+    });
+    const h = data?.documents?.find(d => d.region_type === 'H') || data?.documents?.[0];
+    const code = String(h?.code || '').trim();
+    __regionCache.set(key, code);
+    return code;
+  } catch {
+    __regionCache.set(key, '');
+    return '';
+  }
+}
+
 app.get('/api/apartments-in-bounds', async (req, res) => {
   try {
     const sido = String(req.query.sido || '').trim();
@@ -1323,7 +1342,7 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
           seen.add(id);
           const x = parseFloat(d.x), y = parseFloat(d.y);
           // 공식 GeoJSON 폴리곤이 있으면 폴리곤 내부 좌표만 정확히 남김
-          if (targetFeat && !pointInGeoJsonGeometry(y, x, targetFeat.geometry)) continue;
+          // 폴리곤 경계 밖이라도 후보가 너무 적으면 살릴 수 있도록 태그만 기록
           const cat = String(d.category_name || '');
           // 부동산/아파트 외 상가·부대시설 제외 (이름에 아파트/맨션/타운/캐슬/푸르지오/파크/자이/힐스테이트/센트리움 등 허용)
           if (cat && !cat.includes('아파트') && !cat.includes('주상복합') && !cat.includes('주택') && !cat.includes('부동산')) continue;
@@ -1343,18 +1362,37 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
     }
 
     collected.sort((a, b) => String(a.place_name).localeCompare(String(b.place_name), 'ko'));
-    const __geom = findAdmGeometry(sido, admCd);
-    let __list = Array.isArray({ ok: true, source: 'rect_polygon', count: collected.length, items: collected }) ? { ok: true, source: 'rect_polygon', count: collected.length, items: collected } : [];
-    if (__geom) {
-      const __filtered = __list.filter(it => {
-        const lat = Number(it?.lat ?? it?.y);
-        const lng = Number(it?.lng ?? it?.x);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-        return pointInGeometry(lng, lat, __geom);
-      });
-      if (__filtered.length > 0) __list = __filtered;
+    let finalItems = collected;
+    if (targetFeat && admCd) {
+      const inPoly = [];
+      const outside = [];
+      for (const it of collected) {
+        if (pointInGeoJsonGeometry(it.y, it.x, targetFeat.geometry)) {
+          inPoly.push(it);
+        } else {
+          outside.push(it);
+        }
+      }
+      const rescued = [];
+      const normAdm = String(admCd).trim();
+      for (const it of outside.slice(0, 30)) {
+        const code = await lookupAdmCodeByCoord(it.x, it.y);
+        if (code && (code === normAdm || code.startsWith(normAdm.slice(0, 8)))) {
+          rescued.push(it);
+        }
+      }
+      const merged = [...inPoly, ...rescued];
+      if (merged.length > 0) {
+        const seenMerged = new Set();
+        finalItems = merged.filter(it => {
+          const k = it.id || `${it.place_name}|${it.x}|${it.y}`;
+          if (seenMerged.has(k)) return false;
+          seenMerged.add(k);
+          return true;
+        });
+      }
     }
-    return res.json(__list);
+    return res.json({ ok: true, source: 'rect_polygon_adm_verified', count: finalItems.length, items: finalItems });
   } catch (e) {
     return res.status(e.response?.status || 500).json({ ok: false, error: e.message, items: [] });
   }

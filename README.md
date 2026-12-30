@@ -24,3 +24,8 @@
 - 닫기(`✕`) 및 재검색 시 `lastQuery` 캐시 초기화
 - v1.1.24: `#srchPanel`을 `juso.go.kr` 중심 단일 후보 패널로 전환하고, 항목 클릭 시 카카오 지오코딩으로 지도 이동 및 관할 행정복지센터 매칭을 연동
 - v1.1.25: `juso.go.kr` 후보 클릭 시 카카오 마커 표시 및 `/api/addr`·`/api/keyword` 좌표 폴백 추가, 후보별 `★ 추가` 즐겨찾기 버튼 연동
+- v1.1.26: 관할 아파트 클릭 시 카카오맵 타일이 비어 보이던 현상을 `revealMap()` + `map.relayout()` + `setLevel(4)` + `panTo`로 보완
+- v1.1.27: `/api/apartments-in-bounds`에 행정동 GeoJSON 폴리곤(`pointInGeometry`) 기반 필터링 추가(좌표 미일치·타 행정동 혼입 완화)
+- v1.1.28: `server.js` `/api/apartments-in-bounds`의 `return const __geom` 문법 오류 수정
+- v1.1.29: `/api/apartments-in-bounds`에서 `[]`로 덮어쓰던 버그 제거 및 응답 구조(`{ ok, source, count, items }`) 복구
+- v1.1.30: `/api/apartments-in-bounds`에 폴리곤 우선 + `coord2regioncode` 행정동 코드 검증(타 행정동 제외 및 경계선 단지 구제) 적용
