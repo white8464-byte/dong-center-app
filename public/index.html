@@ -1030,7 +1030,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const poly=new kakao.maps.Polygon({map,path:paths,strokeWeight:3,strokeColor:'#94a3b8',strokeOpacity:1,strokeStyle:'shortdash',fillColor:'#e2e8f0',fillOpacity:0.35,zIndex:2});
       polygons[name]=poly;
       const b=new kakao.maps.LatLngBounds(); paths.forEach(r=>r.forEach(pt=>{ b.extend(pt); boundsAll.extend(pt); }));
-      polygonMeta[name]={bounds:b,paths,fill:'#e2e8f0',stroke:'#94a3b8'};
+      polygonMeta[name]={bounds:b,paths,adm_cd:String(feat.properties?.adm_cd||'').trim(),fill:'#e2e8f0',stroke:'#94a3b8'};
       const center=(()=>{ let la=0,ln=0,c=0; paths.forEach(r=>r.forEach(pt=>{ la+=pt.getLat(); ln+=pt.getLng(); c++; })); return c?new kakao.maps.LatLng(la/c,ln/c):b.getSouthWest(); })();
       const labelEl=document.createElement('div'); labelEl.className='dong-label'; labelEl.textContent=name;
       labelEl.addEventListener('click',()=>showHoverCard({sido,sigungu,dong:name},center));
@@ -1144,15 +1144,31 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
     setTimeout(async ()=>{
       try{
-        const q=(area.sigungu||area.sido)+' '+area.dong+' 아파트';
-        const r=await fetch('/api/keyword?query='+encodeURIComponent(q)+'&size=15&all=true');
-        const list=await r.json(); const aptC=document.getElementById('aptBody'); if(!aptC) return;
+        const aptC=document.getElementById('aptBody'); if(!aptC) return;
+        let list=[];
+        let usedCache=false;
+        try{
+          const admCd=polygonMeta[area.dong]?.adm_cd||'';
+          const ar=await fetch('/api/apartments?sido='+encodeURIComponent(area.sido||'')+'&sigungu='+encodeURIComponent(area.sigungu||'')+'&dong='+encodeURIComponent(area.dong||'')+'&adm_cd='+encodeURIComponent(admCd));
+          if(ar.ok){
+            const aj=await ar.json();
+            if(aj&&aj.source==='cache'&&Array.isArray(aj.items)&&aj.items.length){
+              list=aj.items;
+              usedCache=true;
+            }
+          }
+        }catch{}
+        if(!usedCache){
+          const q=(area.sigungu||area.sido)+' '+area.dong+' 아파트';
+          const r=await fetch('/api/keyword?query='+encodeURIComponent(q)+'&size=15&all=true');
+          list=await r.json();
+        }
         // 경계선(폴리곤)과 분리: 주소 문자열(시군구·동) 기준 필터링 + 중복 제거
         const dongNorm = String(area.dong||'').replace(/제(\d+)동/,'$1동').replace(/\s+/g,'');
         const dongBase = dongNorm.replace(/\d+동$/,'');
         const sgNorm = String(area.sigungu||'').replace(/\s+/g,'');
         const seenApt = new Set();
-        let vApts = list.filter(a => {
+        let vApts = usedCache ? list : list.filter(a => {
           const name = String(a.place_name||'').trim();
           const addr = String((a.address_name||'') + ' ' + (a.road_address_name||'')).replace(/\s+/g,'');
           if(!name) return false;

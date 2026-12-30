@@ -359,6 +359,259 @@ app.get(['/', '/index.html'], (req, res) => {
 app.use(express.static(PUBLIC_DIR));
 app.get('/version', (req, res) => res.json({ version:'v1.10', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
 
+
+/* -------------------- 관할 아파트 자동 갱신 & 캐시 (data/apartments) -------------------- */
+const APT_DIR = path.join(DATA_DIR, 'apartments');
+const APT_META_FILE = path.join(APT_DIR, 'meta.json');
+fs.mkdirSync(APT_DIR, { recursive: true });
+
+const DATA_GO_KR_KEY = (process.env.DATA_GO_KR_KEY || '').trim();
+const APT_SOURCE_URL = (process.env.APT_SOURCE_URL || '').trim();
+const APT_LIST_URL   = (process.env.APT_LIST_URL || 'https://apis.data.go.kr/1613000/AptListService3/getTotalAptList3').trim();
+const APT_REFRESH_DAYS = Math.max(1, parseInt(process.env.APT_REFRESH_DAYS || '30', 10));
+
+let aptRefreshRunning = false;
+
+const APT_SIDO_CODE_MAP = {
+  '11': '서울특별시', '21': '부산광역시', '22': '대구광역시', '23': '인천광역시',
+  '24': '광주광역시', '25': '대전광역시', '26': '울산광역시', '29': '세종특별자치시',
+  '31': '경기도', '32': '강원특별자치도', '33': '충청북도', '34': '충청남도',
+  '35': '전북특별자치도', '36': '전라남도', '37': '경상북도', '38': '경상남도', '39': '제주특별자치도',
+  '41': '경기도', '42': '강원특별자치도', '43': '충청북도', '44': '충청남도',
+  '45': '전북특별자치도', '46': '전라남도', '47': '경상북도', '48': '경상남도',
+  '50': '제주특별자치도', '51': '강원특별자치도', '52': '전북특별자치도'
+};
+
+function readAptMeta(){
+  try {
+    if (fs.existsSync(APT_META_FILE)) return safeParseJSON(fs.readFileSync(APT_META_FILE, 'utf8')) || {};
+  } catch {}
+  return {};
+}
+function saveAptMeta(meta){
+  writeFileAtomic(APT_META_FILE, JSON.stringify(meta, null, 2));
+}
+function aptFileForSido(sido){
+  const safe = String(sido || '').replace(/[\\/:*?"<>|]/g, '').trim();
+  return path.join(APT_DIR, safe + '.json');
+}
+function pointInGeoJsonGeometry(lat, lng, geom){
+  if (!geom || !geom.coordinates) return false;
+  const inRing = (ring) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+      if (((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi)) inside = !inside;
+    }
+    return inside;
+  };
+  if (geom.type === 'Polygon') return geom.coordinates.some(inRing);
+  if (geom.type === 'MultiPolygon') return geom.coordinates.some(poly => poly.some(inRing));
+  return false;
+}
+function loadSidoFeatures(sido){
+  try {
+    const safe = String(sido || '').replace(/[\\/:*?"<>|]/g, '').trim();
+    const fp = path.join(GEOJSON_DIR, safe + '.geojson');
+    if (fs.existsSync(fp)) {
+      const g = safeParseJSON(fs.readFileSync(fp, 'utf8'));
+      return Array.isArray(g?.features) ? g.features : [];
+    }
+  } catch {}
+  return [];
+}
+function matchAdmCdByCoord(lat, lng, features){
+  if (!isFinite(lat) || !isFinite(lng) || !features.length) return '';
+  for (const f of features) {
+    if (pointInGeoJsonGeometry(lat, lng, f.geometry)) return String(f.properties?.adm_cd || '').trim();
+  }
+  return '';
+}
+function normalizeSidoName(raw, bjdCode){
+  const s = String(raw || '').trim();
+  if (s.includes('서울')) return '서울특별시';
+  if (s.includes('부산')) return '부산광역시';
+  if (s.includes('대구')) return '대구광역시';
+  if (s.includes('인천')) return '인천광역시';
+  if (s.includes('광주')) return '광주광역시';
+  if (s.includes('대전')) return '대전광역시';
+  if (s.includes('울산')) return '울산광역시';
+  if (s.includes('세종')) return '세종특별자치시';
+  if (s.includes('경기')) return '경기도';
+  if (s.includes('강원')) return '강원특별자치도';
+  if (s.includes('충청북') || s.includes('충북')) return '충청북도';
+  if (s.includes('충청남') || s.includes('충남')) return '충청남도';
+  if (s.includes('전북') || s.includes('전라북')) return '전북특별자치도';
+  if (s.includes('전남') || s.includes('전라남')) return '전라남도';
+  if (s.includes('경상북') || s.includes('경북')) return '경상북도';
+  if (s.includes('경상남') || s.includes('경남')) return '경상남도';
+  if (s.includes('제주')) return '제주특별자치도';
+  const prefix = String(bjdCode || '').slice(0, 2);
+  return APT_SIDO_CODE_MAP[prefix] || '';
+}
+
+async function fetchApartmentsFromSourceUrl(){
+  const { data } = await axios.get(APT_SOURCE_URL, { timeout: 30000 });
+  const rows = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : []);
+  if (!rows.length) return { ok: false, error: 'empty_source' };
+  const bySido = {};
+  for (const r of rows) {
+    const sido = normalizeSidoName(r.sido || r.as1 || r.road_address_name || r.address_name, r.bjdCode || r.adm_cd);
+    if (!sido) continue;
+    (bySido[sido] ||= []).push({
+      place_name: String(r.place_name || r.kaptName || r.name || '').trim(),
+      road_address_name: String(r.road_address_name || r.road || r.doroJuso || '').trim(),
+      address_name: String(r.address_name || r.jibun || r.kaptAddr || '').trim(),
+      x: parseFloat(r.x ?? r.lng ?? r.lon),
+      y: parseFloat(r.y ?? r.lat),
+      adm_cd: String(r.adm_cd || '').trim(),
+      kaptCode: String(r.kaptCode || '').trim()
+    });
+  }
+  const counts = {};
+  for (const [sido, list] of Object.entries(bySido)) {
+    const features = loadSidoFeatures(sido);
+    for (const item of list) {
+      if (!item.adm_cd && isFinite(item.y) && isFinite(item.x) && features.length) {
+        item.adm_cd = matchAdmCdByCoord(item.y, item.x, features);
+      }
+    }
+    const clean = list.filter(it => it.place_name);
+    writeFileAtomic(aptFileForSido(sido), JSON.stringify(clean));
+    counts[sido] = clean.length;
+  }
+  const meta = { source: 'url', updatedAt: new Date().toISOString(), refreshDays: APT_REFRESH_DAYS, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
+  saveAptMeta(meta);
+  return { ok: true, ...meta };
+}
+
+async function fetchApartmentsFromDataGoKr(){
+  const rawKey = DATA_GO_KR_KEY;
+  const serviceKey = rawKey.includes('%') ? decodeURIComponent(rawKey) : rawKey;
+  const numOfRows = 1000;
+  let pageNo = 1;
+  let totalCount = Infinity;
+  const allRows = [];
+
+  while (allRows.length < totalCount && pageNo <= 30) {
+    const { data } = await axios.get(APT_LIST_URL, {
+      params: { serviceKey, pageNo, numOfRows },
+      timeout: 20000
+    });
+    const body = data?.response?.body || {};
+    const itemsRaw = body?.items;
+    const items = Array.isArray(itemsRaw) ? itemsRaw : (Array.isArray(itemsRaw?.item) ? itemsRaw.item : (itemsRaw?.item ? [itemsRaw.item] : []));
+    if (!items.length) break;
+    allRows.push(...items);
+    const tc = parseInt(body.totalCount || '0', 10);
+    if (tc > 0) totalCount = tc;
+    else if (items.length < numOfRows) break;
+    pageNo++;
+  }
+  if (!allRows.length) return { ok: false, error: 'no_items_from_api' };
+
+  const bySido = {};
+  for (const r of allRows) {
+    const sido = normalizeSidoName(r.as1 || '', r.bjdCode || '');
+    if (!sido) continue;
+    const road = [r.as1, r.as2, r.as3, r.as4].filter(Boolean).join(' ').trim();
+    const jibun = [r.as1, r.as2, r.as3].filter(Boolean).join(' ').trim();
+    (bySido[sido] ||= []).push({
+      place_name: String(r.kaptName || '').trim(),
+      road_address_name: String(r.doroJuso || road).trim(),
+      address_name: String(r.kaptAddr || jibun).trim(),
+      x: NaN,
+      y: NaN,
+      adm_cd: '',
+      kaptCode: String(r.kaptCode || '').trim(),
+      as2: String(r.as2 || '').trim(),
+      as3: String(r.as3 || '').trim(),
+      as4: String(r.as4 || '').trim()
+    });
+  }
+
+  const counts = {};
+  for (const [sido, list] of Object.entries(bySido)) {
+    const clean = list.filter(it => it.place_name);
+    writeFileAtomic(aptFileForSido(sido), JSON.stringify(clean));
+    counts[sido] = clean.length;
+  }
+  const meta = { source: 'data_go_kr', updatedAt: new Date().toISOString(), refreshDays: APT_REFRESH_DAYS, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
+  saveAptMeta(meta);
+  console.log('[OK] Apartments auto-synced:', meta.total, 'items @', meta.updatedAt);
+  return { ok: true, ...meta };
+}
+
+async function refreshApartments(force){
+  if (aptRefreshRunning) return { ok: false, error: 'already_running' };
+  if (!APT_SOURCE_URL && !DATA_GO_KR_KEY) return { ok: false, error: 'no_apt_key_or_url' };
+  if (!force) {
+    const meta = readAptMeta();
+    if (meta.updatedAt) {
+      const ageMs = Date.now() - new Date(meta.updatedAt).getTime();
+      if (ageMs < APT_REFRESH_DAYS * 86400 * 1000) return { ok: true, skipped: true, updatedAt: meta.updatedAt };
+    }
+  }
+  aptRefreshRunning = true;
+  try {
+    if (APT_SOURCE_URL) return await fetchApartmentsFromSourceUrl();
+    return await fetchApartmentsFromDataGoKr();
+  } catch (e) {
+    console.warn('[WARN] Apartment auto-sync failed:', e.message);
+    return { ok: false, error: e.message };
+  } finally {
+    aptRefreshRunning = false;
+  }
+}
+
+app.get('/api/apartments/status', (req, res) => {
+  const meta = readAptMeta();
+  res.json({
+    ok: true,
+    configured: Boolean(APT_SOURCE_URL || DATA_GO_KR_KEY),
+    mode: APT_SOURCE_URL ? 'source_url' : (DATA_GO_KR_KEY ? 'data_go_kr' : 'none'),
+    refreshDays: APT_REFRESH_DAYS,
+    running: aptRefreshRunning,
+    ...meta
+  });
+});
+
+app.get('/admin/refresh-apartments', async (req, res) => {
+  if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+  const r = await refreshApartments(true);
+  res.json(r);
+});
+
+app.get('/api/apartments', (req, res) => {
+  try {
+    const sido = String(req.query.sido || '').trim();
+    const admCd = String(req.query.adm_cd || '').trim();
+    const sigungu = String(req.query.sigungu || '').replace(/\s+/g, '');
+    const dong = String(req.query.dong || '').replace(/제(\d+)동/, '$1동').replace(/\s+/g, '');
+    if (!sido) return res.status(400).json({ ok: false, error: 'sido required', items: [] });
+    const fp = aptFileForSido(sido);
+    if (!fs.existsSync(fp)) return res.json({ ok: true, source: 'none', count: 0, items: [] });
+    const list = safeParseJSON(fs.readFileSync(fp, 'utf8'));
+    if (!Array.isArray(list)) return res.json({ ok: true, source: 'none', count: 0, items: [] });
+    const dongBase = dong.replace(/\d+동$/, '');
+    const items = list.filter(it => {
+      if (admCd && it.adm_cd) return String(it.adm_cd) === admCd;
+      const addr = String((it.address_name || '') + ' ' + (it.road_address_name || '') + ' ' + (it.as2 || '') + ' ' + (it.as3 || '')).replace(/\s+/g, '');
+      if (sigungu && !addr.includes(sigungu)) return false;
+      if (dong) return addr.includes(dong) || (dongBase && addr.includes(dongBase));
+      return true;
+    });
+    const meta = readAptMeta();
+    return res.json({ ok: true, source: 'cache', updatedAt: meta.updatedAt || null, count: items.length, items });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message, items: [] });
+  }
+});
+
+// 서버 기동 직후 만료 체크 + 12시간 주기 자동 갱신 스케줄러
+setTimeout(() => { refreshApartments(false); }, 5000);
+setInterval(() => { refreshApartments(false); }, 12 * 60 * 60 * 1000);
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log('[OK] v1.00 on http://localhost:' + PORT);
 });
