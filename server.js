@@ -782,6 +782,135 @@ app.put('/api/guide', async (req, res) => {
 
 /* -------------------- Kakao REST 프록시 -------------------- */
 const kakao = axios.create({ baseURL:'https://dapi.kakao.com', headers:{ Authorization:'KakaoAK '+REST_KEY }, timeout:8000 });
+
+/* -------------------- 5-2) 통합 공지·안내 게시판 (/api/notices, dc_notice 테이블 재사용) -------------------- */
+const NOTICE_CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
+function parseNoticeTitleCat(rawTitle){
+  const t = String(rawTitle || '').trim();
+  const m = t.match(/^\[(필독|공지|사용법|업데이트|데이터)\]\s*(.*)$/);
+  if (m) return { category: m[1], title: m[2] || t };
+  return { category: '공지', title: t };
+}
+function formatNoticeTitleCat(category, title){
+  const cat = NOTICE_CATS.includes(category) ? category : '공지';
+  const clean = String(title || '').replace(/^\[(필독|공지|사용법|업데이트|데이터)\]\s*/, '').trim();
+  return `[${cat}] ${clean}`;
+}
+function readNoticesLocalAll(){
+  const n = readNoticeLocal();
+  const g = readGuideLocal();
+  const pN = parseNoticeTitleCat(n.title);
+  const pG = parseNoticeTitleCat(g.title);
+  return [
+    { id: 1, category: pN.category, title: pN.title, body: n.body || '', enabled: n.enabled !== false, updatedAt: n.updatedAt || new Date().toISOString() },
+    { id: 2, category: pG.category === '공지' ? '사용법' : pG.category, title: pG.title, body: g.body || '', enabled: true, updatedAt: g.updatedAt || new Date().toISOString() }
+  ];
+}
+const NOTICES_BOARD_JSON = path.join(DATA_DIR, 'notices_board.json');
+function readBoardLocal(){
+  try {
+    const p = safeParseJSON(fs.readFileSync(NOTICES_BOARD_JSON, 'utf8'));
+    if (Array.isArray(p) && p.length) return p;
+  } catch {}
+  return readNoticesLocalAll();
+}
+function writeBoardLocal(arr){ writeFileAtomic(NOTICES_BOARD_JSON, JSON.stringify(arr, null, 2)); }
+
+app.get('/api/notices', async (req, res) => {
+  try {
+    if (HAS_SUPABASE) {
+      const { data } = await sb.get('/dc_notice', { params: { order: 'updated_at.desc', select: '*' } });
+      const rows = Array.isArray(data) ? data : [];
+      if (!rows.length) {
+        return res.json({ ok: true, items: readNoticesLocalAll() });
+      }
+      const items = rows
+        .filter(r => r && r.enabled !== false)
+        .map(r => {
+          const parsed = parseNoticeTitleCat(r.title);
+          return {
+            id: Number(r.id),
+            category: r.id === 2 && !/^\[(필독|공지|사용법|업데이트|데이터)\]/.test(String(r.title || '')) ? '사용법' : parsed.category,
+            title: parsed.title,
+            body: r.body || '',
+            enabled: r.enabled !== false,
+            updatedAt: r.updated_at || new Date().toISOString()
+          };
+        });
+      return res.json({ ok: true, items });
+    }
+    const items = readBoardLocal().filter(x => x && x.enabled !== false)
+      .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+    res.json({ ok: true, items });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+app.post('/api/notices', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const category = NOTICE_CATS.includes(req.body?.category) ? req.body.category : '공지';
+    const rawTitle = String(req.body?.title || '').trim();
+    const body = String(req.body?.body || '').trim();
+    if (!rawTitle || !body) return res.status(400).json({ ok: false, error: '제목과 내용을 입력하세요.' });
+    const storedTitle = formatNoticeTitleCat(category, rawTitle).slice(0, 140);
+    const now = new Date().toISOString();
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_notice', { params: { select: 'id', order: 'id.desc', limit: 1 } });
+      const maxId = (Array.isArray(rows) && rows[0] ? Number(rows[0].id) : 2) || 2;
+      const newId = Math.max(3, maxId + 1);
+      await sb.post('/dc_notice', { id: newId, version: 'v1.1', enabled: true, title: storedTitle, body: body.slice(0, 2000000), updated_at: now }, { headers: { Prefer: 'return=minimal' } });
+      const parsed = parseNoticeTitleCat(storedTitle);
+      return res.json({ ok: true, item: { id: newId, category: parsed.category, title: parsed.title, body, enabled: true, updatedAt: now } });
+    }
+    const list = readBoardLocal();
+    const newId = Math.max(3, ...list.map(x => Number(x.id) || 0)) + 1;
+    const item = { id: newId, category, title: rawTitle, body, enabled: true, updatedAt: now };
+    list.unshift(item);
+    writeBoardLocal(list);
+    res.json({ ok: true, item });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+app.put('/api/notices/:id', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) return res.status(400).json({ ok: false, error: 'invalid_id' });
+    const category = NOTICE_CATS.includes(req.body?.category) ? req.body.category : '공지';
+    const rawTitle = String(req.body?.title || '').trim();
+    const body = String(req.body?.body || '').trim();
+    if (!rawTitle || !body) return res.status(400).json({ ok: false, error: '제목과 내용을 입력하세요.' });
+    const storedTitle = formatNoticeTitleCat(category, rawTitle).slice(0, 140);
+    const now = new Date().toISOString();
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_notice', { id, version: 'v1.1', enabled: true, title: storedTitle, body: body.slice(0, 2000000), updated_at: now }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+      const parsed = parseNoticeTitleCat(storedTitle);
+      return res.json({ ok: true, item: { id, category: parsed.category, title: parsed.title, body, enabled: true, updatedAt: now } });
+    }
+    const list = readBoardLocal();
+    const idx = list.findIndex(x => Number(x.id) === id);
+    const item = { id, category, title: rawTitle, body, enabled: true, updatedAt: now };
+    if (idx === -1) list.unshift(item); else list[idx] = item;
+    writeBoardLocal(list);
+    res.json({ ok: true, item });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+app.delete('/api/notices/:id', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) return res.status(400).json({ ok: false, error: 'invalid_id' });
+    if (HAS_SUPABASE) {
+      await sb.delete('/dc_notice', { params: { id: 'eq.' + id } });
+      return res.json({ ok: true });
+    }
+    const list = readBoardLocal().filter(x => Number(x.id) !== id);
+    writeBoardLocal(list);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 app.get('/api/health', (req,res)=>res.json({ok:true, version:'v1.1'}));
 app.get('/api/version', (req,res)=>res.json({version:'v1.1', updatedAt:'2026-12-31'}));
 app.get('/api/geocode', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); if(!q) return res.status(400).json({error:'query required'}); const {data}=await kakao.get('/v2/local/search/address.json',{params:{query:q,analyze_type:'similar'}}); const doc=data.documents?.[0]; if(!doc) return res.status(404).json({error:'not_found'}); res.json({x:parseFloat(doc.x),y:parseFloat(doc.y),address_type:doc.address_type,address_name:doc.address?.address_name||'',road_address_name:doc.road_address?.address_name||''}); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
