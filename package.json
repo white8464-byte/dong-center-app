@@ -1,13 +1,14 @@
 {
-  "name": "hangjeongdong-map-server",
-  "version": "6.4.2",
-  "description": "행정동 경계·관할 아파트·주요시설 지도 서버 (v6.4.2)",
-  "main": "server_v6.4.2.js",
+  "name": "dong-center-app",
+  "version": "1.0.0",
+  "description": "전국 관할 행정복지센터 및 아파트 검색 앱",
+  "main": "server.js",
   "scripts": {
-    "start": "node server_v6.4.2.js",
-    "check": "node --check server_v6.4.2.js"
+    "start": "node server.js"
   },
   "dependencies": {
+    "axios": "^1.6.0",
+    "dotenv": "^16.3.1",
     "express": "^4.19.2"
   },
   "engines": {
