@@ -1,9 +1,9 @@
-/* === server.js (배포용 v1.00 — v6.7.0 기반) ===
+/* === server.js (배포용 v1.1) ===
    1) 간편 공용 계정 인증 (/api/auth), 비밀번호 변경 (/api/auth/password), 계정 삭제 (/api/auth DELETE)
    2) 즐겨찾기 (/api/favorites): 조회, 등록, 수정(PATCH), 삭제(DELETE)
    3) 맛집 (/api/restaurants): 조회, 등록, 수정(PATCH), 삭제(DELETE)
    4) 건의 (/api/feedback): 도배 방지 + 메일 발송(Resend HTTPS 선택적 연동) + 관리자 조회/수정/삭제
-   5) 관리자 공지사항 (/api/notice): GET/PUT (v1.00 추가)
+   5) 관리자 공지사항 (/api/notice): GET/PUT (v1.1)
    6) __KAKAO_JS_KEY__ 치환 보장
 */
 
@@ -204,7 +204,7 @@ function readFeedbackLocal(){ try { const p = safeParseJSON(fs.readFileSync(FB_J
 
 const NOTICE_JSON = path.join(DATA_DIR, 'notice.json');
 const DEFAULT_NOTICE = {
-  version: 'v1.20',
+  version: 'v1.1',
   enabled: true,
   title: '관할·주소 변동 참고 안내',
   body: '본 화면의 관할·주소·아파트 목록은 참고용이며, 행정구역 개편·신축/재개발·DB 누락 등 변동사항으로 인해 정확하지 않을 수 있습니다. 오류가 확인되면 건의 메뉴에 남겨 주세요.',
@@ -543,7 +543,9 @@ app.post('/api/custom-apartments', async (req, res) => {
     const cleanDong = String(dong || '').trim();
     if (!normOwner) return res.status(401).json({ error: 'login_required' });
     if (!cleanName || !cleanDong) return res.status(400).json({ error: '아파트명과 행정동을 입력하세요.' });
-    const id = 'ca_' + Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6);
+    const allowedPrefixes = { ca: 'ca_', ch: 'ch_', ce: 'ce_' };
+    const pref = allowedPrefixes[String(req.body?.idPrefix || 'ca')] || 'ca_';
+    const id = pref + Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6);
     const now = new Date().toISOString();
     const item = {
       id, ownerId: normOwner, adm_cd: String(adm_cd || '').trim(),
@@ -696,10 +698,10 @@ app.get('/api/notice', async (req, res) => {
       const { data } = await sb.get('/dc_notice', { params: { id: 'eq.1', select: '*' } });
       const row = Array.isArray(data) && data[0] ? data[0] : null;
       const notice = row ? { version: row.version, enabled: row.enabled, title: row.title, body: row.body, updatedAt: row.updated_at } : DEFAULT_NOTICE;
-      return res.json({ ok: true, version: 'v1.20', notice });
+      return res.json({ ok: true, version: 'v1.1', notice });
     }
-    res.json({ ok: true, version: 'v1.20', notice: readNoticeLocal() });
-  } catch (e) { res.json({ ok: true, version: 'v1.20', notice: readNoticeLocal() }); }
+    res.json({ ok: true, version: 'v1.1', notice: readNoticeLocal() });
+  } catch (e) { res.json({ ok: true, version: 'v1.1', notice: readNoticeLocal() }); }
 });
 
 app.put('/api/notice', async (req, res) => {
@@ -709,7 +711,7 @@ app.put('/api/notice', async (req, res) => {
       ? ((await sb.get('/dc_notice', { params: { id: 'eq.1', select: '*' } })).data?.[0] || DEFAULT_NOTICE)
       : readNoticeLocal();
     const next = {
-      version: 'v1.20',
+      version: 'v1.1',
       enabled: typeof req.body?.enabled === 'boolean' ? req.body.enabled : cur.enabled,
       title: typeof req.body?.title === 'string' && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : cur.title,
       body: typeof req.body?.body === 'string' && req.body.body.trim() ? req.body.body.trim().slice(0, 2000000) : cur.body,
@@ -727,7 +729,7 @@ app.put('/api/notice', async (req, res) => {
 /* -------------------- 5-1) 관리자 안내(이용방법/출처) 편집 (dc_notice id=2 재사용) -------------------- */
 const GUIDE_JSON = path.join(DATA_DIR, 'guide.json');
 const DEFAULT_GUIDE = {
-  version: 'v1.21',
+  version: 'v1.1',
   enabled: true,
   title: '이용방법 · 데이터 출처 안내',
   body: [
@@ -763,7 +765,7 @@ app.put('/api/guide', async (req, res) => {
       ? ((await sb.get('/dc_notice', { params: { id: 'eq.2', select: '*' } })).data?.[0] || DEFAULT_GUIDE)
       : readGuideLocal();
     const next = {
-      version: 'v1.21',
+      version: 'v1.1',
       enabled: true,
       title: typeof req.body?.title === 'string' && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : cur.title,
       body: typeof req.body?.body === 'string' && req.body.body.trim() ? req.body.body.trim().slice(0, 2000000) : cur.body,
@@ -780,8 +782,8 @@ app.put('/api/guide', async (req, res) => {
 
 /* -------------------- Kakao REST 프록시 -------------------- */
 const kakao = axios.create({ baseURL:'https://dapi.kakao.com', headers:{ Authorization:'KakaoAK '+REST_KEY }, timeout:8000 });
-app.get('/api/health', (req,res)=>res.json({ok:true, version:'v1.10'}));
-app.get('/api/version', (req,res)=>res.json({version:'v1.10', updatedAt:'2026-12-31'}));
+app.get('/api/health', (req,res)=>res.json({ok:true, version:'v1.1'}));
+app.get('/api/version', (req,res)=>res.json({version:'v1.1', updatedAt:'2026-12-31'}));
 app.get('/api/geocode', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); if(!q) return res.status(400).json({error:'query required'}); const {data}=await kakao.get('/v2/local/search/address.json',{params:{query:q,analyze_type:'similar'}}); const doc=data.documents?.[0]; if(!doc) return res.status(404).json({error:'not_found'}); res.json({x:parseFloat(doc.x),y:parseFloat(doc.y),address_type:doc.address_type,address_name:doc.address?.address_name||'',road_address_name:doc.road_address?.address_name||''}); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
 app.get('/api/geocode-list', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); if(!q) return res.status(400).json({error:'query required'}); const {data}=await kakao.get('/v2/local/search/address.json',{params:{query:q,analyze_type:'similar'}}); const docs=(data.documents||[]).slice(0,12).map(d=>({x:parseFloat(d.x),y:parseFloat(d.y),address_type:d.address_type,road_address_name:d.road_address?.address_name||'',address_name:d.address?.address_name||''})); if(!docs.length) return res.status(404).json([]); res.json(docs); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
 app.get('/api/keyword', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); let size=parseInt(req.query.size||'12',10); if(!q) return res.status(400).json({error:'query required'}); if(isNaN(size)||size<1) size=12; if(size>15) size=15; let out=[]; if(req.query.all==='true'){ for(let p=1;p<=8;p++){ const {data}=await kakao.get('/v2/local/search/keyword.json',{params:{query:q,size:15,page:p}}); out.push(...(data.documents||[]).map(d=>({x:parseFloat(d.x),y:parseFloat(d.y),place_name:d.place_name,address_name:d.address_name||'',road_address_name:d.road_address_name||'',phone:d.phone||'',place_url:d.place_url||'',category_name:d.category_name||''}))); if(data.meta&&data.meta.is_end) break; } }else{ const {data}=await kakao.get('/v2/local/search/keyword.json',{params:{query:q,size}}); out=(data.documents||[]).map(d=>({x:parseFloat(d.x),y:parseFloat(d.y),place_name:d.place_name,address_name:d.address_name||'',road_address_name:d.road_address_name||'',phone:d.phone||'',place_url:d.place_url||'',category_name:d.category_name||''})); } res.json(out); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
@@ -796,7 +798,7 @@ app.get(['/', '/index.html'], (req, res) => {
   return res.send(fs.readFileSync(INDEX_HTML, 'utf8').replace(/__KAKAO_JS_KEY__/g, JS_KEY));
 });
 app.use(express.static(PUBLIC_DIR));
-app.get('/version', (req, res) => res.json({ version:'v1.10', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
+app.get('/version', (req, res) => res.json({ version:'v1.1', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
 
 
 /* -------------------- 관할 아파트 자동 갱신 & 캐시 (data/apartments) -------------------- */
@@ -1120,5 +1122,5 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log('[OK] v1.00 on http://localhost:' + PORT);
+  console.log('[OK] v1.1 on http://localhost:' + PORT);
 });
