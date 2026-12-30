@@ -2469,6 +2469,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 <script>
 (function initJusoHelper(){
   let lastQuery = '';
+  let jusoMarker = null;
   function dismissStrip(){
     lastQuery = '';
     document.getElementById('jusoUnifiedStrip')?.remove();
@@ -2492,24 +2493,92 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       return j.items;
     }catch{ return null; }
   }
-  function geocodeWithKakao(addrText){
-    return new Promise((resolve) => {
-      const q = String(addrText || '').trim();
-      if(!q) return resolve(null);
-      try{
-        if(window.kakao && window.kakao.maps && window.kakao.maps.services && window.kakao.maps.services.Geocoder){
+  async function geocodeWithBackendOrKakao(addrText, fallbackKeyword){
+    const q = String(addrText || '').trim();
+    if(!q) return null;
+    // 1) Kakao JS Geocoder
+    try{
+      if(window.kakao?.maps?.services?.Geocoder){
+        const g = await new Promise((resolve) => {
           const geocoder = new window.kakao.maps.services.Geocoder();
           geocoder.addressSearch(q, (res, status) => {
             if(status === window.kakao.maps.services.Status.OK && res && res[0]){
-              return resolve({ lat: parseFloat(res[0].y), lng: parseFloat(res[0].x), road: res[0].road_address?.address_name || q, jibun: res[0].address?.address_name || '' });
-            }
-            resolve(null);
+              resolve({ lat: parseFloat(res[0].y), lng: parseFloat(res[0].x), road: res[0].road_address?.address_name || q, jibun: res[0].address?.address_name || '' });
+            } else resolve(null);
           });
-          return;
+        });
+        if(g && !Number.isNaN(g.lat) && !Number.isNaN(g.lng)) return g;
+      }
+    }catch{}
+    // 2) Server proxy /api/addr fallback
+    try{
+      const r = await fetch('/api/addr?query=' + encodeURIComponent(q));
+      if(r.ok){
+        const j = await r.json();
+        const doc = j?.documents?.[0] || j?.items?.[0];
+        if(doc && doc.y && doc.x){
+          return { lat: parseFloat(doc.y), lng: parseFloat(doc.x), road: doc.road_address?.address_name || q, jibun: doc.address?.address_name || '' };
+        }
+      }
+    }catch{}
+    // 3) Server proxy /api/keyword fallback
+    const kw = String(fallbackKeyword || q).trim();
+    if(kw){
+      try{
+        const r = await fetch('/api/keyword?query=' + encodeURIComponent(kw) + '&size=1');
+        if(r.ok){
+          const j = await r.json();
+          const doc = j?.documents?.[0] || j?.items?.[0];
+          if(doc && doc.y && doc.x){
+            return { lat: parseFloat(doc.y), lng: parseFloat(doc.x), road: doc.road_address_name || doc.address_name || kw, jibun: doc.address_name || '' };
+          }
         }
       }catch{}
-      resolve(null);
-    });
+    }
+    return null;
+  }
+  function placeMarkerOnMap(lat, lng, title){
+    const targetMap = window.map || (typeof map !== 'undefined' ? map : null);
+    if(!targetMap || !window.kakao?.maps) return;
+    const ll = new window.kakao.maps.LatLng(lat, lng);
+    targetMap.setCenter(ll);
+    if(typeof targetMap.setLevel === 'function') targetMap.setLevel(3);
+    if(jusoMarker){ jusoMarker.setMap(null); jusoMarker = null; }
+    jusoMarker = new window.kakao.maps.Marker({ position: ll, map: targetMap, title: title || '' });
+    if(typeof window.revealMap === 'function') window.revealMap();
+  }
+  async function addJusoToFavorites(it){
+    const owner = (typeof currentUser !== 'undefined' && currentUser) || localStorage.getItem('dong_user') || '';
+    if(!owner){
+      if(typeof window.toast === 'function') window.toast('로그인 후 즐겨찾기에 추가할 수 있습니다.');
+      return;
+    }
+    const name = it.bdNm || it.roadAddr || it.jibunAddr || '선택 주소';
+    const addr = it.roadAddr || it.jibunAddr || '';
+    const geo = await geocodeWithBackendOrKakao(addr, name);
+    try{
+      const res = await fetch('/api/favorites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ownerId: owner,
+          name,
+          address: addr,
+          jibunAddress: it.jibunAddr || '',
+          zipNo: it.zipNo || '',
+          lat: geo?.lat ?? null,
+          lng: geo?.lng ?? null
+        })
+      });
+      if(res.ok){
+        if(typeof window.toast === 'function') window.toast('즐겨찾기에 추가했습니다.');
+        if(typeof window.loadFavorites === 'function') window.loadFavorites();
+      } else {
+        if(typeof window.toast === 'function') window.toast('즐겨찾기 추가에 실패했습니다.');
+      }
+    }catch{
+      if(typeof window.toast === 'function') window.toast('즐겨찾기 요청 중 오류가 발생했습니다.');
+    }
   }
   async function applyJusoItemToMap(it){
     syncEchoFromJuso(it);
@@ -2523,11 +2592,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const srchPanel = document.getElementById('srchPanel');
     if(srchPanel) srchPanel.style.display = 'none';
 
-    const geo = await geocodeWithKakao(targetAddr);
-    if(geo && window.map && window.kakao && window.kakao.maps){
-      const ll = new window.kakao.maps.LatLng(geo.lat, geo.lng);
-      window.map.setCenter(ll);
-      if(typeof window.revealMap === 'function') window.revealMap();
+    const geo = await geocodeWithBackendOrKakao(targetAddr, it.bdNm || '');
+    if(geo){
+      placeMarkerOnMap(geo.lat, geo.lng, it.bdNm || targetAddr);
       if(typeof window.findDongAndShow === 'function'){
         try{ await window.findDongAndShow({ lat: geo.lat, lng: geo.lng }); return; }catch{}
       }
@@ -2542,7 +2609,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const srchPanel = document.getElementById('srchPanel');
     if(!srchPanel) return;
 
-    // Deduplicate by roadAddr+jibunAddr+bdNm
     const seen = new Set();
     const uniq = [];
     for(const it of items){
@@ -2559,13 +2625,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const bldg = it.bdNm ? `<span style="color:#1d4ed8;font-weight:700;margin-left:6px">${it.bdNm}</span>` : '';
       const zip = it.zipNo ? `<span style="font-size:11px;color:#64748b">우편 ${it.zipNo}</span>` : '';
       return `
-        <button type="button" data-juso-pick="${idx}" style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid #f1f5f9;background:${idx===0?'#eff6ff':'#fff'};cursor:pointer">
-          <div style="min-width:0;flex:1">
+        <div style="display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid #f1f5f9;background:${idx===0?'#eff6ff':'#fff'}">
+          <button type="button" data-juso-pick="${idx}" style="flex:1;min-width:0;text-align:left;border:0;background:transparent;cursor:pointer;padding:0">
             <div style="font-size:12.5px;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${road}${bldg}</div>
-            ${jibun ? `<div style="font-size:11px;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">지번 ${jibun}</div>` : ''}
-          </div>
-          <div style="flex-shrink:0">${zip}</div>
-        </button>
+            <div style="font-size:11px;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${jibun ? '지번 ' + jibun + ' · ' : ''}${zip}</div>
+          </button>
+          <button type="button" data-juso-fav="${idx}" style="flex-shrink:0;padding:4px 8px;border:1px solid #bfdbfe;background:#fff;color:#1d4ed8;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer">★ 추가</button>
+        </div>
       `;
     }).join('');
 
@@ -2586,6 +2652,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       btn.addEventListener('click', () => {
         const it = uniq[Number(btn.dataset.jusoPick)];
         if(it) applyJusoItemToMap(it);
+      });
+    });
+    srchPanel.querySelectorAll('[data-juso-fav]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const it = uniq[Number(btn.dataset.jusoFav)];
+        if(it) addJusoToFavorites(it);
       });
     });
   }
