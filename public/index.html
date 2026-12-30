@@ -2259,7 +2259,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       catBar.querySelectorAll('button').forEach(b => b.onclick = () => { activeCat = b.dataset.cat; curIdx = 0; render(); });
 
       const adminBar = m.querySelector('#nbAdminBar');
-      const isAdm = Boolean(isAdminMode && adminToken);
+      const _admFlag = (typeof isAdminMode !== 'undefined' ? isAdminMode : (sessionStorage.getItem('dc_admin_mode') === '1'));
+      const _admTok = (typeof adminToken !== 'undefined' ? adminToken : (sessionStorage.getItem('dc_admin_token') || ''));
+      const isAdm = Boolean(_admFlag && _admTok);
       adminBar.style.display = isAdm ? 'flex' : 'none';
 
       const list = filtered();
