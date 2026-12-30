@@ -205,6 +205,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 }
 </style>
 <script defer src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=__KAKAO_JS_KEY__&libraries=services&autoload=false"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232563eb%27/%3E%3Ctext x=%2716%27 y=%2722%27 text-anchor=%27middle%27 font-size=%2718%27 fill=%27white%27%3E%EB%8F%99%3C/text%3E%3C/svg%3E">
 </head>
 <body>
   <div class="top">
@@ -2134,6 +2135,12 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     }
   }, true);
   (function initNoticeBoard(){
+    const CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
+    let allItems = [];
+    let curIdx = 0;
+    let editingId = null;
+    let edImages = [];
+
     function nbEsc(s){
       if(typeof escHtml === 'function') return escHtml(s);
       return String(s == null ? '' : s)
@@ -2143,46 +2150,90 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
     }
-    const CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
-    let allItems = [];
-    let activeCat = '전체';
-    let curIdx = 0;
-    let editingId = null;
+
+    function readImageFileCompressed(file){
+      return new Promise((resolve, reject) => {
+        if(!file || !file.type || !file.type.startsWith('image/')) return reject(new Error('이미지 파일만 선택할 수 있습니다.'));
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 1000;
+            let w = img.width, h = img.height;
+            if(w > maxW){ h = Math.round(h * (maxW / w)); w = maxW; }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            let q = 0.78;
+            let dataUrl = canvas.toDataURL('image/jpeg', q);
+            while(dataUrl.length > 900000 && q > 0.35){
+              q -= 0.1;
+              dataUrl = canvas.toDataURL('image/jpeg', q);
+            }
+            resolve(dataUrl);
+          };
+          img.onerror = () => reject(new Error('이미지를 불러올 수 없습니다.'));
+          img.src = reader.result;
+        };
+        reader.onerror = () => reject(new Error('파일 읽기 실패'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function normalizeImages(item){
+      if(!item) return [];
+      if(Array.isArray(item.images)) return item.images.filter(Boolean);
+      if(typeof item.images_json === 'string' && item.images_json.trim()){
+        try{ const p = JSON.parse(item.images_json); if(Array.isArray(p)) return p.filter(Boolean); }catch{}
+      }
+      return [];
+    }
 
     function ensureModal(){
       let m = document.getElementById('nbModal');
-      if (m) return m;
+      if(m) return m;
       const mask = document.createElement('div');
       mask.id = 'nbMask';
       mask.className = 'modal-mask';
-      mask.style.cssText = 'z-index:29500;pointer-events:auto';
+      mask.style.zIndex = '29500';
       m = document.createElement('div');
       m.id = 'nbModal';
       m.className = 'modal wide';
-      m.style.cssText = 'z-index:29600;pointer-events:auto;max-width:560px;max-height:86vh;overflow-y:auto';
+      m.style.cssText = 'z-index:29600;max-width:580px;max-height:86vh;overflow-y:auto';
       m.innerHTML = `
-        <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px">
           <span>공지·안내 게시판</span>
-          <button id="nbCloseBtn" class="close-x" type="button">×</button>
+          <button id="nbCloseBtn" type="button" class="close-x" aria-label="닫기">×</button>
         </h3>
-        <div id="nbCatBar" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px"></div>
-        <div id="nbAdminBar" style="display:none;justify-content:flex-end;gap:6px;margin-bottom:8px">
-          <button id="nbNewBtn" type="button" class="mbtn primary" style="height:30px;padding:0 10px;font-size:12px">새 글 작성</button>
+        <div id="nbAdminBar" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
+          <button id="nbNewBtn" type="button" class="mbtn primary" style="height:30px;padding:0 10px;font-size:12px">새글 작성</button>
           <button id="nbEditBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">수정</button>
-          <button id="nbDelBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px;color:#dc2626">삭제</button>
+          <button id="nbDelBtn" type="button" class="mbtn danger" style="height:30px;padding:0 10px;font-size:12px">삭제</button>
         </div>
-        <div id="nbEditor" style="display:none;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px">
-          <div style="display:flex;gap:6px;margin-bottom:8px">
-            <select id="nbEdCat" style="width:110px;height:36px">
+        <div id="nbEditor" style="display:none;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:12px;background:#f8fafc">
+          <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+            <select id="nbEdCat" style="width:128px;height:36px">
               <option value="필독">[필독]</option>
-              <option value="공지" selected>[공지]</option>
+              <option value="공지">[공지]</option>
               <option value="사용법">[사용법]</option>
               <option value="업데이트">[업데이트]</option>
               <option value="데이터">[데이터]</option>
             </select>
-            <input id="nbEdTitle" type="text" placeholder="제목 입력" style="flex:1;height:36px">
+            <input id="nbEdTitle" type="text" placeholder="제목 입력" style="flex:1;min-width:180px;height:36px">
           </div>
-          <textarea id="nbEdBody" placeholder="내용 입력" style="width:100%;height:150px;margin-bottom:8px"></textarea>
+          <textarea id="nbEdBody" placeholder="내용 입력" style="width:100%;height:130px;margin-bottom:8px"></textarea>
+          <div style="border:1px dashed #cbd5e1;border-radius:10px;padding:10px;background:#fff;margin-bottom:10px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+              <label class="mbtn" style="height:30px;padding:0 10px;font-size:12px;cursor:pointer">
+                이미지 업로드
+                <input id="nbImgFile" type="file" accept="image/*" multiple style="display:none">
+              </label>
+              <input id="nbImgUrl" type="text" placeholder="이미지 URL 직접 추가(선택)" style="flex:1;min-width:160px;height:30px;font-size:12px">
+              <button id="nbImgAddUrl" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">추가</button>
+            </div>
+            <div id="nbImgList" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+          </div>
           <div style="display:flex;justify-content:flex-end;gap:6px">
             <button id="nbEdCancel" type="button" class="mbtn" style="height:32px;padding:0 12px;font-size:12px">취소</button>
             <button id="nbEdSave" type="button" class="mbtn primary" style="height:32px;padding:0 14px;font-size:12px">저장</button>
@@ -2202,8 +2253,31 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       `;
       document.body.appendChild(mask);
       document.body.appendChild(m);
+
+      function renderEditorImages(){
+        const box = m.querySelector('#nbImgList');
+        if(!box) return;
+        if(!edImages.length){
+          box.innerHTML = '<span style="font-size:12px;color:#94a3b8">첨부된 이미지가 없습니다.</span>';
+          return;
+        }
+        box.innerHTML = edImages.map((src, i) => `
+          <div style="position:relative;width:88px;height:88px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc">
+            <img src="${nbEsc(src)}" alt="첨부 ${i+1}" style="width:100%;height:100%;object-fit:cover">
+            <button type="button" data-rm-img="${i}" title="삭제" style="position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;border-radius:999px;background:rgba(15,23,42,.75);color:#fff;font-size:12px;line-height:1;cursor:pointer">×</button>
+          </div>
+        `).join('');
+        box.querySelectorAll('[data-rm-img]').forEach(btn => {
+          btn.onclick = () => {
+            const idx = Number(btn.dataset.rmImg);
+            edImages.splice(idx, 1);
+            renderEditorImages();
+          };
+        });
+      }
+
       const close = () => {
-        if (m.querySelector('#nbHideToday')?.checked) {
+        if(m.querySelector('#nbHideToday')?.checked){
           localStorage.setItem('dc_nb_hide_date', new Date().toISOString().slice(0, 10));
         }
         mask.style.display = 'none';
@@ -2212,82 +2286,113 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       };
       m.querySelector('#nbCloseBtn').onclick = close;
       mask.onclick = close;
-      m.querySelector('#nbPrevBtn').onclick = () => { const list = filtered(); if (curIdx > 0) { curIdx--; render(); } };
-      m.querySelector('#nbNextBtn').onclick = () => { const list = filtered(); if (curIdx < list.length - 1) { curIdx++; render(); } };
+      m.querySelector('#nbPrevBtn').onclick = () => { if(curIdx > 0){ curIdx--; render(); } };
+      m.querySelector('#nbNextBtn').onclick = () => { if(curIdx < allItems.length - 1){ curIdx++; render(); } };
+
+      m.querySelector('#nbImgFile').onchange = async (e) => {
+        const files = Array.from(e.target.files || []);
+        for(const f of files){
+          try{
+            const dataUrl = await readImageFileCompressed(f);
+            edImages.push(dataUrl);
+          }catch(err){
+            toast(err.message || '이미지 처리 실패');
+          }
+        }
+        e.target.value = '';
+        renderEditorImages();
+      };
+
+      m.querySelector('#nbImgAddUrl').onclick = () => {
+        const inp = m.querySelector('#nbImgUrl');
+        const u = (inp.value || '').trim();
+        if(!u) return;
+        edImages.push(u);
+        inp.value = '';
+        renderEditorImages();
+      };
+
       m.querySelector('#nbNewBtn').onclick = () => {
         editingId = null;
+        edImages = [];
         m.querySelector('#nbEdCat').value = '공지';
         m.querySelector('#nbEdTitle').value = '';
         m.querySelector('#nbEdBody').value = '';
+        renderEditorImages();
         m.querySelector('#nbEditor').style.display = 'block';
       };
       m.querySelector('#nbEditBtn').onclick = () => {
-        const it = filtered()[curIdx]; if (!it) return;
+        const it = allItems[curIdx]; if(!it) return;
         editingId = it.id;
+        edImages = normalizeImages(it).slice();
         m.querySelector('#nbEdCat').value = CATS.includes(it.category) ? it.category : '공지';
         m.querySelector('#nbEdTitle').value = it.title || '';
         m.querySelector('#nbEdBody').value = it.body || '';
+        renderEditorImages();
         m.querySelector('#nbEditor').style.display = 'block';
       };
       m.querySelector('#nbEdCancel').onclick = () => { m.querySelector('#nbEditor').style.display = 'none'; };
       m.querySelector('#nbEdSave').onclick = async () => {
-        if (!adminToken) { toast('관리자 토큰이 필요합니다.'); return; }
+        const tok = (typeof adminToken !== 'undefined' && adminToken) || sessionStorage.getItem('dc_admin_token') || '';
+        if(!tok){ toast('관리자 토큰이 필요합니다.'); return; }
         const category = m.querySelector('#nbEdCat').value;
         const title = m.querySelector('#nbEdTitle').value.trim();
         const body = m.querySelector('#nbEdBody').value.trim();
-        if (!title || !body) { toast('제목과 내용을 입력하세요.'); return; }
-        const url = editingId ? `/api/notices/${encodeURIComponent(editingId)}?token=${encodeURIComponent(adminToken)}` : `/api/notices?token=${encodeURIComponent(adminToken)}`;
+        if(!title || !body){ toast('제목과 내용을 입력하세요.'); return; }
+        const url = editingId ? `/api/notices/${encodeURIComponent(editingId)}?token=${encodeURIComponent(tok)}` : `/api/notices?token=${encodeURIComponent(tok)}`;
         const method = editingId ? 'PUT' : 'POST';
-        const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category, title, body }) });
-        if (!r.ok) { toast('저장 실패 (' + r.status + ')'); return; }
+        const r = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json', 'x-admin-token': tok },
+          body: JSON.stringify({ category, title, body, images: edImages })
+        });
+        if(!r.ok){ toast('저장 실패 (' + r.status + ')'); return; }
         toast('저장되었습니다.');
         m.querySelector('#nbEditor').style.display = 'none';
         await load(true);
       };
       m.querySelector('#nbDelBtn').onclick = async () => {
-        const it = filtered()[curIdx]; if (!it || !adminToken) return;
-        if (!confirm(`"[${it.category}] ${it.title}" 글을 삭제할까요?`)) return;
-        const r = await fetch(`/api/notices/${encodeURIComponent(it.id)}?token=${encodeURIComponent(adminToken)}`, { method: 'DELETE' });
-        if (!r.ok) { toast('삭제 실패 (' + r.status + ')'); return; }
+        const it = allItems[curIdx];
+        const tok = (typeof adminToken !== 'undefined' && adminToken) || sessionStorage.getItem('dc_admin_token') || '';
+        if(!it || !tok) return;
+        if(!confirm(`[${it.category}] ${it.title} 글을 삭제할까요?`)) return;
+        const r = await fetch(`/api/notices/${encodeURIComponent(it.id)}?token=${encodeURIComponent(tok)}`, {
+          method: 'DELETE',
+          headers: { 'x-admin-token': tok }
+        });
+        if(!r.ok){ toast('삭제 실패 (' + r.status + ')'); return; }
         toast('삭제되었습니다.');
         await load(true);
       };
       return m;
     }
 
-    function filtered(){
-      if (activeCat === '전체') return allItems;
-      return allItems.filter(x => x.category === activeCat);
-    }
-
     function render(){
       const m = ensureModal();
-      const catBar = m.querySelector('#nbCatBar');
-      const cats = ['전체', ...CATS];
-      catBar.innerHTML = cats.map(c => `<button type="button" class="mbtn ${activeCat===c?'primary':''}" data-cat="${c}" style="height:28px;padding:0 10px;font-size:11.5px">${c==='전체'?'전체':'['+c+']'}</button>`).join('');
-      catBar.querySelectorAll('button').forEach(b => b.onclick = () => { activeCat = b.dataset.cat; curIdx = 0; render(); });
-
       const adminBar = m.querySelector('#nbAdminBar');
       const _admFlag = (typeof isAdminMode !== 'undefined' ? isAdminMode : (sessionStorage.getItem('dc_admin_mode') === '1'));
       const _admTok = (typeof adminToken !== 'undefined' ? adminToken : (sessionStorage.getItem('dc_admin_token') || ''));
       const isAdm = Boolean(_admFlag && _admTok);
       adminBar.style.display = isAdm ? 'flex' : 'none';
 
-      const list = filtered();
-      if (curIdx >= list.length) curIdx = Math.max(0, list.length - 1);
+      if(curIdx >= allItems.length) curIdx = Math.max(0, allItems.length - 1);
       const view = m.querySelector('#nbView');
       const pageInfo = m.querySelector('#nbPageInfo');
-      if (!list.length) {
+      if(!allItems.length){
         view.innerHTML = '<div class="muted" style="padding:20px 0;text-align:center">등록된 글이 없습니다.</div>';
         pageInfo.textContent = '0 / 0';
         m.querySelector('#nbEditBtn').disabled = true;
         m.querySelector('#nbDelBtn').disabled = true;
         return;
       }
-      const it = list[curIdx];
+      const it = allItems[curIdx];
       m.querySelector('#nbEditBtn').disabled = false;
       m.querySelector('#nbDelBtn').disabled = false;
       const dateStr = it.updatedAt ? String(it.updatedAt).slice(0, 10) : '';
+      const imgs = normalizeImages(it);
+      const imgsHtml = imgs.length
+        ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">${imgs.map(src => `<img src="${nbEsc(src)}" alt="공지 이미지" style="max-width:100%;border-radius:10px;border:1px solid #e2e8f0">`).join('')}</div>`
+        : '';
       view.innerHTML = `
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
           <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe">[${nbEsc(it.category||'공지')}]</span>
@@ -2295,27 +2400,28 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         </div>
         <div style="font-size:11px;color:#64748b;margin-bottom:10px;border-bottom:1px solid #f1f5f9;padding-bottom:6px">${nbEsc(dateStr)}</div>
         <div style="font-size:13px;line-height:1.65;color:#1e293b;white-space:pre-wrap;word-break:break-word">${nbEsc(it.body||'')}</div>
+        ${imgsHtml}
       `;
-      pageInfo.textContent = `${curIdx + 1} / ${list.length}`;
+      pageInfo.textContent = `${curIdx + 1} / ${allItems.length}`;
       m.querySelector('#nbPrevBtn').disabled = curIdx <= 0;
-      m.querySelector('#nbNextBtn').disabled = curIdx >= list.length - 1;
+      m.querySelector('#nbNextBtn').disabled = curIdx >= allItems.length - 1;
     }
 
     async function load(keepOpen){
-      try {
+      try{
         const r = await fetch('/api/notices');
-        if (r.ok) {
+        if(r.ok){
           const j = await r.json();
           allItems = Array.isArray(j.items) ? j.items : [];
         }
-      } catch {}
-      if (keepOpen) render();
+      }catch{}
+      if(keepOpen) render();
     }
 
     window.__openNoticeBoard = async function(isAuto){
-      if (isAuto) {
+      if(isAuto){
         const today = new Date().toISOString().slice(0, 10);
-        if (localStorage.getItem('dc_nb_hide_date') === today) return;
+        if(localStorage.getItem('dc_nb_hide_date') === today) return;
       }
       await load(false);
       const m = ensureModal();
@@ -2324,15 +2430,15 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       render();
       const legacyMask = document.getElementById('noticeModalMask');
       const legacyModal = document.getElementById('noticeModal');
-      if (legacyMask) legacyMask.style.display = 'none';
-      if (legacyModal) legacyModal.style.display = 'none';
+      if(legacyMask) legacyMask.style.display = 'none';
+      if(legacyModal) legacyModal.style.display = 'none';
       mask.style.cssText = 'display:block;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:29500;pointer-events:auto;';
-      m.style.cssText = 'display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:86vh;overflow-y:auto;background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.28);z-index:29600;padding:20px;pointer-events:auto;';
+      m.style.cssText = 'display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(580px,92vw);max-height:86vh;overflow-y:auto;background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.28);z-index:29600;padding:20px;pointer-events:auto;';
     };
 
     const bindNoticeBtnNow = () => {
       const nbBtn = document.getElementById('noticeBtn');
-      if (nbBtn && !nbBtn.dataset.nbBound) {
+      if(nbBtn && !nbBtn.dataset.nbBound){
         nbBtn.dataset.nbBound = '1';
         nbBtn.addEventListener('click', (ev) => {
           ev.preventDefault();
@@ -2344,12 +2450,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     bindNoticeBtnNow();
     document.addEventListener('DOMContentLoaded', () => {
       bindNoticeBtnNow();
-      // Auto-open board once when map (#wrap) becomes visible (both login & guest)
       const wrapEl = document.getElementById('wrap');
-      if (wrapEl && window.MutationObserver) {
+      if(wrapEl && window.MutationObserver){
         let shownOnce = false;
         const obs = new MutationObserver(() => {
-          if (!shownOnce && getComputedStyle(wrapEl).display !== 'none') {
+          if(!shownOnce && getComputedStyle(wrapEl).display !== 'none'){
             shownOnce = true;
             setTimeout(() => window.__openNoticeBoard(true), 450);
           }
@@ -2358,7 +2463,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       }
     });
   })();
-
 </script>
 </body>
 </html>
