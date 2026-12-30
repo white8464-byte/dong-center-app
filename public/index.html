@@ -960,66 +960,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     render();
   <\/script>
 
-<script>
-(function initJusoHelper(){
-  let lastQuery = '';
-  async function fetchJusoInfo(query){
-    const q = String(query || '').trim();
-    if(!q || q.length < 2) return null;
-    try{
-      const r = await fetch('/api/juso/search?keyword=' + encodeURIComponent(q) + '&size=5');
-      if(!r.ok) return null;
-      const j = await r.json();
-      if(!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return null;
-      return j.items;
-    }catch{ return null; }
-  }
-  function renderJusoBox(items){
-    const wrap = document.getElementById('wrap');
-    if(!wrap) return;
-    let box = document.getElementById('jusoOfficialBox');
-    if(!box){
-      box = document.createElement('div');
-      box.id = 'jusoOfficialBox';
-      box.style.cssText = 'margin:8px 0;padding:10px 12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;font-size:12px;color:#0f172a';
-      const panel = document.querySelector('#infoPanel, .info-panel, #centerInfo, .detail-panel, #wrap');
-      if(panel && panel !== wrap) panel.prepend(box);
-      else wrap.appendChild(box);
-    }
-    const top = items[0];
-    const others = items.slice(1, 4).map(it =>
-      `<div style="margin-top:4px;color:#334155">• ${it.roadAddr || it.jibunAddr}${it.bdNm ? ' <b>(' + it.bdNm + ')</b>' : ''}</div>`
-    ).join('');
-    box.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
-        <b style="color:#1d4ed8">juso.go.kr 공식 주소·건물 기준</b>
-        <span style="font-size:11px;color:#475569">${top.zipNo ? '우편번호 ' + top.zipNo : ''}</span>
-      </div>
-      <div><b>도로명:</b> ${top.roadAddr || '-'}</div>
-      <div><b>지번:</b> ${top.jibunAddr || '-'}</div>
-      <div><b>건물명:</b> ${top.bdNm || '미등록/단독'} ${top.detBdNmList ? '(' + top.detBdNmList + ')' : ''}</div>
-      ${others ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #93c5fd">${others}</div>` : ''}
-    `;
-  }
-  window.__syncJusoForQuery = async function(q){
-    const clean = String(q || '').trim();
-    if(!clean || clean === lastQuery) return;
-    lastQuery = clean;
-    const items = await fetchJusoInfo(clean);
-    if(items) renderJusoBox(items);
-  };
-  document.addEventListener('DOMContentLoaded', () => {
-    const inp = document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
-    const btn = document.querySelector('#searchBtn, #addrSearchBtn');
-    if(btn && inp){
-      btn.addEventListener('click', () => setTimeout(() => window.__syncJusoForQuery(inp.value), 250), true);
-      inp.addEventListener('keydown', (e) => {
-        if(e.key === 'Enter') setTimeout(() => window.__syncJusoForQuery(inp.value), 250);
-      }, true);
-    }
-  });
-})();
-` );
+</body></html>`);
     win.document.close();
   }
 
@@ -2524,5 +2465,67 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     });
   })();
 </script>
+
+<script>
+(function initJusoHelper(){
+  let lastQuery = '';
+  async function fetchJusoInfo(query){
+    const q = String(query || '').trim();
+    if(!q || q.length < 2) return null;
+    try{
+      const r = await fetch('/api/juso/search?keyword=' + encodeURIComponent(q) + '&size=5');
+      if(!r.ok) return null;
+      const j = await r.json();
+      if(!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return null;
+      return j.items;
+    }catch{ return null; }
+  }
+  function renderJusoBox(items){
+    const wrap = document.getElementById('wrap');
+    if(!wrap) return;
+    let box = document.getElementById('jusoOfficialBox');
+    if(!box){
+      box = document.createElement('div');
+      box.id = 'jusoOfficialBox';
+      box.style.cssText = 'margin:8px 0;padding:10px 12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;font-size:12px;color:#0f172a';
+      const panel = document.querySelector('#infoPanel, .info-panel, #centerInfo, .detail-panel, #wrap');
+      if(panel && panel !== wrap) panel.prepend(box);
+      else wrap.appendChild(box);
+    }
+    const top = items[0];
+    const others = items.slice(1, 4).map(it =>
+      `<div style="margin-top:4px;color:#334155">• ${it.roadAddr || it.jibunAddr}${it.bdNm ? ' <b>(' + it.bdNm + ')</b>' : ''}</div>`
+    ).join('');
+    box.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
+        <b style="color:#1d4ed8">juso.go.kr 공식 주소·건물 기준</b>
+        <span style="font-size:11px;color:#475569">${top.zipNo ? '우편번호 ' + top.zipNo : ''}</span>
+      </div>
+      <div><b>도로명:</b> ${top.roadAddr || '-'}</div>
+      <div><b>지번:</b> ${top.jibunAddr || '-'}</div>
+      <div><b>건물명:</b> ${top.bdNm || '미등록/단독'} ${top.detBdNmList ? '(' + top.detBdNmList + ')' : ''}</div>
+      ${others ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #93c5fd">${others}</div>` : ''}
+    `;
+  }
+  window.__syncJusoForQuery = async function(q){
+    const clean = String(q || '').trim();
+    if(!clean || clean === lastQuery) return;
+    lastQuery = clean;
+    const items = await fetchJusoInfo(clean);
+    if(items) renderJusoBox(items);
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    const inp = document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
+    const btn = document.querySelector('#searchBtn, #addrSearchBtn');
+    if(btn && inp){
+      btn.addEventListener('click', () => setTimeout(() => window.__syncJusoForQuery(inp.value), 250), true);
+      inp.addEventListener('keydown', (e) => {
+        if(e.key === 'Enter') setTimeout(() => window.__syncJusoForQuery(inp.value), 250);
+      }, true);
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
