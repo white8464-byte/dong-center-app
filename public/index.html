@@ -2134,6 +2134,15 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     }
   }, true);
   (function initNoticeBoard(){
+    function nbEsc(s){
+      if(typeof escHtml === 'function') return escHtml(s);
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
     const CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
     let allItems = [];
     let activeCat = '전체';
@@ -2281,11 +2290,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const dateStr = it.updatedAt ? String(it.updatedAt).slice(0, 10) : '';
       view.innerHTML = `
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
-          <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe">[${escHtml(it.category||'공지')}]</span>
-          <b style="font-size:14.5px;color:#0f172a">${escHtml(it.title||'')}</b>
+          <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe">[${nbEsc(it.category||'공지')}]</span>
+          <b style="font-size:14.5px;color:#0f172a">${nbEsc(it.title||'')}</b>
         </div>
-        <div style="font-size:11px;color:#64748b;margin-bottom:10px;border-bottom:1px solid #f1f5f9;padding-bottom:6px">${escHtml(dateStr)}</div>
-        <div style="font-size:13px;line-height:1.65;color:#1e293b;white-space:pre-wrap;word-break:break-word">${escHtml(it.body||'')}</div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:10px;border-bottom:1px solid #f1f5f9;padding-bottom:6px">${nbEsc(dateStr)}</div>
+        <div style="font-size:13px;line-height:1.65;color:#1e293b;white-space:pre-wrap;word-break:break-word">${nbEsc(it.body||'')}</div>
       `;
       pageInfo.textContent = `${curIdx + 1} / ${list.length}`;
       m.querySelector('#nbPrevBtn').disabled = curIdx <= 0;
