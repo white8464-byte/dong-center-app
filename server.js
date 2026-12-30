@@ -1343,7 +1343,7 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
     }
 
     collected.sort((a, b) => String(a.place_name).localeCompare(String(b.place_name), 'ko'));
-    return const __geom = findAdmGeometry(sido, admCd);
+    const __geom = findAdmGeometry(sido, admCd);
     let __list = Array.isArray({ ok: true, source: 'rect_polygon', count: collected.length, items: collected }) ? { ok: true, source: 'rect_polygon', count: collected.length, items: collected } : [];
     if (__geom) {
       const __filtered = __list.filter(it => {
