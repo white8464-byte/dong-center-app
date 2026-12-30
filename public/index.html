@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>전국 관할 행정복지센터 · v1.00</title>
+<title>전국 관할 행정복지센터 · v1.10</title>
 <link rel="preconnect" href="https://dapi.kakao.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -255,7 +255,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           </div>
         </span>
         <button id="noticeBtn" class="smallpill">공지</button>
-        <button id="adminNoticeBtn" class="smallpill">관리자·공지편집</button>
         <button id="acctManageBtn" class="smallpill" style="display:none">계정관리</button>
         <button id="userBtn" class="smallpill">로그인</button>
         <button id="logoutBtn" class="smallpill" style="display:none;background:#fff;color:#dc2626;border-color:#fecaca">로그아웃</button>
@@ -278,10 +277,17 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       <div class="hint">
         <b>공용 계정 안내:</b> 팀·창구 공용 아이디로 생성해 두면 구성원이 같은 비밀번호로 접속할 수 있습니다. 이미 등록된 아이디는 중복 생성되지 않으며, <b>계정관리</b>에서 비밀번호 변경 및 삭제가 가능합니다.
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
-        <button id="guestStartBtn" class="btn">아이디 없이 둘러보기</button>
-        <button id="registerStartBtn" class="btn">새 계정 만들기</button>
-        <button id="loginStartBtn" class="btn primary" style="padding:0 18px">로그인</button>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:#334155">
+        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="chkSaveId"> 아이디 저장</label>
+        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="chkAutoLogin"> 자동 로그인 (비밀번호 기억)</label>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap">
+        <button type="button" id="secretAdminBtn" style="background:transparent;border:0;color:#94a3b8;font-size:11px;padding:2px 4px;cursor:pointer;text-decoration:underline">관리자</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="guestStartBtn" class="btn">아이디 없이 둘러보기</button>
+          <button id="registerStartBtn" class="btn">새 계정 만들기</button>
+          <button id="loginStartBtn" class="btn primary" style="padding:0 18px">로그인</button>
+        </div>
       </div>
     </div>
   </div>
@@ -404,7 +410,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       
     </ol>
     <ul style="line-height:1.65;margin:0;padding-left:18px;font-size:12.5px;color:#64748b">
-      <li><b>주소/좌표</b>: 카카오 로컬 API · <b>행정동 경계</b>: 공개 GeoJSON (전국)</li>
+      <li><b>주소·좌표·관할 아파트</b>: 카카오 로컬 API (실시간 조회 · DB 반영 시차 가능)</li>
+      <li><b>행정동 경계(공식)</b>: 브이월드·공공데이터포털 (센서스경계)행정동경계 — 확인 수정일 2025-07-01 (연간 갱신, 로컬 변환 파일 우선 적용)</li>
+      <li><b>행정동 경계(폴백)</b>: GitHub raqoon886/Local_HangJeongDong — 2021년 4월자 스냅샷 (로컬 공식 파일이 없을 때만 사용)</li>
     </ul>
   </div>
 
@@ -415,7 +423,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     <h3><span id="noticeModalTitle">공지사항</span><button id="noticeModalClose" class="close-x">×</button></h3>
     <div id="noticeModalBody" style="font-size:13.5px;line-height:1.65;color:#1e293b;white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
-      <button id="noticeOpenAdminBtn" class="mbtn">관리자 편집</button>
       <button id="noticeCloseBtn2" class="mbtn primary">닫기</button>
     </div>
   </div>
@@ -457,7 +464,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   }
   function kmDist(a, b){ return Math.hypot((a.lat - b.lat) * 111, (a.lng - b.lng) * 88); }
 
+  const savedId = (localStorage.getItem('dc_saved_id') || '').trim().toLowerCase();
+  const autoLoginEnabled = localStorage.getItem('dc_auto_login') === '1';
+  const savedCred = autoLoginEnabled ? localStorage.getItem('dc_saved_cred') : '';
   let currentUser = (localStorage.getItem('dc_user') || '').trim().toLowerCase();
+  let isAdminMode = sessionStorage.getItem('dc_admin_mode') === '1';
   let adminToken = sessionStorage.getItem('dc_admin_token') || '';
   let restUnlocked = false, mobileActiveTab = 'center', panelsEverOpened = false;
   let editingFavId = null, editingRestId = null;
@@ -538,14 +549,17 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   function closeHover(){ hoverSeq++; if(hoverOverlay){ try{ hoverOverlay.setMap(null); }catch{} hoverOverlay = null; } }
   function updateUserUI(){
-    const ub = document.getElementById('userBtn'); if(ub) ub.textContent = currentUser ? `${currentUser} (전환)` : '로그인';
+    const ub = document.getElementById('userBtn'); if(ub) ub.textContent = currentUser ? `${currentUser}${isAdminMode?' · 관리자':''} (전환)` : '로그인';
     const lo = document.getElementById('logoutBtn'); if(lo) lo.style.display = currentUser ? 'inline-flex' : 'none';
     const am = document.getElementById('acctManageBtn'); if(am) am.style.display = currentUser ? 'inline-flex' : 'none';
+    const an = document.getElementById('adminNoticeBtn'); if(an) an.style.display = isAdminMode ? 'inline-flex' : 'none';
+    const noa = document.getElementById('noticeOpenAdminBtn'); if(noa) noa.style.display = isAdminMode ? 'inline-flex' : 'none';
     const lbl = document.getElementById('favScopeLabel'); if(lbl) lbl.textContent = currentUser ? `${currentUser} 공용/개인 계정` : '로그인 필요';
   }
   function logoutUser(){
-    currentUser=''; restUnlocked=false; checkedFavIds.clear(); clearFavOverlays();
-    localStorage.removeItem('dc_user'); updateUserUI();
+    currentUser=''; isAdminMode=false; adminToken=''; restUnlocked=false; checkedFavIds.clear(); clearFavOverlays();
+    localStorage.removeItem('dc_user'); localStorage.removeItem('dc_auto_login'); localStorage.removeItem('dc_saved_cred');
+    sessionStorage.removeItem('dc_admin_mode'); sessionStorage.removeItem('dc_admin_token'); updateUserUI();
     const rl=document.getElementById('restList'); if(rl) rl.innerHTML='';
     const fl=document.getElementById('favList'); if(fl) fl.innerHTML='<div class="fav-empty">로그인 후 즐겨찾기를 이용할 수 있습니다.</div>';
     document.getElementById('favCountBadge').textContent='';
@@ -691,14 +705,21 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   .banner-title{font-size:17px;font-weight:800;flex:1;outline:none}
   .banner-sub{font-size:11.5px;color:#475569;outline:none}
   .guide-card{
-    display:flex;gap:12px;align-items:center;background:#f8fafc;border:1.5px solid #cbd5e1;
-    border-radius:10px;padding:9px 12px
+    background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:9px 12px;
+    display:flex;flex-direction:column;gap:8px
   }
-  .guide-img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;flex:0 0 auto;display:none}
-  .guide-img.show{display:block}
-  .guide-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:1;font-size:11px;line-height:1.45}
-  .guide-step{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;outline:none}
-  .guide-step b{display:block;color:#1d4ed8;margin-bottom:2px}
+  .guide-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .guide-blocks{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .guide-block{
+    background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 8px;
+    display:flex;flex-direction:column;gap:5px;position:relative
+  }
+  .guide-block-tools{display:flex;justify-content:space-between;align-items:center;gap:4px}
+  .guide-block-tools button{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:10px;padding:2px 6px;border-radius:5px;cursor:pointer}
+  .guide-block-tools button.del:hover{background:#fef2f2;color:#dc2626;border-color:#fecaca}
+  .guide-block-text{font-size:11px;line-height:1.45;outline:none;min-height:28px}
+  .guide-block-img{width:100%;max-height:84px;object-fit:contain;border-radius:6px;border:1px solid #e2e8f0;display:none}
+  .guide-block-img.show{display:block}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1}
   .cell{
     border:1.5px solid #cbd5e1;border-radius:10px;padding:8px;display:flex;gap:10px;align-items:center;
@@ -739,8 +760,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     </select>
     <label>상단 로고/이미지<input type="file" id="logoFile" accept="image/*" style="display:none"></label>
     <button type="button" id="logoDelBtn">로고삭제</button>
-    <label>안내문 삽화<input type="file" id="guideFile" accept="image/*" style="display:none"></label>
-    <button type="button" id="guideDelBtn">삽화삭제</button>
+    <button type="button" id="addGuideBlockBtn">+ 안내 항목 추가</button>
     <button class="primary" onclick="window.print()">A4 인쇄하기</button>
   </div>
 
@@ -754,13 +774,12 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     </div>
 
     <div class="guide-card">
-      <img id="guideImg" class="guide-img" alt="안내 삽화">
-      <div class="guide-steps">
-        <div class="guide-step" contenteditable="true"><b>1단계 · 스캔</b>카메라 앱으로 QR을 비추세요. (별도 앱 불필요)</div>
-        <div class="guide-step" contenteditable="true"><b>2단계 · 위치 확인</b>네이버지도 웹에서 위치·경로를 확인하세요.</div>
-        <div class="guide-step" contenteditable="true"><b>3단계 · 비치 팁</b>반광·무광 코팅 후 창구에 비치하세요.</div>
+      <div class="guide-head">
+        <span style="font-size:11.5px;font-weight:700;color:#334155" contenteditable="true">안내문 (필요한 만큼 항목·이미지 추가/삭제 가능)</span>
       </div>
+      <div id="guideBlocks" class="guide-blocks"></div>
     </div>
+    <input type="file" id="guideBlockImgInput" accept="image/*" style="display:none">
 
     <div id="grid" class="grid"></div>
   </section>
@@ -836,14 +855,41 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const el=document.getElementById('bannerLogo'); el.src=''; el.classList.remove('show');
       document.getElementById('logoFile').value='';
     });
-    document.getElementById('guideFile').addEventListener('change', e=>{
-      const f = e.target.files?.[0]; if(!f) return;
-      const r = new FileReader(); r.onload = ()=>{ const el=document.getElementById('guideImg'); el.src=r.result; el.classList.add('show'); }; r.readAsDataURL(f);
+    let guideBlocks = [
+      { text: '카메라로 QR을 스캔하면 별도 앱 없이 모바일 웹 지도에서 바로 열립니다.', img: '' },
+      { text: '창구 위치·주차 메모나 현장 사진을 자유롭게 적어 비치하세요.', img: '' }
+    ];
+    let activeGuideImgIdx = null;
+    const guideBlocksEl = document.getElementById('guideBlocks');
+    function renderGuideBlocks(){
+      guideBlocksEl.innerHTML = guideBlocks.map((b, i) => \`
+        <div class="guide-block">
+          <div class="guide-block-tools">
+            <span style="font-size:10px;font-weight:700;color:#2563eb">항목 \${i+1}</span>
+            <div style="display:flex;gap:4px">
+              <button type="button" onclick="pickGuideImg(\${i})">이미지</button>
+              \${b.img ? \`<button type="button" class="del" onclick="clearGuideImg(\${i})">이미지삭제</button>\` : ''}
+              <button type="button" class="del" onclick="removeGuideBlock(\${i})">삭제</button>
+            </div>
+          </div>
+          <div class="guide-block-text" contenteditable="true" onblur="guideBlocks[\${i}].text=this.innerText">\${esc(b.text)}</div>
+          <img class="guide-block-img \${b.img?'show':''}" src="\${esc(b.img||'')}" alt="항목 이미지">
+        </div>
+      \`).join('');
+    }
+    window.pickGuideImg = (i)=>{ activeGuideImgIdx = i; document.getElementById('guideBlockImgInput').click(); };
+    window.clearGuideImg = (i)=>{ guideBlocks[i].img = ''; renderGuideBlocks(); };
+    window.removeGuideBlock = (i)=>{ guideBlocks.splice(i, 1); renderGuideBlocks(); };
+    document.getElementById('guideBlockImgInput').addEventListener('change', e=>{
+      const f = e.target.files?.[0]; if(!f || activeGuideImgIdx===null) return;
+      const r = new FileReader(); r.onload = ()=>{ guideBlocks[activeGuideImgIdx].img = r.result; renderGuideBlocks(); };
+      r.readAsDataURL(f); e.target.value='';
     });
-    document.getElementById('guideDelBtn').addEventListener('click', ()=>{
-      const el=document.getElementById('guideImg'); el.src=''; el.classList.remove('show');
-      document.getElementById('guideFile').value='';
+    document.getElementById('addGuideBlockBtn').addEventListener('click', ()=>{
+      guideBlocks.push({ text: '새 안내 내용을 입력하세요.', img: '' });
+      renderGuideBlocks();
     });
+    renderGuideBlocks();
     render();
   <\/script>
 </body></html>`);
@@ -1072,7 +1118,23 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         const q=(area.sigungu||area.sido)+' '+area.dong+' 아파트';
         const r=await fetch('/api/keyword?query='+encodeURIComponent(q)+'&size=15&all=true');
         const list=await r.json(); const aptC=document.getElementById('aptBody'); if(!aptC) return;
-        let vApts=list; if(polygonMeta[area.dong]?.paths) vApts=list.filter(a=>pointInPolygon(parseFloat(a.y),parseFloat(a.x),polygonMeta[area.dong].paths));
+        // 경계선(폴리곤)과 분리: 주소 문자열(시군구·동) 기준 필터링 + 중복 제거
+        const dongNorm = String(area.dong||'').replace(/제(\d+)동/,'$1동').replace(/\s+/g,'');
+        const dongBase = dongNorm.replace(/\d+동$/,'');
+        const sgNorm = String(area.sigungu||'').replace(/\s+/g,'');
+        const seenApt = new Set();
+        let vApts = list.filter(a => {
+          const name = String(a.place_name||'').trim();
+          const addr = String((a.address_name||'') + ' ' + (a.road_address_name||'')).replace(/\s+/g,'');
+          if(!name) return false;
+          if(sgNorm && !addr.includes(sgNorm)) return false;
+          const matchDong = dongNorm && (addr.includes(dongNorm) || (dongBase && addr.includes(dongBase)));
+          if(dongNorm && !matchDong) return false;
+          const key = name + '|' + (a.road_address_name||a.address_name||'');
+          if(seenApt.has(key)) return false;
+          seenApt.add(key);
+          return true;
+        });
         const cntTxt=document.getElementById('aptCountTxt');
         if(!vApts.length){ aptC.innerHTML='조회된 관내 아파트가 없습니다.'; document.getElementById('aptExcelBtn').style.display='none'; const dt0=document.getElementById('aptDongTitle'); if(dt0) dt0.textContent=(area.dong?area.dong+' ':'')+'관할 아파트'; if(cntTxt) cntTxt.textContent='(0개)'; }
         else{
@@ -1161,11 +1223,53 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   }
   async function startSearch(keyword){
     if(!keyword){ toast('주소 또는 건물명을 입력하세요.'); return; }
-    clearRoutes(true); closeHover(); const q=normalizeRoad(keyword); const addrList=await restGeocodeList(q);
-    if(addrList.length>1){ let me=null; try{ me=await getMyLocation(1200); }catch{} showCandidates(addrList,me); return; }
-    if(addrList.length===1){ const c=addrList[0]; lastSearch={lat:c.y,lng:c.x}; lastSearchLabel=c.road_address_name||c.address_name||'검색위치'; revealMap(); document.getElementById('echoRoad').textContent=c.road_address_name||'-'; document.getElementById('echoJibun').textContent=c.address_name||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); return; }
-    const kwList=await restKeyword(q,12); let me=null; try{ me=await getMyLocation(1200); }catch{}
-    if(kwList.length){ showCandidates(kwList,me); return; }
+    clearRoutes(true); closeHover();
+    const q = normalizeRoad(keyword);
+    const isOfficeQuery = /(행정복지센터|주민센터|동사무소|구청|시청|군청|읍사무소|면사무소|출장소)/.test(q);
+    let me = null;
+    try{ me = await getMyLocation(1200); }catch{}
+
+    if(isOfficeQuery){
+      const kwList = await restKeyword(q, 15);
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const matched = kwList.filter(it => {
+        const hay = `${it.place_name||''} ${it.address_name||''} ${it.road_address_name||''}`;
+        return tokens.every(t => hay.includes(t)) || hay.includes(q.replace(/행정복지센터/g,'').trim());
+      });
+      const list = matched.length ? matched : kwList;
+      if(list.length === 1){
+        const c = list[0];
+        lastSearch = {lat:parseFloat(c.y), lng:parseFloat(c.x)};
+        lastSearchLabel = c.place_name || c.road_address_name || c.address_name || q;
+        revealMap();
+        document.getElementById('echoRoad').textContent = c.road_address_name || c.place_name || '-';
+        document.getElementById('echoJibun').textContent = c.address_name || '-';
+        document.getElementById('searchEcho').style.display = 'flex';
+        await findDongAndShow(lastSearch);
+        return;
+      }
+      if(list.length > 1){ showCandidates(list, me); return; }
+    }
+
+    const addrList = await restGeocodeList(q);
+    if(addrList.length > 1){ showCandidates(addrList, me); return; }
+    if(addrList.length === 1){
+      const c = addrList[0];
+      const hay = `${c.road_address_name||''} ${c.address_name||''}`;
+      const qDong = (q.match(/([가-힣0-9]+동)/)||[])[1];
+      if(!qDong || hay.includes(qDong)){
+        lastSearch = {lat:c.y, lng:c.x};
+        lastSearchLabel = c.road_address_name || c.address_name || '검색위치';
+        revealMap();
+        document.getElementById('echoRoad').textContent = c.road_address_name || '-';
+        document.getElementById('echoJibun').textContent = c.address_name || '-';
+        document.getElementById('searchEcho').style.display = 'flex';
+        await findDongAndShow(lastSearch);
+        return;
+      }
+    }
+    const kwList = await restKeyword(q, 12);
+    if(kwList.length){ showCandidates(kwList, me); return; }
     toast('검색 결과가 없습니다.');
   }
 
@@ -1183,15 +1287,39 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   function wireBasicUI(){
     updateUserUI();
+    const saveIdChk = document.getElementById('chkSaveId');
+    const autoLoginChk = document.getElementById('chkAutoLogin');
+    if(saveIdChk) saveIdChk.checked = Boolean(savedId);
+    if(autoLoginChk) autoLoginChk.checked = autoLoginEnabled;
+    if(savedId && !document.getElementById('loginId').value) document.getElementById('loginId').value = savedId;
+    if(autoLoginEnabled && savedCred && !document.getElementById('loginPw').value){
+      try{ document.getElementById('loginPw').value = atob(savedCred); }catch{}
+    }
     const doAuth = async (mode)=>{
       const userId=document.getElementById('loginId').value.trim(), password=document.getElementById('loginPw').value.trim();
       if(!userId||!password){ toast('아이디와 비밀번호를 입력하세요.'); return; }
       const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId,password,mode})});
       const j=await r.json(); if(!r.ok){ toast(j.error||'접속 실패'); return; }
       currentUser=j.userId; restUnlocked=false; localStorage.setItem('dc_user',currentUser);
+      if(saveIdChk?.checked) localStorage.setItem('dc_saved_id', currentUser); else localStorage.removeItem('dc_saved_id');
+      if(autoLoginChk?.checked){ localStorage.setItem('dc_auto_login','1'); localStorage.setItem('dc_saved_cred', btoa(unescape(encodeURIComponent(password)))); }
+      else{ localStorage.removeItem('dc_auto_login'); localStorage.removeItem('dc_saved_cred'); }
       updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
       toast(j.isNew?`${currentUser} 계정이 생성되었습니다.`:`${currentUser}님 환영합니다.`);
     };
+    document.getElementById('secretAdminBtn')?.addEventListener('click', async ()=>{
+      const tok = prompt('관리자 토큰을 입력하세요 (기본값 1234):');
+      if(!tok) return;
+      const chk = await fetch('/api/notice');
+      if(!chk.ok){ toast('서버 연결 확인 필요'); return; }
+      adminToken = tok.trim();
+      sessionStorage.setItem('dc_admin_token', adminToken);
+      isAdminMode = true;
+      sessionStorage.setItem('dc_admin_mode', '1');
+      if(!currentUser){ currentUser = 'admin'; localStorage.setItem('dc_user', currentUser); }
+      updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
+      toast('관리자 모드로 접속했습니다.');
+    });
     document.getElementById('loginStartBtn')?.addEventListener('click',()=>doAuth('login'));
     document.getElementById('registerStartBtn')?.addEventListener('click',()=>doAuth('register'));
     document.getElementById('loginPw')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doAuth('auto'); });
