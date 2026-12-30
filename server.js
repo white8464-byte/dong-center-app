@@ -1,8 +1,8 @@
-/* === server.js (v6.5.0, 2026-12-30) ===
-   변경 사항:
-   1) 하드코딩된 v6.4.2 HTML 문자열 제거
-   2) public/index.html (v6.5.0) 및 public 폴더 정적 파일 직접 서빙하도록 수정
-   3) 버전 표기 v6.4.2 -> v6.5.0 통일
+/* === server.js (v6.5.1, 2026-12-30) ===
+   수정 사항:
+   1) /api/favorites (GET, POST, DELETE) 엔드포인트 추가 (404 오류 해결)
+   2) 메인 페이지(/) 서빙 시 __KAKAO_JS_KEY__ 를 실제 JS_KEY로 치환하도록 수정 (지도 빈 화면 해결)
+   3) app.get('/')를 express.static보다 먼저 배치하여 치환되지 않은 원본 index.html이 내려가지 않도록 보장
 */
 
 const express = require('express');
@@ -135,6 +135,95 @@ app.use(express.json());
 app.get('/api/health', (req,res)=>res.json({ok:true}));
 app.get('/api/version', (req,res)=>res.json({version:'v6.5.0',updatedAt:'2026-12-30'}));
 
+/* -------------------- 즐겨찾기 API (/api/favorites) -------------------- */
+const FAV_JSON = path.join(DATA_DIR, 'favorites.json');
+if (!fs.existsSync(FAV_JSON)) fs.writeFileSync(FAV_JSON, '[]', 'utf8');
+
+function readFavorites() {
+  try {
+    const raw = fs.readFileSync(FAV_JSON, 'utf8');
+    const parsed = safeParseJSON(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+app.get('/api/favorites', (req, res) => {
+  try {
+    const sigungu = String(req.query.sigungu || '').trim();
+    const dong = String(req.query.dong || '').trim();
+    const list = readFavorites();
+    if (!sigungu && !dong) return res.json(list);
+    const filtered = list.filter(it => {
+      if (!it) return false;
+      const scope = it.scopeType || 'all';
+      if (scope === 'all') return true;
+      if (scope === 'sigungu') {
+        if (!it.sigungu || !sigungu) return true;
+        return it.sigungu === sigungu;
+      }
+      if (scope === 'dong') {
+        if (!it.dong || !dong) return true;
+        return it.dong === dong && (!it.sigungu || !sigungu || it.sigungu === sigungu);
+      }
+      return true;
+    });
+    res.json(filtered);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/favorites', (req, res) => {
+  try {
+    const {
+      name, category, address, road_address, phone, memo,
+      lat, lng, url, scopeType, sido, sigungu, dong
+    } = req.body || {};
+    if (!name || !isFinite(parseFloat(lat)) || !isFinite(parseFloat(lng))) {
+      return res.status(400).json({ error: 'name, lat, lng required' });
+    }
+    const list = readFavorites();
+    const newItem = {
+      id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6),
+      name: String(name).trim(),
+      category: String(category || '기관').trim(),
+      address: String(address || '').trim(),
+      road_address: String(road_address || '').trim(),
+      phone: String(phone || '').trim(),
+      memo: String(memo || '').trim(),
+      lat: parseFloat(lat),
+      lng: parseFloat(lng),
+      url: String(url || '').trim(),
+      scopeType: ['all', 'sigungu', 'dong'].includes(scopeType) ? scopeType : 'sigungu',
+      sido: String(sido || '').trim(),
+      sigungu: String(sigungu || '').trim(),
+      dong: String(dong || '').trim(),
+      createdAt: new Date().toISOString()
+    };
+    list.push(newItem);
+    fs.writeFileSync(FAV_JSON, JSON.stringify(list, null, 2), 'utf8');
+    res.json(newItem);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/favorites/:id', (req, res) => {
+  try {
+    const id = String(req.params.id || '');
+    const list = readFavorites();
+    const next = list.filter(it => it && it.id !== id);
+    if (next.length === list.length) return res.status(404).json({ error: 'not_found' });
+    fs.writeFileSync(FAV_JSON, JSON.stringify(next, null, 2), 'utf8');
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+/* -------------------- 맛집 API -------------------- */
 const REST_JSON = path.join(DATA_DIR, 'restaurants.json');
 if(!fs.existsSync(REST_JSON)) fs.writeFileSync(REST_JSON, '[]', 'utf8');
 app.get('/api/restaurants', (req,res)=>{ try{ const dong=req.query.dong; const data=JSON.parse(fs.readFileSync(REST_JSON,'utf8')); res.json(dong?data.filter(d=>d.dong===dong):data); }catch(e){ res.status(500).json({error:e.message}); }});
@@ -142,6 +231,7 @@ app.post('/api/restaurants', (req,res)=>{ try{ const {dong,name,author,password,
 app.delete('/api/restaurants/:id', (req,res)=>{ try{ const {password} = req.body; const data=JSON.parse(fs.readFileSync(REST_JSON,'utf8')); const idx = data.findIndex(d=>d.id===req.params.id); if(idx===-1) return res.status(404).json({error:'not_found'}); if(data[idx].password!==password) return res.status(403).json({error:'wrong_password'}); data.splice(idx,1); fs.writeFileSync(REST_JSON,JSON.stringify(data,null,2),'utf8'); res.json({ok:true}); }catch(e){ res.status(500).json({error:e.message}); }});
 app.delete('/api/restaurants/author/:author', (req,res)=>{ try{ const {password, dong} = req.body; const author = req.params.author; let data=JSON.parse(fs.readFileSync(REST_JSON,'utf8')); const hasAuth = data.some(d=>d.author===author && d.dong===dong && d.password===password); if(!hasAuth) return res.status(403).json({error:'wrong_password'}); data = data.filter(d=>!(d.author===author && d.dong===dong)); fs.writeFileSync(REST_JSON,JSON.stringify(data,null,2),'utf8'); res.json({ok:true}); }catch(e){ res.status(500).json({error:e.message}); }});
 
+/* -------------------- 건의 API -------------------- */
 const FB_JSON = path.join(DATA_DIR, 'feedback.json');
 if(!fs.existsSync(FB_JSON)) fs.writeFileSync(FB_JSON, '[]', 'utf8');
 app.post('/api/feedback', (req,res)=>{ try{ const {author, content}=req.body; if(!content) return res.status(400).json({error:'bad'}); const data=JSON.parse(fs.readFileSync(FB_JSON,'utf8')); data.push({id:Date.now().toString(), author:author||'익명', content, date:new Date().toISOString()}); fs.writeFileSync(FB_JSON,JSON.stringify(data,null,2),'utf8'); res.json({ok:true}); }catch(e){ res.status(500).json({error:e.message}); }});
@@ -199,12 +289,12 @@ app.get('/api/keyword', async (req,res) => {
     if(req.query.all==='true'){
       for(let p=1;p<=8;p++){
         const {data}=await kakao.get('/v2/local/search/keyword.json',{params:{query:q,size:15,page:p}});
-        out.push(...(data.documents||[]).map(d=>({ x:parseFloat(d.x), y:parseFloat(d.y), place_name:d.place_name, address_name:d.address_name||'', road_address_name:d.road_address_name||'', phone:d.phone||'', place_url:d.place_url||'' })));
+        out.push(...(data.documents||[]).map(d=>({ x:parseFloat(d.x), y:parseFloat(d.y), place_name:d.place_name, address_name:d.address_name||'', road_address_name:d.road_address_name||'', phone:d.phone||'', place_url:d.place_url||'', category_name:d.category_name||'' })));
         if(data.meta && data.meta.is_end) break;
       }
     }else{
       const {data}=await kakao.get('/v2/local/search/keyword.json',{params:{query:q,size}});
-      out=(data.documents||[]).map(d=>({ x:parseFloat(d.x), y:parseFloat(d.y), place_name:d.place_name, address_name:d.address_name||'', road_address_name:d.road_address_name||'', phone:d.phone||'', place_url:d.place_url||'' }));
+      out=(data.documents||[]).map(d=>({ x:parseFloat(d.x), y:parseFloat(d.y), place_name:d.place_name, address_name:d.address_name||'', road_address_name:d.road_address_name||'', phone:d.phone||'', place_url:d.place_url||'', category_name:d.category_name||'' }));
     }
     res.json(out);
   }catch(e){
@@ -327,15 +417,17 @@ app.get('/api/nearest-center', async (req,res) => {
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const INDEX_HTML = path.join(PUBLIC_DIR, 'index.html');
 
-app.use(express.static(PUBLIC_DIR));
-
-app.get('/', (req, res) => {
+// 반드시 express.static 보다 먼저 선언하여 __KAKAO_JS_KEY__ 치환이 적용되도록 함
+app.get(['/', '/index.html'], (req, res) => {
   res.set('content-type', 'text/html; charset=utf-8');
   if (!fs.existsSync(INDEX_HTML)) {
     return res.status(500).send('public/index.html 파일을 찾을 수 없습니다.');
   }
-  return res.sendFile(INDEX_HTML);
+  const html = fs.readFileSync(INDEX_HTML, 'utf8').replace(/__KAKAO_JS_KEY__/g, JS_KEY);
+  return res.send(html);
 });
+
+app.use(express.static(PUBLIC_DIR));
 
 app.get('/version', (req, res) => res.json({
   version: 'v6.5.0',
@@ -347,5 +439,6 @@ app.get('/version', (req, res) => res.json({
 app.listen(PORT, '0.0.0.0', () => {
   console.log('[OK] v6.5.0 on http://localhost:' + PORT);
   console.log('[*] REST KEY:', (REST_KEY ? 'OK(loaded)' : 'MISSING'),
+              '| JS KEY:', (JS_KEY ? 'OK(loaded)' : 'MISSING'),
               '| centers:', CENTER_DB.length);
 });
