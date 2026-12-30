@@ -1159,6 +1159,21 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           }
         }catch{}
         if(!usedCache){
+          const meta=polygonMeta[area.dong];
+          if(meta&&meta.bounds){
+            const sw=meta.bounds.getSouthWest(), ne=meta.bounds.getNorthEast();
+            const admCd=meta.adm_cd||'';
+            const br=await fetch('/api/apartments-in-bounds?sido='+encodeURIComponent(area.sido||'')+'&adm_cd='+encodeURIComponent(admCd)+'&swLng='+sw.getLng()+'&swLat='+sw.getLat()+'&neLng='+ne.getLng()+'&neLat='+ne.getLat());
+            if(br.ok){
+              const bj=await br.json();
+              if(bj&&Array.isArray(bj.items)&&bj.items.length){
+                list=bj.items;
+                usedCache=true;
+              }
+            }
+          }
+        }
+        if(!usedCache){
           const q=(area.sigungu||area.sido)+' '+area.dong+' 아파트';
           const r=await fetch('/api/keyword?query='+encodeURIComponent(q)+'&size=15&all=true');
           list=await r.json();

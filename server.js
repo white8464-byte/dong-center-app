@@ -495,7 +495,7 @@ async function fetchApartmentsFromDataGoKr(){
 
   while (allRows.length < totalCount && pageNo <= 30) {
     const { data } = await axios.get(APT_LIST_URL, {
-      params: { serviceKey, pageNo, numOfRows },
+      params: { serviceKey, pageNo, numOfRows, _type: 'json' },
       timeout: 20000
     });
     const body = data?.response?.body || {};
@@ -611,6 +611,74 @@ app.get('/api/apartments', (req, res) => {
 // 서버 기동 직후 만료 체크 + 12시간 주기 자동 갱신 스케줄러
 setTimeout(() => { refreshApartments(false); }, 5000);
 setInterval(() => { refreshApartments(false); }, 12 * 60 * 60 * 1000);
+
+
+// 공식 행정동 폴리곤 영역(rect) 격자 분할 검색 + 폴리곤 내부 필터링 (법정동/행정동 불일치 & 45건 제한 해결)
+app.get('/api/apartments-in-bounds', async (req, res) => {
+  try {
+    const sido = String(req.query.sido || '').trim();
+    const admCd = String(req.query.adm_cd || '').trim();
+    const swLng = parseFloat(req.query.swLng);
+    const swLat = parseFloat(req.query.swLat);
+    const neLng = parseFloat(req.query.neLng);
+    const neLat = parseFloat(req.query.neLat);
+    if (![swLng, swLat, neLng, neLat].every(isFinite)) {
+      return res.status(400).json({ ok: false, error: 'bounds required', items: [] });
+    }
+
+    const features = sido ? loadSidoFeatures(sido) : [];
+    const targetFeat = admCd ? features.find(f => String(f.properties?.adm_cd || '').trim() === admCd) : null;
+
+    // 2x2 격자로 분할해 카카오 키워드 검색의 45건 제한을 회피
+    const midLng = (swLng + neLng) / 2;
+    const midLat = (swLat + neLat) / 2;
+    const rects = [
+      `${swLng},${swLat},${midLng},${midLat}`,
+      `${midLng},${swLat},${neLng},${midLat}`,
+      `${swLng},${midLat},${midLng},${neLat}`,
+      `${midLng},${midLat},${neLng},${neLat}`
+    ];
+
+    const seen = new Set();
+    const collected = [];
+
+    for (const rect of rects) {
+      for (let p = 1; p <= 3; p++) {
+        const { data } = await kakao.get('/v2/local/search/keyword.json', {
+          params: { query: '아파트', rect, size: 15, page: p }
+        });
+        const docs = data?.documents || [];
+        for (const d of docs) {
+          const id = d.id || `${d.place_name}|${d.x}|${d.y}`;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const x = parseFloat(d.x), y = parseFloat(d.y);
+          // 공식 GeoJSON 폴리곤이 있으면 폴리곤 내부 좌표만 정확히 남김
+          if (targetFeat && !pointInGeoJsonGeometry(y, x, targetFeat.geometry)) continue;
+          const cat = String(d.category_name || '');
+          // 부동산/아파트 외 상가·부대시설 제외 (이름에 아파트/맨션/타운/캐슬/푸르지오/파크/자이/힐스테이트/센트리움 등 허용)
+          if (cat && !cat.includes('아파트') && !cat.includes('주상복합') && !cat.includes('주택') && !cat.includes('부동산')) continue;
+          collected.push({
+            id: d.id || '',
+            x, y,
+            place_name: d.place_name,
+            address_name: d.address_name || '',
+            road_address_name: d.road_address_name || '',
+            phone: d.phone || '',
+            place_url: d.place_url || '',
+            category_name: cat
+          });
+        }
+        if (data?.meta?.is_end) break;
+      }
+    }
+
+    collected.sort((a, b) => String(a.place_name).localeCompare(String(b.place_name), 'ko'));
+    return res.json({ ok: true, source: 'rect_polygon', count: collected.length, items: collected });
+  } catch (e) {
+    return res.status(e.response?.status || 500).json({ ok: false, error: e.message, items: [] });
+  }
+});
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log('[OK] v1.00 on http://localhost:' + PORT);
