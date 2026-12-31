@@ -524,29 +524,39 @@ function tagGlobalApt(item) {
 
 app.get('/api/custom-apartments', async (req, res) => {
   try {
+    const isAll = String(req.query.all || '') === '1';
+    const isAdm = isAll && isAdminAuthorized(req);
     const ownerId = normalizeId(req.query.ownerId);
     const admCd = String(req.query.adm_cd || '').trim();
     const dong = String(req.query.dong || '').trim();
     const allowedOwners = ownerId ? [ADMIN_GLOBAL_OWNER, ownerId] : [ADMIN_GLOBAL_OWNER];
     if (HAS_SUPABASE) {
       const params = {
-        owner_id: `in.(${allowedOwners.join(',')})`,
-        order: 'created_at.asc',
+        order: isAdm ? 'created_at.desc' : 'created_at.asc',
         select: '*'
       };
+      if (!isAdm) {
+        params.owner_id = `in.(${allowedOwners.join(',')})`;
+      }
       if (admCd) params.adm_cd = 'eq.' + admCd;
       else if (dong) params.dong = 'eq.' + dong;
       const { data } = await sb.get('/dc_custom_apartments', { params });
       const rows = (Array.isArray(data) ? data : []).map(r => tagGlobalApt(customAptFromDb(r)));
-      rows.sort((a, b) => (a.isGlobal === b.isGlobal ? 0 : (a.isGlobal ? -1 : 1)));
+      if (!isAdm) {
+        rows.sort((a, b) => (a.isGlobal === b.isGlobal ? 0 : (a.isGlobal ? -1 : 1)));
+      }
       return res.json(rows);
     }
     let data = readCustomAptsLocal()
-      .filter(d => d && allowedOwners.includes(d.ownerId === ADMIN_GLOBAL_OWNER ? ADMIN_GLOBAL_OWNER : normalizeId(d.ownerId)))
+      .filter(d => d && (isAdm || allowedOwners.includes(d.ownerId === ADMIN_GLOBAL_OWNER ? ADMIN_GLOBAL_OWNER : normalizeId(d.ownerId))))
       .map(tagGlobalApt);
     if (admCd) data = data.filter(d => String(d.adm_cd || '') === admCd || (!d.adm_cd && d.dong === dong));
     else if (dong) data = data.filter(d => d.dong === dong);
-    data.sort((a, b) => (a.isGlobal === b.isGlobal ? 0 : (a.isGlobal ? -1 : 1)));
+    if (isAdm) {
+      data.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    } else {
+      data.sort((a, b) => (a.isGlobal === b.isGlobal ? 0 : (a.isGlobal ? -1 : 1)));
+    }
     return res.json(data);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

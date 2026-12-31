@@ -1405,11 +1405,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             try{
               const a = window.__currentArea || {};
               const admCd = polygonMeta[a.dong]?.adm_cd || '';
-              const r = await fetch('/api/custom-apartments?all=1&ownerId=' + encodeURIComponent(currentUser) + '&adm_cd=' + encodeURIComponent(admCd) + '&dong=' + encodeURIComponent(a.dong || ''), {
+              const r = await fetch('/api/admin/custom-apartments?adm_cd=' + encodeURIComponent(admCd) + '&dong=' + encodeURIComponent(a.dong || ''), {
                 headers: { 'x-admin-token': adminToken }
               });
               const rows = r.ok ? await r.json() : [];
-              __auditRecords = (Array.isArray(rows) ? rows : []).filter(it => it && it.ownerId !== 'global');
+              __auditRecords = (Array.isArray(rows) ? rows : []).filter(it => it && !it.isGlobal && it.ownerId !== '__admin_global__' && it.ownerId !== 'global');
               if(!__auditRecords.length){
                 box.innerHTML = '<div style="color:#64748b;padding:4px 0">검토할 사용자 변경 내역이 없습니다.</div>';
                 return;
