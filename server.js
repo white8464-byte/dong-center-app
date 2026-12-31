@@ -1,10 +1,11 @@
-/* === server.js (배포용 v1.1) ===
+/* === server.js (배포용 v1.1.1) ===
    1) 간편 공용 계정 인증 (/api/auth), 비밀번호 변경 (/api/auth/password), 계정 삭제 (/api/auth DELETE)
    2) 즐겨찾기 (/api/favorites): 조회, 등록, 수정(PATCH), 삭제(DELETE)
    3) 맛집 (/api/restaurants): 조회, 등록, 수정(PATCH), 삭제(DELETE)
    4) 건의 (/api/feedback): 도배 방지 + 메일 발송(Resend HTTPS 선택적 연동) + 관리자 조회/수정/삭제
-   5) 관리자 공지사항 (/api/notice): GET/PUT (v1.1)
-   6) __KAKAO_JS_KEY__ 치환 보장
+   5) 관리자 공지사항 (/api/notice): GET/PUT (v1.1) + 통합 게시판 (/api/notices) 이미지 포함
+   6) 관할 아파트 캐시 병합(/api/apartments) + 좌표 자동 조회/캐시(/api/apt-coord)
+   7) __KAKAO_JS_KEY__ 치환 보장
 */
 
 const express = require('express');
@@ -12,7 +13,6 @@ const axios   = require('axios');
 const path    = require('path');
 const fs      = require('fs');
 const crypto  = require('crypto');
-const https   = require('https');
 
 try { require('dotenv').config({ path: path.join(__dirname, '.env') }); } catch {}
 
@@ -150,7 +150,6 @@ const sbHeaders = {
   apikey: SUPABASE_KEY,
   'Content-Type': 'application/json'
 };
-// 구버전 JWT 키(eyJ...)는 Authorization: Bearer 필요, 신규 sb_secret_ 키는 apikey 헤더만 전송
 if (SUPABASE_KEY && !SUPABASE_KEY.startsWith('sb_')) {
   sbHeaders.Authorization = 'Bearer ' + SUPABASE_KEY;
 }
@@ -214,7 +213,6 @@ const DEFAULT_NOTICE = {
 if (!fs.existsSync(NOTICE_JSON)) writeFileAtomic(NOTICE_JSON, JSON.stringify(DEFAULT_NOTICE, null, 2));
 function readNoticeLocal(){ try { return safeParseJSON(fs.readFileSync(NOTICE_JSON,'utf8')) || DEFAULT_NOTICE; } catch { return DEFAULT_NOTICE; } }
 
-// 행 변환 헬퍼 (Supabase snake_case <-> 프론트엔드 camelCase)
 function favFromDb(r){
   return {
     id: r.id, ownerId: r.owner_id, name: r.name, category: r.category || '기관',
@@ -767,7 +765,7 @@ app.put('/api/notice', async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-/* -------------------- 5-1) 관리자 안내(이용방법/출처) 편집 (dc_notice id=2 재사용) -------------------- */
+/* -------------------- 5-1) 관리자 안내(이용방법/출처) 편집 -------------------- */
 const GUIDE_JSON = path.join(DATA_DIR, 'guide.json');
 const DEFAULT_GUIDE = {
   version: 'v1.1',
@@ -870,8 +868,7 @@ app.get('/api/juso/search', async (req, res) => {
   }
 });
 
-
-/* -------------------- 5-2) 통합 공지·안내 게시판 (/api/notices, dc_notice 테이블 재사용) -------------------- */
+/* -------------------- 5-2) 통합 공지·안내 게시판 (/api/notices, images 지원) -------------------- */
 const NOTICE_CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
 function parseNoticeTitleCat(rawTitle){
   const t = String(rawTitle || '').trim();
@@ -884,14 +881,34 @@ function formatNoticeTitleCat(category, title){
   const clean = String(title || '').replace(/^\[(필독|공지|사용법|업데이트|데이터)\]\s*/, '').trim();
   return `[${cat}] ${clean}`;
 }
+function packNoticeBody(body, images){
+  const cleanBody = String(body || '').trim().slice(0, 2000000);
+  const cleanImgs = Array.isArray(images)
+    ? images.map(u => String(u || '').trim()).filter(u => u && (u.startsWith('data:image/') || /^https?:\/\//i.test(u))).slice(0, 10)
+    : [];
+  if (!cleanImgs.length) return cleanBody;
+  return JSON.stringify({ __nb_rich: 1, body: cleanBody, images: cleanImgs });
+}
+function unpackNoticeBody(raw){
+  const s = String(raw || '');
+  if (s.startsWith('{"__nb_rich":1')) {
+    try {
+      const p = JSON.parse(s);
+      return { body: String(p.body || ''), images: Array.isArray(p.images) ? p.images : [] };
+    } catch {}
+  }
+  return { body: s, images: [] };
+}
 function readNoticesLocalAll(){
   const n = readNoticeLocal();
   const g = readGuideLocal();
   const pN = parseNoticeTitleCat(n.title);
   const pG = parseNoticeTitleCat(g.title);
+  const uN = unpackNoticeBody(n.body || '');
+  const uG = unpackNoticeBody(g.body || '');
   return [
-    { id: 1, category: pN.category, title: pN.title, body: n.body || '', enabled: n.enabled !== false, updatedAt: n.updatedAt || new Date().toISOString() },
-    { id: 2, category: pG.category === '공지' ? '사용법' : pG.category, title: pG.title, body: g.body || '', enabled: true, updatedAt: g.updatedAt || new Date().toISOString() }
+    { id: 1, category: pN.category, title: pN.title, body: uN.body, images: uN.images, enabled: n.enabled !== false, updatedAt: n.updatedAt || new Date().toISOString() },
+    { id: 2, category: pG.category === '공지' ? '사용법' : pG.category, title: pG.title, body: uG.body, images: uG.images, enabled: true, updatedAt: g.updatedAt || new Date().toISOString() }
   ];
 }
 const NOTICES_BOARD_JSON = path.join(DATA_DIR, 'notices_board.json');
@@ -916,18 +933,25 @@ app.get('/api/notices', async (req, res) => {
         .filter(r => r && r.enabled !== false)
         .map(r => {
           const parsed = parseNoticeTitleCat(r.title);
+          const unpacked = unpackNoticeBody(r.body);
           return {
             id: Number(r.id),
             category: r.id === 2 && !/^\[(필독|공지|사용법|업데이트|데이터)\]/.test(String(r.title || '')) ? '사용법' : parsed.category,
             title: parsed.title,
-            body: r.body || '',
+            body: unpacked.body,
+            images: unpacked.images,
             enabled: r.enabled !== false,
             updatedAt: r.updated_at || new Date().toISOString()
           };
         });
       return res.json({ ok: true, items });
     }
-    const items = readBoardLocal().filter(x => x && x.enabled !== false)
+    const items = readBoardLocal()
+      .filter(x => x && x.enabled !== false)
+      .map(x => {
+        const u = unpackNoticeBody(x.body);
+        return { ...x, body: Array.isArray(x.images) ? x.body : u.body, images: Array.isArray(x.images) ? x.images : u.images };
+      })
       .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
     res.json({ ok: true, items });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
@@ -938,21 +962,23 @@ app.post('/api/notices', async (req, res) => {
     if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
     const category = NOTICE_CATS.includes(req.body?.category) ? req.body.category : '공지';
     const rawTitle = String(req.body?.title || '').trim();
-    const body = String(req.body?.body || '').trim();
-    if (!rawTitle || !body) return res.status(400).json({ ok: false, error: '제목과 내용을 입력하세요.' });
+    const rawBody = String(req.body?.body || '').trim();
+    if (!rawTitle || !rawBody) return res.status(400).json({ ok: false, error: '제목과 내용을 입력하세요.' });
     const storedTitle = formatNoticeTitleCat(category, rawTitle).slice(0, 140);
+    const packedBody = packNoticeBody(rawBody, req.body?.images);
+    const unpacked = unpackNoticeBody(packedBody);
     const now = new Date().toISOString();
     if (HAS_SUPABASE) {
       const { data: rows } = await sb.get('/dc_notice', { params: { select: 'id', order: 'id.desc', limit: 1 } });
       const maxId = (Array.isArray(rows) && rows[0] ? Number(rows[0].id) : 2) || 2;
       const newId = Math.max(3, maxId + 1);
-      await sb.post('/dc_notice', { id: newId, version: 'v1.1', enabled: true, title: storedTitle, body: body.slice(0, 2000000), updated_at: now }, { headers: { Prefer: 'return=minimal' } });
+      await sb.post('/dc_notice', { id: newId, version: 'v1.1', enabled: true, title: storedTitle, body: packedBody, updated_at: now }, { headers: { Prefer: 'return=minimal' } });
       const parsed = parseNoticeTitleCat(storedTitle);
-      return res.json({ ok: true, item: { id: newId, category: parsed.category, title: parsed.title, body, enabled: true, updatedAt: now } });
+      return res.json({ ok: true, item: { id: newId, category: parsed.category, title: parsed.title, body: unpacked.body, images: unpacked.images, enabled: true, updatedAt: now } });
     }
     const list = readBoardLocal();
     const newId = Math.max(3, ...list.map(x => Number(x.id) || 0)) + 1;
-    const item = { id: newId, category, title: rawTitle, body, enabled: true, updatedAt: now };
+    const item = { id: newId, category, title: rawTitle, body: unpacked.body, images: unpacked.images, enabled: true, updatedAt: now };
     list.unshift(item);
     writeBoardLocal(list);
     res.json({ ok: true, item });
@@ -966,18 +992,20 @@ app.put('/api/notices/:id', async (req, res) => {
     if (!Number.isFinite(id)) return res.status(400).json({ ok: false, error: 'invalid_id' });
     const category = NOTICE_CATS.includes(req.body?.category) ? req.body.category : '공지';
     const rawTitle = String(req.body?.title || '').trim();
-    const body = String(req.body?.body || '').trim();
-    if (!rawTitle || !body) return res.status(400).json({ ok: false, error: '제목과 내용을 입력하세요.' });
+    const rawBody = String(req.body?.body || '').trim();
+    if (!rawTitle || !rawBody) return res.status(400).json({ ok: false, error: '제목과 내용을 입력하세요.' });
     const storedTitle = formatNoticeTitleCat(category, rawTitle).slice(0, 140);
+    const packedBody = packNoticeBody(rawBody, req.body?.images);
+    const unpacked = unpackNoticeBody(packedBody);
     const now = new Date().toISOString();
     if (HAS_SUPABASE) {
-      await sb.post('/dc_notice', { id, version: 'v1.1', enabled: true, title: storedTitle, body: body.slice(0, 2000000), updated_at: now }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+      await sb.post('/dc_notice', { id, version: 'v1.1', enabled: true, title: storedTitle, body: packedBody, updated_at: now }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
       const parsed = parseNoticeTitleCat(storedTitle);
-      return res.json({ ok: true, item: { id, category: parsed.category, title: parsed.title, body, enabled: true, updatedAt: now } });
+      return res.json({ ok: true, item: { id, category: parsed.category, title: parsed.title, body: unpacked.body, images: unpacked.images, enabled: true, updatedAt: now } });
     }
     const list = readBoardLocal();
     const idx = list.findIndex(x => Number(x.id) === id);
-    const item = { id, category, title: rawTitle, body, enabled: true, updatedAt: now };
+    const item = { id, category, title: rawTitle, body: unpacked.body, images: unpacked.images, enabled: true, updatedAt: now };
     if (idx === -1) list.unshift(item); else list[idx] = item;
     writeBoardLocal(list);
     res.json({ ok: true, item });
@@ -999,14 +1027,13 @@ app.delete('/api/notices/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-
 app.get('/api/admin/verify', (req, res) => {
   if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
   return res.json({ ok: true });
 });
 
-app.get('/api/health', (req,res)=>res.json({ok:true, version:'v1.1'}));
-app.get('/api/version', (req,res)=>res.json({version:'v1.1', updatedAt:'2026-12-31'}));
+app.get('/api/health', (req,res)=>res.json({ok:true, version:'v1.1.1'}));
+app.get('/api/version', (req,res)=>res.json({version:'v1.1.1', updatedAt:'2026-12-31'}));
 app.get('/api/geocode', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); if(!q) return res.status(400).json({error:'query required'}); const {data}=await kakao.get('/v2/local/search/address.json',{params:{query:q,analyze_type:'similar'}}); const doc=data.documents?.[0]; if(!doc) return res.status(404).json({error:'not_found'}); res.json({x:parseFloat(doc.x),y:parseFloat(doc.y),address_type:doc.address_type,address_name:doc.address?.address_name||'',road_address_name:doc.road_address?.address_name||''}); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
 app.get('/api/geocode-list', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); if(!q) return res.status(400).json({error:'query required'}); const {data}=await kakao.get('/v2/local/search/address.json',{params:{query:q,analyze_type:'similar'}}); const docs=(data.documents||[]).slice(0,12).map(d=>({x:parseFloat(d.x),y:parseFloat(d.y),address_type:d.address_type,road_address_name:d.road_address?.address_name||'',address_name:d.address?.address_name||''})); if(!docs.length) return res.status(404).json([]); res.json(docs); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
 app.get('/api/keyword', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); let size=parseInt(req.query.size||'12',10); if(!q) return res.status(400).json({error:'query required'}); if(isNaN(size)||size<1) size=12; if(size>15) size=15; let out=[]; if(req.query.all==='true'){ for(let p=1;p<=8;p++){ const {data}=await kakao.get('/v2/local/search/keyword.json',{params:{query:q,size:15,page:p}}); out.push(...(data.documents||[]).map(d=>({x:parseFloat(d.x),y:parseFloat(d.y),place_name:d.place_name,address_name:d.address_name||'',road_address_name:d.road_address_name||'',phone:d.phone||'',place_url:d.place_url||'',category_name:d.category_name||''}))); if(data.meta&&data.meta.is_end) break; } }else{ const {data}=await kakao.get('/v2/local/search/keyword.json',{params:{query:q,size}}); out=(data.documents||[]).map(d=>({x:parseFloat(d.x),y:parseFloat(d.y),place_name:d.place_name,address_name:d.address_name||'',road_address_name:d.road_address_name||'',phone:d.phone||'',place_url:d.place_url||'',category_name:d.category_name||''})); } res.json(out); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
@@ -1021,12 +1048,12 @@ app.get(['/', '/index.html'], (req, res) => {
   return res.send(fs.readFileSync(INDEX_HTML, 'utf8').replace(/__KAKAO_JS_KEY__/g, JS_KEY));
 });
 app.use(express.static(PUBLIC_DIR));
-app.get('/version', (req, res) => res.json({ version:'v1.1', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
-
+app.get('/version', (req, res) => res.json({ version:'v1.1.1', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
 
 /* -------------------- 관할 아파트 자동 갱신 & 캐시 (data/apartments) -------------------- */
 const APT_DIR = path.join(DATA_DIR, 'apartments');
 const APT_META_FILE = path.join(APT_DIR, 'meta.json');
+const APT_COORD_CACHE_FILE = path.join(APT_DIR, 'coord_cache.json');
 fs.mkdirSync(APT_DIR, { recursive: true });
 
 const DATA_GO_KR_KEY = (process.env.DATA_GO_KR_KEY || '').trim();
@@ -1054,6 +1081,15 @@ function readAptMeta(){
 }
 function saveAptMeta(meta){
   writeFileAtomic(APT_META_FILE, JSON.stringify(meta, null, 2));
+}
+function readAptCoordCache(){
+  try {
+    if (fs.existsSync(APT_COORD_CACHE_FILE)) return safeParseJSON(fs.readFileSync(APT_COORD_CACHE_FILE, 'utf8')) || {};
+  } catch {}
+  return {};
+}
+function saveAptCoordCache(cache){
+  writeFileAtomic(APT_COORD_CACHE_FILE, JSON.stringify(cache, null, 2));
 }
 function aptFileForSido(sido){
   const safe = String(sido || '').replace(/[\\/:*?"<>|]/g, '').trim();
@@ -1126,8 +1162,8 @@ async function fetchApartmentsFromSourceUrl(){
       place_name: String(r.place_name || r.kaptName || r.name || '').trim(),
       road_address_name: String(r.road_address_name || r.road || r.doroJuso || '').trim(),
       address_name: String(r.address_name || r.jibun || r.kaptAddr || '').trim(),
-      x: parseFloat(r.x ?? r.lng ?? r.lon),
-      y: parseFloat(r.y ?? r.lat),
+      x: isFinite(parseFloat(r.x ?? r.lng ?? r.lon)) ? parseFloat(r.x ?? r.lng ?? r.lon) : null,
+      y: isFinite(parseFloat(r.y ?? r.lat)) ? parseFloat(r.y ?? r.lat) : null,
       adm_cd: String(r.adm_cd || '').trim(),
       kaptCode: String(r.kaptCode || '').trim()
     });
@@ -1184,8 +1220,8 @@ async function fetchApartmentsFromDataGoKr(){
       place_name: String(r.kaptName || '').trim(),
       road_address_name: String(r.doroJuso || road).trim(),
       address_name: String(r.kaptAddr || jibun).trim(),
-      x: NaN,
-      y: NaN,
+      x: null,
+      y: null,
       adm_cd: '',
       kaptCode: String(r.kaptCode || '').trim(),
       as2: String(r.as2 || '').trim(),
@@ -1253,6 +1289,7 @@ app.get('/api/apartments', (req, res) => {
     const sigungu = String(req.query.sigungu || '').replace(/\s+/g, '');
     const dong = String(req.query.dong || '').replace(/제(\d+)동/, '$1동').replace(/\s+/g, '');
     if (!sido) return res.status(400).json({ ok: false, error: 'sido required', items: [] });
+
     const fp = aptFileForSido(sido);
     const fallbackDaegu = path.join(DATA_DIR, 'apt_base_daegu.json');
     let source = 'cache';
@@ -1265,39 +1302,109 @@ app.get('/api/apartments', (req, res) => {
         return res.json({ ok: true, source: 'none', count: 0, items: [] });
       }
     }
+
     const rawList = safeParseJSON(fs.readFileSync(sourcePath, 'utf8'));
     if (!Array.isArray(rawList)) return res.json({ ok: true, source: 'none', count: 0, items: [] });
-    const list = rawList.map(it => ({
-      ...it,
-      place_name: it.place_name || it['단지명'] || '',
-      address_name: it.address_name || it['법정동주소'] || '',
-      road_address_name: it.road_address_name || it['도로명주소'] || '',
-      as2: it.as2 || it['시군구'] || '',
-      as3: it.as3 || it['동리'] || ''
-    }));
-    const dongBase = dong.replace(/\d+동$/, '');
+
+    const coordCache = readAptCoordCache();
+    const list = rawList.map(it => {
+      const name = String(it.place_name || it['단지명'] || '').trim();
+      const sgg = String(it.as2 || it['시군구'] || sigungu || '').replace(/\s+/g, '');
+      const emd = String(it.as3 || it['동리'] || dong || '').replace(/\s+/g, '');
+      const cached = coordCache[`${sgg}|${emd}|${name}`] || coordCache[`${sigungu}|${dong}|${name}`];
+      const rawX = parseFloat(it.x ?? it.lng);
+      const rawY = parseFloat(it.y ?? it.lat);
+      const x = isFinite(rawX) ? rawX : (cached && isFinite(cached.x) ? cached.x : null);
+      const y = isFinite(rawY) ? rawY : (cached && isFinite(cached.y) ? cached.y : null);
+      return {
+        ...it,
+        place_name: name,
+        address_name: it.address_name || it['법정동주소'] || cached?.address_name || '',
+        road_address_name: it.road_address_name || it['도로명주소'] || cached?.road_address_name || '',
+        x,
+        y,
+        as2: it.as2 || it['시군구'] || '',
+        as3: it.as3 || it['동리'] || ''
+      };
+    });
+
     const items = list.filter(it => {
       const itemAdm = String(it.verified_adm_cd || it.adm_cd || '').trim();
-      if (admCd && itemAdm) return itemAdm === admCd;
+      if (admCd && itemAdm) return itemAdm === admCd || itemAdm.startsWith(admCd.slice(0, 8));
       const addr = String((it.address_name || '') + ' ' + (it.road_address_name || '') + ' ' + (it.as2 || '') + ' ' + (it.as3 || '')).replace(/\s+/g, '');
       if (sigungu && !addr.includes(sigungu)) return false;
-      if (dong) return addr.includes(dong) || (dongBase && addr.includes(dongBase));
+      if (dong) return addr.includes(dong);
       return true;
     });
+
     const meta = readAptMeta();
-    return res.json({ ok: true, source: 'cache', updatedAt: meta.updatedAt || null, count: items.length, items });
+    return res.json({ ok: true, source, updatedAt: meta.updatedAt || null, count: items.length, items });
   } catch (e) {
     return res.status(500).json({ ok: false, error: e.message, items: [] });
   }
 });
 
-// 서버 기동 직후 만료 체크 + 12시간 주기 자동 갱신 스케줄러
+app.get('/api/apt-coord', async (req, res) => {
+  try {
+    const name = String(req.query.name || '').trim();
+    const sido = String(req.query.sido || '').trim();
+    const sigungu = String(req.query.sigungu || '').trim();
+    const dong = String(req.query.dong || '').trim();
+    const addr = String(req.query.addr || '').trim();
+    if (!name) return res.status(400).json({ ok: false, error: 'name_required' });
+
+    const cacheKey = `${sigungu.replace(/\s+/g, '')}|${dong.replace(/\s+/g, '')}|${name}`;
+    const cache = readAptCoordCache();
+    if (cache[cacheKey] && isFinite(cache[cacheKey].x) && isFinite(cache[cacheKey].y)) {
+      return res.json({ ok: true, source: 'cache', ...cache[cacheKey] });
+    }
+
+    if (addr) {
+      try {
+        const { data } = await kakao.get('/v2/local/search/address.json', { params: { query: addr, analyze_type: 'similar' } });
+        const d0 = data?.documents?.[0];
+        if (d0) {
+          const hit = {
+            x: parseFloat(d0.x),
+            y: parseFloat(d0.y),
+            address_name: d0.address?.address_name || addr,
+            road_address_name: d0.road_address?.address_name || ''
+          };
+          cache[cacheKey] = hit;
+          saveAptCoordCache(cache);
+          return res.json({ ok: true, source: 'kakao_addr', ...hit });
+        }
+      } catch {}
+    }
+
+    const q = [sido, sigungu, name.replace(/\s*아파트$/i, '')].filter(Boolean).join(' ').trim();
+    const { data } = await kakao.get('/v2/local/search/keyword.json', { params: { query: q, size: 5 } });
+    const d0 = (data?.documents || []).find(d => {
+      const cat = String(d.category_name || '');
+      return !cat || cat.includes('아파트') || cat.includes('주상복합') || cat.includes('주택');
+    }) || data?.documents?.[0];
+
+    if (!d0) return res.status(404).json({ ok: false, error: 'not_found' });
+
+    const hit = {
+      x: parseFloat(d0.x),
+      y: parseFloat(d0.y),
+      address_name: d0.address_name || '',
+      road_address_name: d0.road_address_name || '',
+      place_url: d0.place_url || ''
+    };
+    cache[cacheKey] = hit;
+    saveAptCoordCache(cache);
+    return res.json({ ok: true, source: 'kakao_keyword', ...hit });
+  } catch (e) {
+    return res.status(e.response?.status || 500).json({ ok: false, error: e.message });
+  }
+});
+
 setTimeout(() => { refreshApartments(false); }, 5000);
 setInterval(() => { refreshApartments(false); }, 12 * 60 * 60 * 1000);
 
-
-// 공식 행정동 폴리곤 영역(rect) 격자 분할 검색 + 폴리곤 내부 필터링 (법정동/행정동 불일치 & 45건 제한 해결)
-
+/* -------------------- 폴리곤 경계 내 아파트 조회 -------------------- */
 function pointInRing(lng, lat, ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -1324,24 +1431,6 @@ function pointInGeometry(lng, lat, geom) {
   }
   return false;
 }
-function findAdmGeometry(sido, admCd) {
-  const safeSido = String(sido || '').replace(/[^가-힣a-zA-Z0-9_-]/g, '');
-  const fp = path.join(GEOJSON_DIR, safeSido + '.geojson');
-  if (!safeSido || !fs.existsSync(fp)) return null;
-  const gj = safeParseJSON(fs.readFileSync(fp, 'utf8'));
-  const feats = Array.isArray(gj?.features) ? gj.features : [];
-  const normAdm = String(admCd || '').trim();
-  if (normAdm) {
-    const hit = feats.find(f => {
-      const p = f?.properties || {};
-      const code = String(p.adm_cd || p.ADM_CD || p.code || p.EMD_CD || p.SIG_CD || '').trim();
-      return code && code === normAdm;
-    });
-    if (hit?.geometry) return hit.geometry;
-  }
-  return null;
-}
-
 
 const __regionCache = new Map();
 async function lookupAdmCodeByCoord(x, y) {
@@ -1383,7 +1472,6 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
         })
       : null;
 
-    // 2x2 격자로 분할해 카카오 키워드 검색의 45건 제한을 회피
     const midLng = (swLng + neLng) / 2;
     const midLat = (swLat + neLat) / 2;
     const rects = [
@@ -1435,7 +1523,6 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
       const candidates = [];
       for (const it of collected) {
         const inPoly = targetFeat ? pointInGeometry(it.x, it.y, targetFeat.geometry) : false;
-        // 경계 근처·폴리곤 누락 대비 좌표 행정동 코드 교차검증 (최대 60건)
         let coordAdm = '';
         if (!targetFeat || candidates.length < 60) {
           coordAdm = await lookupAdmCodeByCoord(it.x, it.y);
@@ -1466,5 +1553,5 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log('[OK] v1.1 on http://localhost:' + PORT);
+  console.log('[OK] v1.1.1 on http://localhost:' + PORT);
 });
