@@ -2955,8 +2955,8 @@ window.addEventListener('click', function(ev){
     const jibun = String(it.jibunAddr || '');
     const lat = ll.getLat(), lng = ll.getLng();
     const esc = (s) => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    const kUrl = `https://map.kakao.com/link/to/${encodeURIComponent(title)},${lat},${lng}`;
-    const nUrl = `https://map.naver.com/p/search/${encodeURIComponent(road || jibun || title)}`;
+    const kUrl = window.__lastRouteInfo?.kUrl || `https://map.kakao.com/link/to/${encodeURIComponent(title)},${lat},${lng}`;
+    const nUrl = window.__lastRouteInfo?.nUrl || `https://map.naver.com/p/search/${encodeURIComponent(road || jibun || title)}`;
     const km = window.__lastRouteInfo?.km || '';
     const box = document.createElement('div');
     box.style.cssText = 'max-width:300px;min-width:240px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a;pointer-events:auto;';
