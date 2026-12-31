@@ -2136,6 +2136,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   function bootMap(){
     map=new kakao.maps.Map(document.getElementById('map'),{center:new kakao.maps.LatLng(37.5665,126.9780),level:5});
+window.map = map;
     map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.BOTTOMRIGHT);
     map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
     wireMapUI();
@@ -2562,7 +2563,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     return null;
   }
   function placeMarkerOnMap(lat, lng, title){
-    const targetMap = window.map || (typeof map !== 'undefined' ? map : null);
+    const targetMap = (window.map && typeof window.map.setCenter === 'function')
+      ? window.map
+      : ((typeof map !== 'undefined' && map && typeof map.setCenter === 'function') ? map : null);
     if(!targetMap || !window.kakao?.maps) return;
     const ll = new window.kakao.maps.LatLng(lat, lng);
     targetMap.setCenter(ll);
