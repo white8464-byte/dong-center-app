@@ -530,7 +530,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   let favQrGenerated = false;
   const favQrMap = new Map();
 
-  // 행정동별 자동 조회 아파트 메모리 캐시 (로딩 속도 최적화)
   window.__aptAutoCache = window.__aptAutoCache || new Map();
 
   const BASE_PALETTE = [
@@ -685,7 +684,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     }
   }
 
-  /* -------------------- 즐겨찾기 + 편집/이미지/QR추가삭제 가능 A4 시트 -------------------- */
   function clearFavOverlays(){ Object.values(favOverlays).forEach(o=>{ try{ o.setMap(null); }catch{} }); favOverlays={}; }
   async function loadFavorites(){
     favQrGenerated=false; favQrMap.clear();
@@ -1043,7 +1041,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     setTimeout(()=>{ document.getElementById('favCardClose')?.addEventListener('click',closeHover); document.getElementById('favCardCopy')?.addEventListener('click',()=>{ navigator.clipboard.writeText(addrLine||item.name); toast('복사했습니다.'); }); },0);
   }
 
-  /* -------------------- 행정동 경계 / 패널 / 검색 / 건의 -------------------- */
   async function loadSidoGeojson(sido){
     const urls=['/api/geojson/'+encodeURIComponent(sido),'https://raw.githubusercontent.com/raqoon886/Local_HangJeongDong/master/hangjeongdong_'+encodeURIComponent(sido)+'.geojson','https://cdn.jsdelivr.net/gh/raqoon886/Local_HangJeongDong/hangjeongdong_'+encodeURIComponent(sido)+'.geojson'];
     for(const u of urls){ try{ const r=await fetch(u,{cache:'no-store'}); if(r.ok) return await r.json(); }catch{} }
@@ -1334,7 +1331,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             if(typeof window.__reloadApartments==='function') window.__reloadApartments();
           };
 
-          // 관리자 변경 내역 전체반영 함수 (개별 및 체크 일괄)
           const promoteAuditItems = async (items) => {
             if(!isAdminMode || !adminToken){ toast('관리자 권한이 필요합니다.'); return; }
             if(!items.length){ toast('반영할 변경 건을 선택하세요.'); return; }
@@ -1565,7 +1561,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('aptToggle').textContent='펼치기'; document.getElementById('aptBody').innerHTML='목록 불러오는 중...';
     panelsEverOpened=true; syncMobilePanels();
 
-    // 병렬 조회 및 캐시 적용으로 로딩 속도 대폭 개선
     const __loadAptsNow = async ()=>{
       try{
         const aptC=document.getElementById('aptBody'); if(!aptC) return;
@@ -1680,7 +1675,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             if(ev.target.classList.contains('ca-del-btn') || ev.target.classList.contains('ca-edit-btn')) return;
             const a=vApts[parseInt(el.dataset.idx,10)];
             if(!a) return;
-            // 아파트명 클릭 시 검색창과 상단 배지를 갱신하고 자동 검색/지도 반영
+            const queryText = a.road_address_name || a.address_name || a.place_name || '';
             const addrInp = document.getElementById('addr');
             if(addrInp) addrInp.value = a.place_name || '';
             const echoRoad = document.getElementById('echoRoad');
@@ -1689,6 +1684,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             if(echoJibun) echoJibun.textContent = a.address_name || '-';
             document.getElementById('searchEcho').style.display = 'flex';
             window.__openApt(a.place_name, parseFloat(a.y), parseFloat(a.x), a.road_address_name||'', a.address_name||'', a, true);
+            if(typeof window.__openJusoFromApt === 'function'){
+              window.__openJusoFromApt(queryText || a.place_name || '');
+            }
           }));
         }
       }catch{ const aptC=document.getElementById('aptBody'); if(aptC) aptC.innerHTML='불러오기 실패'; }
@@ -1831,6 +1829,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   const srchPanel=document.getElementById('srchPanel');
   function showCandidates(items,userLoc){
+    if(srchPanel && srchPanel.dataset.jusoActive === '1') return;
     if(!items?.length){ srchPanel.style.display='none'; return; }
     const normalized=items.map(x=>({lat:parseFloat(x.y),lng:parseFloat(x.x),name:x.place_name||x.road_address_name||x.address_name||'(후보)',road:x.road_address_name||'',addr:x.address_name||'',dkm:userLoc?kmDist({lat:parseFloat(x.y),lng:parseFloat(x.x)},userLoc):null})).sort((a,b)=>(a.dkm??9e9)-(b.dkm??9e9));
     srchPanel.innerHTML='';
@@ -1852,6 +1851,12 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(!keyword){ toast('주소 또는 건물명을 입력하세요.'); return; }
     clearRoutes(true); closeHover();
     const q = normalizeRoad(keyword);
+    if(typeof window.__syncJusoForQuery === 'function'){
+      try{
+        const gotJuso = await window.__syncJusoForQuery(q, true);
+        if(gotJuso) return;
+      }catch{}
+    }
     const isOfficeQuery = /(행정복지센터|주민센터|동사무소|구청|시청|군청|읍사무소|면사무소|출장소)/.test(q);
     let me = null;
     try{ me = await getMyLocation(1200); }catch{}
@@ -1981,7 +1986,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     });
     document.getElementById('logoutBtn')?.addEventListener('click',logoutUser);
 
-    // 계정관리 모달
     const acctMask=document.getElementById('acctModalMask'), acctModal=document.getElementById('acctModal');
     const closeAcct=()=>{ acctMask.style.display='none'; acctModal.style.display='none'; document.getElementById('acctCurPw').value=''; document.getElementById('acctNewPw').value=''; document.getElementById('acctDelPw').value=''; };
     document.getElementById('openAcctFromLoginBtn')?.addEventListener('click',()=>{
@@ -2321,7 +2325,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   });
 })();
 
-/* === 통합 공지·안내 게시판 (누구나 열람, 관리자만 작성/수정/삭제) === */
 window.addEventListener('click', function(ev){
   const btn = ev.target && ev.target.closest ? ev.target.closest('#noticeBtn') : null;
   if(!btn) return;
@@ -2656,6 +2659,8 @@ window.addEventListener('click', function(ev){
     lastQuery = '';
     document.getElementById('jusoUnifiedStrip')?.remove();
     document.getElementById('jusoOfficialBox')?.remove();
+    const srchPanel = document.getElementById('srchPanel');
+    if(srchPanel) srchPanel.dataset.jusoActive = '0';
   }
   function syncEchoFromJuso(it){
     if(!it) return;
@@ -2768,7 +2773,6 @@ window.addEventListener('click', function(ev){
       inp.value = targetAddr;
       inp.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    // 결과 선택 후 검색 결과 창이 다시 뜨지 않도록 방지
     suppressNextJuso = true;
     dismissStrip();
     const srchPanel = document.getElementById('srchPanel');
@@ -2784,10 +2788,6 @@ window.addEventListener('click', function(ev){
     window.toast?.('선택한 주소의 좌표를 찾지 못했습니다.');
   }
   function renderJusoCenteredPanel(items){
-    if(suppressNextJuso){
-      suppressNextJuso = false;
-      return;
-    }
     dismissStrip();
     const top = items[0];
     syncEchoFromJuso(top);
@@ -2821,6 +2821,7 @@ window.addEventListener('click', function(ev){
       `;
     }).join('');
 
+    srchPanel.dataset.jusoActive = '1';
     srchPanel.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #e2e8f0;background:#f8fafc">
         <span style="font-size:12px;font-weight:700;color:#1d4ed8">juso.go.kr 검색 결과 (${uniq.length}건)</span>
@@ -2851,28 +2852,32 @@ window.addEventListener('click', function(ev){
   window.__syncJusoForQuery = async function(q, force){
     if(suppressNextJuso){
       suppressNextJuso = false;
-      return;
+      return false;
     }
     const clean = String(q || '').trim();
-    if(!clean) return;
-    if(!force && clean === lastQuery && document.getElementById('srchPanel')?.style.display === 'block') return;
+    if(!clean) return false;
+    if(!force && clean === lastQuery && document.getElementById('srchPanel')?.style.display === 'block') return true;
     lastQuery = clean;
     const items = await fetchJusoInfo(clean);
-    if(items) renderJusoCenteredPanel(items);
+    if(items && items.length){
+      renderJusoCenteredPanel(items);
+      return true;
+    }
+    return false;
+  };
+  window.__openJusoFromApt = async function(q){
+    const clean = String(q || '').trim();
+    if(!clean) return;
+    suppressNextJuso = false;
+    lastQuery = clean;
+    const items = await fetchJusoInfo(clean);
+    if(items && items.length){
+      renderJusoCenteredPanel(items);
+    }
   };
   document.addEventListener('DOMContentLoaded', () => {
     const inp = document.getElementById('addr');
-    const btn = document.getElementById('search');
-    if(btn && inp){
-      const triggerSync = () => {
-        if(suppressNextJuso){ suppressNextJuso = false; return; }
-        lastQuery = '';
-        setTimeout(() => window.__syncJusoForQuery(inp.value, true), 220);
-      };
-      btn.addEventListener('click', triggerSync, true);
-      inp.addEventListener('keydown', (e) => {
-        if(e.key === 'Enter') triggerSync();
-      }, true);
+    if(inp){
       inp.addEventListener('input', () => {
         suppressNextJuso = false;
         if(!inp.value.trim()){ dismissStrip(); const p = document.getElementById('srchPanel'); if(p) p.style.display = 'none'; }
