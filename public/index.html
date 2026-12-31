@@ -1018,6 +1018,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('favSearchSection').style.display='none'; document.getElementById('favFormStep').style.display='block';
     document.getElementById('favSelectedSummary').textContent=item.road_address||item.address||item.name;
     document.getElementById('favNameInput').value=item.name||''; document.getElementById('favCategory').value=item.category||''; document.getElementById('favMemo').value=item.memo||'';
+      if(typeof window.__syncMemoCounters==='function') window.__syncMemoCounters();
     document.getElementById('favModalMask').style.display='block'; document.getElementById('favModal').style.display='block';
   }
 
@@ -1260,6 +1261,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       document.getElementById('restSearchInput').value=''; document.getElementById('restSearchResults').style.display='none';
       document.getElementById('restStep1').style.display='block'; document.getElementById('restStep2').style.display='none';
       document.getElementById('restModalMask').style.display='block'; document.getElementById('restModal').style.display='block';
+      if(typeof window.__syncMemoCounters==='function') window.__syncMemoCounters();
     });
     loadMyRestaurants(area.dong);
 
@@ -1478,30 +1480,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                   </div>
                 </div>`;
               }).join('');
-              const deleteAuditItems = async (items, clearAll) => {
-                if(!isAdminMode || !adminToken){ toast('관리자 권한이 필요합니다.'); return; }
-                if(!clearAll && !items.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
-                if(clearAll && !confirm('표시된 사용자 변경 이력을 모두 영구 삭제할까요?')) return;
-                let okCnt = 0;
-                for(const it of items){
-                  if(!it || !it.id) continue;
-                  try{
-                    const owner = encodeURIComponent(it.ownerId || 'global');
-                    const r = await fetch('/api/custom-apartments/' + encodeURIComponent(it.id) + '?ownerId=' + owner + '&force=1', {
-                      method: 'DELETE',
-                      headers: { 'x-admin-token': adminToken }
-                    });
-                    if(r.ok) okCnt++;
-                  }catch{}
-                }
-                if(okCnt > 0){
-                  toast(`${okCnt}건을 영구 삭제했습니다.`);
-                  await loadAdminAudit();
-                  if(typeof window.__reloadApartments==='function') window.__reloadApartments();
-                } else {
-                  toast('영구 삭제 요청에 실패했습니다.');
-                }
-              };
               box.querySelectorAll('.ca-audit-apply-one').forEach(btn => {
                 btn.addEventListener('click', () => {
                   const it = __auditRecords[Number(btn.dataset.idx)];
@@ -1516,19 +1494,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                   await deleteAuditItems([it], false);
                 });
               });
-              m.querySelector('#caAuditDelSelBtn')?.addEventListener('click', async () => {
-                const sel = [];
-                m.querySelectorAll('.ca-audit-chk:checked').forEach(c => {
-                  const it = __auditRecords[Number(c.dataset.idx)];
-                  if(it) sel.push(it);
-                });
-                if(!sel.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
-                if(!confirm(`선택한 ${sel.length}건을 영구 삭제할까요?`)) return;
-                await deleteAuditItems(sel, false);
-              });
-              m.querySelector('#caAuditClearBtn')?.addEventListener('click', async () => {
-                await deleteAuditItems(__auditRecords.slice(), true);
-              });
             }catch{
               box.innerHTML = '<div style="color:#dc2626">변경 내역 조회 실패</div>';
             }
@@ -1539,6 +1504,31 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             const checked = Boolean(e.target.checked);
             m.querySelectorAll('.ca-audit-chk').forEach(c => { c.checked = checked; });
           });
+          const deleteAuditItems = async (items, clearAll) => {
+            if(!isAdminMode || !adminToken){ toast('관리자 권한이 필요합니다.'); return; }
+            if(!clearAll && !items.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
+            if(clearAll && !confirm('표시된 사용자 변경 이력을 모두 영구 삭제할까요?')) return;
+            let okCnt = 0;
+            for(const it of items){
+              if(!it || !it.id) continue;
+              try{
+                const owner = encodeURIComponent(it.ownerId || 'global');
+                const r = await fetch('/api/custom-apartments/' + encodeURIComponent(it.id) + '?ownerId=' + owner + '&force=1', {
+                  method: 'DELETE',
+                  headers: { 'x-admin-token': adminToken }
+                });
+                if(r.ok) okCnt++;
+              }catch{}
+            }
+            if(okCnt > 0){
+              toast(`${okCnt}건을 영구 삭제했습니다.`);
+              await loadAdminAudit();
+              if(typeof window.__reloadApartments==='function') window.__reloadApartments();
+            } else {
+              toast('영구 삭제 요청에 실패했습니다.');
+            }
+          };
+
           m.querySelector('#caAuditApplySelBtn')?.addEventListener('click', () => {
             const sel = [];
             m.querySelectorAll('.ca-audit-chk:checked').forEach(c => {
@@ -1546,6 +1536,19 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
               if(it) sel.push(it);
             });
             promoteAuditItems(sel);
+          });
+          m.querySelector('#caAuditDelSelBtn')?.addEventListener('click', async () => {
+            const sel = [];
+            m.querySelectorAll('.ca-audit-chk:checked').forEach(c => {
+              const it = __auditRecords[Number(c.dataset.idx)];
+              if(it) sel.push(it);
+            });
+            if(!sel.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
+            if(!confirm(`선택한 ${sel.length}건을 영구 삭제할까요?`)) return;
+            await deleteAuditItems(sel, false);
+          });
+          m.querySelector('#caAuditClearBtn')?.addEventListener('click', async () => {
+            await deleteAuditItems(__auditRecords.slice(), true);
           });
           window.__loadAdminAudit = loadAdminAudit;
         }
@@ -1927,6 +1930,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         editingRestId=it.id; window.__currentDong=dong; document.getElementById('restModalTitle').firstChild.textContent='내 맛집 수정';
         document.getElementById('restStep1').style.display='none'; document.getElementById('restStep2').style.display='block';
         document.getElementById('restSelectedInfo').textContent='수정 대상: '+it.name; document.getElementById('restNameInput').value=it.name||''; document.getElementById('restRating').value=String(it.rating||5); document.getElementById('restMemo').value=it.memo||'';
+      if(typeof window.__syncMemoCounters==='function') window.__syncMemoCounters();
         document.getElementById('restModalMask').style.display='block'; document.getElementById('restModal').style.display='block';
       }));
       box.querySelectorAll('.rest-memo-btn').forEach(btn=>btn.addEventListener('click',()=>{ const mb=box.querySelector(`.rest-memo-body[data-id="${btn.dataset.id}"]`); if(!mb) return; const open=mb.style.display==='block'; mb.style.display=open?'none':'block'; btn.textContent=open?'메모':'닫기'; }));
@@ -1980,7 +1984,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
  normalized.forEach(obj=>{
  const matchedFav = findFavMatch(obj.name, obj.road, obj.addr);
  const row=document.createElement('div'); row.className='sitem';
- row.innerHTML=`<div style="flex:1;min-width:0"><div class="sname">${escHtml(obj.name)}</div><div class="saddr">${escHtml(obj.road||obj.addr)}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="sdist">${obj.dkm!=null?obj.dkm.toFixed(2)+' km':''}</span><button type="button" class="btn sm srch-fav-btn ${matchedFav?'is-fav':''}" style="height:26px;padding:0 8px;font-size:11px">${matchedFav?'★ 해제':'☆ 즐겨찾기'}</button></div><div class="srch-hover-pop"><div style="font-weight:800;font-size:12.5px;margin-bottom:2px">${escHtml(obj.name)}</div>${obj.road?`<div>도로명: ${escHtml(obj.road)}</div>`:''}${obj.addr?`<div>지번: ${escHtml(obj.addr)}</div>`:''}${obj.dkm!=null?`<div>거리: ${obj.dkm.toFixed(2)} km</div>`:''}<div style="margin-top:3px;color:#93c5fd">클릭 시 지도 핀·길찾기 팝업 표시 · ${matchedFav?'즐겨찾기 등록됨':'즐겨찾기 미등록'}</div></div>`;
+ row.innerHTML=`<div style="flex:1;min-width:0"><div class="sname">${escHtml(obj.name)}</div><div class="saddr">${escHtml(obj.road||obj.addr)}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="sdist">${obj.dkm!=null?obj.dkm.toFixed(2)+' km':''}</span><button type="button" class="btn sm srch-fav-btn ${matchedFav?'is-fav':''}" style="height:26px;padding:0 8px;font-size:11px">${matchedFav?'★ 해제':'☆ 즐겨찾기'}</button></div><div class="srch-hover-pop"><div style="font-weight:800;font-size:12.5px;margin-bottom:2px">${escHtml(obj.name)}</div><div>도로명: ${escHtml(obj.road || '-')}</div><div>지번: ${escHtml(obj.addr || '-')}</div><div>거리: ${obj.dkm!=null?obj.dkm.toFixed(2)+' km':'-'}</div><div style="margin-top:3px;color:#93c5fd">${matchedFav?'즐겨찾기 등록됨':'즐겨찾기 미등록'} · 클릭 시 지도 이동·관할센터 및 길찾기 정보 표시</div></div>`;
  row.querySelector('.srch-fav-btn')?.addEventListener('click', async e=>{
  e.stopPropagation();
  if(!currentUser){ toast('로그인 후 즐겨찾기를 사용할 수 있습니다.'); return; }
@@ -2241,6 +2245,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       document.getElementById('favModalTitle').firstChild.textContent='즐겨찾기 등록';
       document.getElementById('favSearchSection').style.display='block'; document.getElementById('favSearchInput').value=''; document.getElementById('favSearchResults').style.display='none'; document.getElementById('favFormStep').style.display='none';
       document.getElementById('favNameInput').value=''; document.getElementById('favCategory').value=''; document.getElementById('favMemo').value='';
+      if(typeof window.__syncMemoCounters==='function') window.__syncMemoCounters();
       favMask.style.display='block'; favModal.style.display='block'; document.getElementById('favSearchInput').focus();
     });
     document.getElementById('favModalClose')?.addEventListener('click',closeFav); document.getElementById('favCancelBtn')?.addEventListener('click',closeFav); favMask?.addEventListener('click',closeFav);
@@ -2534,17 +2539,26 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   }
 
   (function(){
+  const memoPairs = [['favMemo','favMemoCnt'], ['restMemo','restMemoCnt']];
+  function updateMemoPair(inpId, cntId){
+    const inp = document.getElementById(inpId), cnt = document.getElementById(cntId);
+    if(!inp || !cnt) return;
+    cnt.textContent = `${(inp.value||'').length}/100`;
+  }
+  window.__syncMemoCounters = function(){
+    memoPairs.forEach(([i, c]) => updateMemoPair(i, c));
+  };
   function bindMemo(inpId, cntId){
     const inp = document.getElementById(inpId), cnt = document.getElementById(cntId);
     if(!inp || !cnt) return;
-    const upd = ()=>{ cnt.textContent = `${(inp.value||'').length}/100`; };
+    const upd = ()=>{ updateMemoPair(inpId, cntId); };
     inp.addEventListener('input', upd);
     const mo = new MutationObserver(upd);
     mo.observe(inp, { attributes:true, attributeFilter:['value'] });
     document.addEventListener('click', ()=>setTimeout(upd, 20));
     upd();
   }
-  window.addEventListener('DOMContentLoaded', ()=>{ bindMemo('favMemo','favMemoCnt'); bindMemo('restMemo','restMemoCnt'); });
+  window.addEventListener('DOMContentLoaded', ()=>{ memoPairs.forEach(([i, c]) => bindMemo(i, c)); });
 })();
   window.addEventListener('DOMContentLoaded',()=>{
     wireBasicUI();
@@ -3038,7 +3052,15 @@ window.addEventListener('click', function(ev){
     });
     strip.appendChild(listWrap);
     topEl.insertAdjacentElement('afterend', strip);
-      lastQuery = clean;
+  }
+
+  window.__syncJusoForQuery = async function(q, openStrip){
+    if(suppressNextJuso){ suppressNextJuso = false; return false; }
+    const clean = String(q || '').trim();
+    if(!clean || clean.length < 2) return false;
+    const items = await fetchJusoInfo(clean);
+    if(!items || !items.length) return false;
+    lastQuery = clean;
     if(openStrip){
       renderJusoStrip(items, clean);
       return true;
@@ -3061,11 +3083,4 @@ window.addEventListener('click', function(ev){
 })();
 </script>
 </body>
-</html>}
-
-  window.__syncJusoForQuery = async function(q, openStrip){
-    if(suppressNextJuso){ suppressNextJuso = false; return false; }
-    const clean = String(q || '').trim();
-    if(!clean || clean.length < 2) return false;
-    const items = await fetchJusoInfo(clean);
-    if(!items || !items.length) return false;
+</html>
