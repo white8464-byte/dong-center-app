@@ -126,7 +126,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 .sitem{position:relative}
 .sitem:hover{background:#f8fafc}
 .srch-hover-pop{
- display:none;position:absolute;left:10px;right:10px;top:100%;z-index:2200;
+ display:none;position:relative;margin-top:6px;width:100%;z-index:2200;
  background:#0f172a;color:#f8fafc;padding:8px 10px;border-radius:9px;
  font-size:11.5px;line-height:1.45;box-shadow:0 10px 24px rgba(15,23,42,.25);
  pointer-events:none;
@@ -829,29 +829,30 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   .guide-block-tools{display:flex;justify-content:space-between;align-items:center;gap:4px}
   .guide-block-tools button{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:10px;padding:2px 6px;border-radius:5px;cursor:pointer}
   .guide-block-tools button.del:hover{background:#fef2f2;color:#dc2626;border-color:#fecaca}
-  .guide-block-text{font-size:calc(11px * var(--fs, 1));line-height:1.45;outline:none;min-height:28px}
+  .guide-block-text{font-size:calc(11px * var(--fs, 1));line-height:1.45;outline:none;min-height:28px;word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap}
   .guide-block-img{width:100%;max-height:84px;object-fit:contain;border-radius:6px;border:1px solid #e2e8f0;display:none}
   .guide-block-img.show{display:block}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1;width:100%;max-width:100%}
   .cell{
     border:1.5px solid #cbd5e1;border-radius:10px;padding:8px;display:flex;gap:10px;align-items:center;
-    position:relative;background:#fff;min-height:126px
+    position:relative;background:#fff;min-height:126px;min-width:0;max-width:100%;overflow:hidden
   }
   .qr-box{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px}
   .qr-img{width:104px;height:104px;border:1px solid #e2e8f0;border-radius:6px}
   .qr-cap{font-size:calc(9px * var(--fs, 1));color:#64748b}
-  .meta{flex:1;min-width:0}
-  .tag{font-size:calc(10.5px * var(--fs, 1));font-weight:700;color:#2563eb;outline:none}
-  .name{font-size:calc(14px * var(--fs, 1));font-weight:800;margin-top:2px;outline:none}
-  .addr{font-size:calc(11px * var(--fs, 1));color:#334155;margin-top:2px;line-height:1.35;outline:none}
-  .note{font-size:calc(10.5px * var(--fs, 1));color:#475569;margin-top:4px;border-top:1px dashed #cbd5e1;padding-top:3px;outline:none}
+  .meta{flex:1;min-width:0;max-width:100%;overflow:hidden;word-break:break-word;overflow-wrap:anywhere}
+  .tag{font-size:calc(10.5px * var(--fs, 1));font-weight:700;color:#2563eb;outline:none;word-break:break-word;overflow-wrap:anywhere}
+  .name{font-size:calc(14px * var(--fs, 1));font-weight:800;margin-top:2px;outline:none;word-break:break-word;overflow-wrap:anywhere}
+  .addr{font-size:calc(11px * var(--fs, 1));color:#334155;margin-top:2px;line-height:1.35;outline:none;word-break:break-word;overflow-wrap:anywhere}
+  .note{font-size:calc(10.5px * var(--fs, 1));color:#475569;margin-top:4px;border-top:1px dashed #cbd5e1;padding-top:3px;outline:none;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;max-width:100%}
+  .note-cnt{font-size:9.5px;color:#94a3b8;text-align:right;margin-top:2px;user-select:none}
   .cell-photo{max-height:48px;max-width:100%;object-fit:cover;border-radius:6px;margin-top:4px;display:none}
   .cell-photo.show{display:block}
   .cell-tools{position:absolute;right:6px;top:6px;display:flex;gap:4px}
   .cell-tools button{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:10px;padding:2px 6px;border-radius:5px;cursor:pointer}
   .cell-tools button.del:hover{background:#fef2f2;color:#dc2626;border-color:#fecaca}
   @media print{
-    .toolbar,.cell-tools,.guide-block-tools{display:none !important}
+    .toolbar,.cell-tools,.guide-block-tools,.note-cnt{display:none !important}
     body{background:#fff}
     .sheet{margin:0;box-shadow:none;width:100%;min-height:auto;padding:0}
   }
@@ -923,12 +924,31 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             <div class="tag" contenteditable="true" onblur="cards[\${idx}].category=this.textContent">\${esc(c.category)}</div>
             <div class="name" contenteditable="true" onblur="cards[\${idx}].name=this.textContent">\${esc(c.name)}</div>
             <div class="addr" contenteditable="true" onblur="cards[\${idx}].addr=this.textContent;updateUrl(\${idx},this.textContent)">\${esc(c.addr)}</div>
-            <div class="note" contenteditable="true" onblur="cards[\${idx}].note=this.textContent">\${esc(c.note)}</div>
+            <div class="note" contenteditable="true" data-max="100" oninput="limitNote(this,\${idx})" onblur="limitNote(this,\${idx})">\${esc(String(c.note||'').slice(0,100))}</div><div class="note-cnt" id="ncnt_\${idx}">\${String(c.note||'').slice(0,100).length}/100</div>
             <img class="cell-photo \${c.photo?'show':''}" src="\${esc(c.photo||'')}" alt="첨부사진">
           </div>
         </div>
       \`).join('');
     }
+    window.limitNote = (el, idx)=>{
+      const MAX = 100;
+      let t = el.textContent || '';
+      if(t.length > MAX){
+        el.textContent = t.slice(0, MAX);
+        try{
+          const r = document.createRange();
+          const s = window.getSelection();
+          r.selectNodeContents(el);
+          r.collapse(false);
+          s.removeAllRanges();
+          s.addRange(r);
+        }catch{}
+        t = el.textContent;
+      }
+      if(cards[idx]) cards[idx].note = t;
+      const cnt = document.getElementById('ncnt_' + idx);
+      if(cnt) cnt.textContent = t.length + '/' + MAX;
+    };
     window.updateUrl = (idx, addrText)=>{
       const q = (addrText || cards[idx].name || '').trim();
       cards[idx].url = 'https://map.naver.com/p/search/' + encodeURIComponent(q);
@@ -2107,6 +2127,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       if(savePwChk?.checked){ localStorage.setItem('dc_save_pw','1'); localStorage.setItem('dc_saved_pw', btoa(unescape(encodeURIComponent(password)))); localStorage.setItem('dc_saved_cred', btoa(unescape(encodeURIComponent(password)))); }
       else{ localStorage.removeItem('dc_save_pw'); localStorage.removeItem('dc_saved_pw'); localStorage.removeItem('dc_saved_cred'); }
       updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
+      if(typeof window.__openNoticeBoard==='function') setTimeout(()=>window.__openNoticeBoard(true), 350);
       toast(j.isNew?`${currentUser} 계정이 생성되었습니다.`:`${currentUser}님 환영합니다.`);
     };
     (()=>{
@@ -2176,6 +2197,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         if(!currentUser){ currentUser = 'admin'; localStorage.setItem('dc_user', currentUser); }
         closeAdm();
         updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
+        if(typeof window.__openNoticeBoard==='function') setTimeout(()=>window.__openNoticeBoard(true), 350);
         toast('관리자 모드로 접속했습니다.');
       });
     })();
@@ -2527,7 +2549,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.BOTTOMRIGHT);
     map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
     wireMapUI();
-    if(currentUser){ revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); }
+    if(currentUser){ revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); if(typeof window.__openNoticeBoard==='function') setTimeout(()=>window.__openNoticeBoard(true), 400); }
   }
 
   (function(){
@@ -2865,6 +2887,7 @@ window.addEventListener('click', function(ev){
   }
 
   window.__openNoticeBoard = async function(isAuto){
+    if(window.__nbOpenedThisLoad && isAuto) return;
     if(isAuto){
       const today = new Date().toISOString().slice(0, 10);
       if(localStorage.getItem('dc_nb_hide_date') === today) return;
@@ -2878,6 +2901,7 @@ window.addEventListener('click', function(ev){
     const legacyModal = document.getElementById('noticeModal');
     if(legacyMask) legacyMask.style.display = 'none';
     if(legacyModal) legacyModal.style.display = 'none';
+    if(isAuto) window.__nbOpenedThisLoad = true;
     mask.style.cssText = 'display:block;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:29500;pointer-events:auto;';
     m.style.cssText = 'display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(580px,92vw);max-height:86vh;overflow-y:auto;background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.28);z-index:29600;padding:20px;pointer-events:auto;';
   };
