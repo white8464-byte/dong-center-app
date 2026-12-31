@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>행정복지센터 민원서류 마스터 & 목적별 안내 보드 (신규직원 교육용)</title>
+  <title>행정복지센터 민원서류 마스터 & 목적별 안내 보드 (민원 관련 참고용)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -183,7 +183,7 @@
               행정복지센터 민원서류 마스터 & 목적별 안내 보드
             </h1>
             <p class="text-[11px] sm:text-xs text-slate-500 truncate">
-              신규직원 교육용 · 2026.12.31 기준 · 로그인 사용자만 편집 가능 (비로그인: 열람 전용)
+              민원 관련 참고용 · 2026.12.31 기준 · 로그인 사용자만 편집 가능 (비로그인: 열람 전용)
             </p>
           </div>
         </div>
@@ -454,13 +454,13 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 4: 신규직원 교육 · 변경사항 · 이력 ==================== -->
+    <!-- ==================== TAB 4: 주의할 점 · 변경사항 ==================== -->
     <section id="tab-guide" class="tab-panel hidden space-y-5">
       <!-- 핵심 정정 2가지 -->
       <div class="bg-amber-50 border border-amber-200 rounded-xl p-5 shadow-sm">
         <div class="flex items-center gap-2 mb-3">
           <span class="px-2 py-0.5 rounded bg-amber-warn text-white text-xs font-bold">필수 암기</span>
-          <h2 class="text-base font-bold text-amber-900">신규직원이 가장 자주 틀리는 2대 핵심 기준</h2>
+          <h2 class="text-base font-bold text-amber-900">직원이 가장 자주 틀리는 2대 핵심 기준</h2>
         </div>
         <div class="grid md:grid-cols-2 gap-4 text-sm text-amber-950">
           <div class="bg-white/80 rounded-lg p-4 border border-amber-200">
@@ -581,8 +581,8 @@
         </div>
       </div>
 
-      <!-- 실시간 변경 이력 -->
-      <div class="bg-white rounded-xl border border-borderc p-5 shadow-sm">
+      <!-- 실시간 변경 이력 (화면 숨김 — 관리자만 상단 '변경 이력 · 복구' 모달에서 확인) -->
+      <div class="hidden bg-white rounded-xl border border-borderc p-5 shadow-sm" aria-hidden="true">
         <div class="flex items-center justify-between mb-3">
           <h2 class="text-base font-bold text-navy">실시간 변경 이력 (최근 100건)</h2>
           <span class="text-xs text-slate-400">수정자 이름과 함께 자동 기록</span>
@@ -930,7 +930,7 @@
 
           <div>
             <label class="block font-semibold text-slate-700 mb-1">요약 메모</label>
-            <textarea id="mFormSummary" rows="2" placeholder="신규직원이 한눈에 파악할 수 있는 핵심 요약"
+            <textarea id="mFormSummary" rows="2" placeholder="한눈에 파악할 수 있는 핵심 요약"
               class="w-full px-3 py-2 rounded-lg border border-borderc"></textarea>
           </div>
 
@@ -1003,7 +1003,7 @@
             </svg>
             목적별 필요서류 출력 미리보기 · 인쇄 / PDF
           </h3>
-          <p class="text-[11px] text-slate-500 mt-0.5 truncate">민원인 배부용 안내장 또는 신규직원 교육용 출력물을 옵션별로 구성해 바로 인쇄하거나 HTML 파일로 저장할 수 있습니다.</p>
+          <p class="text-[11px] text-slate-500 mt-0.5 truncate">민원인 배부용 안내장 또는 민원 관련 참고용 출력물을 옵션별로 구성해 바로 인쇄하거나 HTML 파일로 저장할 수 있습니다.</p>
         </div>
         <button data-close="printPreviewModal" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500 shrink-0">✕</button>
       </div>
@@ -1031,7 +1031,7 @@
               <label class="block font-bold text-navy mb-1">2. 출력 양식</label>
               <select id="ppTemplate" class="w-full px-2 py-1.5 rounded-lg border border-borderc bg-white font-medium">
                 <option value="visitor">민원인 배부용</option>
-                <option value="staff">직원 업무·교육용</option>
+                <option value="staff">민원 관련 참고용</option>
               </select>
             </div>
             <div>
@@ -1293,7 +1293,7 @@
 
         // 17. 타기관 / 동사무소 불가 (2)
         { id: 'd47', category: '타기관', name: '법인등기부등본 · 법인인감증명서', channels: ['타기관'], feeCounter: null, feeKiosk: null, feeOnline: 1400, defaultChannel: '타기관', defaultPeriod: '해당없음', defaultOptions: '동사무소 및 내부 무인기 발급 절대 불가', selfReq: '법원 등기소·법인 통합무인기·인터넷등기소', proxyReq: '등기소 창구 1,600원 / 무인·인터넷 발급 1,400원', notes: '2026.11.23 수수료 400원 인상 반영', tip: '행정복지센터 창구에서 절대 발급 불가 — 등기소·인터넷등기소 안내', source: '대법원 인터넷등기소 (2026.11.23)' },
-        { id: 'd48', category: '타기관', name: '혼인신고 (시·구청·읍·면 전용)', channels: ['타기관'], feeCounter: null, feeKiosk: null, feeOnline: null, defaultChannel: '타기관', defaultPeriod: '해당없음', defaultOptions: '동 행정복지센터 접수 절대 불가', selfReq: '혼인신고서(성년 증인 2명 서명), 부부 신분증', proxyReq: '1인 방문 시 미동행 배우자 신분증 또는 인감증명서', notes: '시·구청, 읍·면사무소 민원실만 접수 가능', tip: '신규직원 최다 오안내 — 동사무소 불가 안내 후 구청 안내', source: '가족관계등록법' },
+        { id: 'd48', category: '타기관', name: '혼인신고 (시·구청·읍·면 전용)', channels: ['타기관'], feeCounter: null, feeKiosk: null, feeOnline: null, defaultChannel: '타기관', defaultPeriod: '해당없음', defaultOptions: '동 행정복지센터 접수 절대 불가', selfReq: '혼인신고서(성년 증인 2명 서명), 부부 신분증', proxyReq: '1인 방문 시 미동행 배우자 신분증 또는 인감증명서', notes: '시·구청, 읍·면사무소 민원실만 접수 가능', tip: '최다 오안내 — 동사무소 불가 안내 후 구청 안내', source: '가족관계등록법' },
       ];
     }
 
@@ -1566,12 +1566,12 @@
           fileType: '',
           createdAt: '2026-12-31 09:00',
           updatedAt: '2026-12-31 09:00',
-          history: [{ ts: '2026-12-31 09:00', editor: '시스템', version: 'v1.0', note: '기본 교육용 샘플 등록' }]
+          history: [{ ts: '2026-12-31 09:00', editor: '시스템', version: 'v1.0', note: '기본 샘플 등록' }]
         },
         {
           id: 'm_seed_2',
           type: 'authored',
-          title: '신규직원 무인발급기·정부24 안내 기본 매뉴얼',
+          title: '무인발급기·정부24 안내 기본 매뉴얼',
           category: '무인발급기',
           version: 'v1.0',
           author: '행정복지센터 교육담당 (기본 샘플)',
@@ -1581,7 +1581,7 @@
           pinned: false,
           linkedDocIds: ['d1', 'd2', 'd14', 'd22', 'd24', 'd41', 'd43'],
           linkedPurposeIds: ['p1', 'p2', 'p12', 'p13'],
-          content: `# 신규직원 무인발급기·정부24 안내 기본 매뉴얼
+          content: `# 무인발급기·정부24 안내 기본 매뉴얼
 
 ## 1. 동사무소 4대 발급 경로 구분
 - **① 창구 직접:** 인감(매도용/금융·법원용), 본인서명, 전입세대확인서, 출생·사망신고
@@ -1601,7 +1601,7 @@
           fileSize: 0,
           createdAt: '2026-12-31 09:00',
           updatedAt: '2026-12-31 09:00',
-          history: [{ ts: '2026-12-31 09:00', editor: '시스템', version: 'v1.0', note: '기본 교육용 샘플 등록' }]
+          history: [{ ts: '2026-12-31 09:00', editor: '시스템', version: 'v1.0', note: '기본 샘플 등록' }]
         }
       ];
     }
@@ -3640,7 +3640,7 @@
             <div>
               <div style="font-size: 10.5px; font-weight: 700; color: #0F766E; letter-spacing: 0.02em;">
                 ${esc(cfg.centerName)}${cfg.centerPhone ? ` · 문의 ${esc(cfg.centerPhone)}` : ''}
-                ${isStaff ? ' · [신규직원 업무·교육용]' : ' · [민원인 안내 체크리스트]'}
+                ${isStaff ? ' · [민원 관련 참고용]' : ' · [민원인 안내 체크리스트]'}
               </div>
               <h1 style="font-size: 20px; font-weight: 800; color: #1B365D; margin: 4px 0 3px 0; line-height: 1.25;">${esc(purpose.title)}</h1>
               <div style="font-size: 11px; color: #475569;">
@@ -3818,7 +3818,7 @@
       paper.innerHTML = cardsHtml;
 
       document.getElementById('ppSummaryText').textContent =
-        `선택 ${selected.length}개 목적 · ${cfg.template === 'staff' ? '직원 업무·교육용' : '민원인 배부용'} · A4 ${cfg.orientation === 'landscape' ? '가로' : '세로'}`;
+        `선택 ${selected.length}개 목적 · ${cfg.template === 'staff' ? '민원 관련 참고용' : '민원인 배부용'} · A4 ${cfg.orientation === 'landscape' ? '가로' : '세로'}`;
     }
 
     function executeDirectPrint() {
