@@ -116,3 +116,23 @@ create index if not exists idx_dc_guide_history_created on public.dc_guide_histo
 
 alter table public.dc_guide_state enable row level security;
 alter table public.dc_guide_history enable row level security;
+
+-- 9. 아이디별(개인/부서 공용) 민원서류 안내 가이드 데이터 테이블
+create table if not exists public.dc_guide_user_data (
+  user_id text primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+-- (기존 dc_guide_history 테이블이 없으면 생성)
+create table if not exists public.dc_guide_history (
+  id text primary key,
+  user_id text not null,
+  action text not null default '수정',
+  summary text default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_dc_guide_history_created on public.dc_guide_history (created_at desc);
+
+alter table public.dc_guide_user_data enable row level security;
+alter table public.dc_guide_history enable row level security;

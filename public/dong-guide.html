@@ -4260,18 +4260,26 @@
       var STORAGE_KEY = 'dong_office_guide_v2026_12_v1';
       var syncTimer = null;
       var suppressSync = false;
-      var lastMeta = null;
 
       function getCreds() {
         var userId = '';
         var adminToken = '';
         try {
-          userId = (localStorage.getItem('dc_user') || '').trim();
+          userId = (localStorage.getItem('dc_user') || '').trim().toLowerCase();
           if (sessionStorage.getItem('dc_admin_mode') === '1') {
             adminToken = (sessionStorage.getItem('dc_admin_token') || '').trim();
           }
         } catch (e) {}
-        return { userId: userId, adminToken: adminToken, isLoggedIn: Boolean(userId || adminToken) };
+        var isAdmin = Boolean(adminToken);
+        var effectiveId = isAdmin ? (userId || 'admin') : userId;
+        return { userId: effectiveId, rawUserId: userId, adminToken: adminToken, isAdmin: isAdmin, isLoggedIn: Boolean(effectiveId) };
+      }
+
+      function buildHeaders(creds) {
+        var h = { 'Content-Type': 'application/json' };
+        if (creds.adminToken) h['x-admin-token'] = creds.adminToken;
+        if (creds.userId) h['x-user-id'] = creds.userId;
+        return h;
       }
 
       function showToast(msg, isErr) {
@@ -4290,42 +4298,56 @@
         el._t = setTimeout(function () { el.style.opacity = '0'; }, 2600);
       }
 
-      function updateMetaPill(updatedAt, updatedBy) {
+      function updateMetaPill(updatedAt, userId) {
         var pill = document.getElementById('dgDbMeta');
         if (!pill) return;
+        if (!userId) {
+          pill.textContent = '열람 전용 (기본값)';
+          return;
+        }
         if (!updatedAt) {
-          pill.textContent = 'DB 초기 상태';
+          pill.textContent = '내 DB 초기값 · ' + userId;
           return;
         }
         var d = new Date(updatedAt);
         var ts = isNaN(d.getTime()) ? updatedAt : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-        pill.textContent = 'DB 동기화 · ' + (updatedBy || 'system') + ' (' + ts + ')';
+        pill.textContent = '내 DB · ' + userId + ' (' + ts + ')';
       }
 
       function ensureHistoryUi() {
-        if (document.getElementById('dgHistBtn')) return;
         var badge = document.getElementById('dgAuthBadge');
         if (!badge || !badge.parentNode) return;
 
-        var meta = document.createElement('span');
-        meta.id = 'dgDbMeta';
-        meta.className = 'no-print';
-        meta.style.cssText = 'font-size:11px;color:#475569;background:#f1f5f9;border:1px solid #cbd5e1;padding:4px 8px;border-radius:9999px;font-weight:600;white-space:nowrap;';
-        meta.textContent = 'DB 연결 중...';
+        if (!document.getElementById('dgDbMeta')) {
+          var meta = document.createElement('span');
+          meta.id = 'dgDbMeta';
+          meta.className = 'no-print';
+          meta.style.cssText = 'font-size:11px;color:#475569;background:#f1f5f9;border:1px solid #cbd5e1;padding:4px 8px;border-radius:9999px;font-weight:600;white-space:nowrap;';
+          meta.textContent = 'DB 연결 중...';
+          badge.parentNode.insertBefore(meta, badge.nextSibling);
+        }
 
-        var btn = document.createElement('button');
-        btn.id = 'dgHistBtn';
-        btn.type = 'button';
-        btn.className = 'no-print';
-        btn.style.cssText = 'font-size:12px;font-weight:700;color:#0f172a;background:#fff;border:1px solid #cbd5e1;padding:4px 10px;border-radius:9999px;cursor:pointer;white-space:nowrap;';
-        btn.textContent = '수정 이력';
-        btn.addEventListener('click', openHistoryModal);
+        if (!document.getElementById('dgHistBtn')) {
+          var btn = document.createElement('button');
+          btn.id = 'dgHistBtn';
+          btn.type = 'button';
+          btn.className = 'no-print';
+          btn.style.cssText = 'font-size:12px;font-weight:700;color:#0f172a;background:#fff;border:1px solid #cbd5e1;padding:4px 10px;border-radius:9999px;cursor:pointer;white-space:nowrap;';
+          btn.textContent = '수정 이력';
+          btn.addEventListener('click', openHistoryModal);
+          var metaEl = document.getElementById('dgDbMeta');
+          badge.parentNode.insertBefore(btn, metaEl ? metaEl.nextSibling : badge.nextSibling);
+        }
+      }
 
-        badge.parentNode.insertBefore(meta, badge.nextSibling);
-        badge.parentNode.insertBefore(btn, meta.nextSibling);
+      function safeText(v) {
+        return String(v == null ? '' : v).replace(/[<>&"']/g, function (c) {
+          return ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[c];
+        });
       }
 
       function openHistoryModal() {
+        var creds = getCreds();
         var modal = document.getElementById('dgHistModal');
         if (!modal) {
           modal = document.createElement('div');
@@ -4333,9 +4355,9 @@
           modal.className = 'no-print';
           modal.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;';
           modal.innerHTML =
-            '<div style="background:#fff;border-radius:14px;width:min(620px,100%);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(15,23,42,.25);overflow:hidden;">' +
+            '<div style="background:#fff;border-radius:14px;width:min(760px,100%);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(15,23,42,.25);overflow:hidden;">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">' +
-                '<b style="font-size:15px;color:#0f172a;">가이드 DB 수정 이력</b>' +
+                '<b id="dgHistTitle" style="font-size:15px;color:#0f172a;">가이드 DB 수정 이력</b>' +
                 '<button id="dgHistClose" type="button" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">닫기</button>' +
               '</div>' +
               '<div id="dgHistBody" style="padding:14px 18px;overflow-y:auto;font-size:13px;color:#334155;">불러오는 중...</div>' +
@@ -4345,33 +4367,69 @@
           modal.addEventListener('click', function (ev) { if (ev.target === modal) modal.style.display = 'none'; });
         }
         modal.style.display = 'flex';
+        var titleEl = document.getElementById('dgHistTitle');
         var body = document.getElementById('dgHistBody');
+        titleEl.textContent = creds.isAdmin ? '가이드 DB 전체 현황 & 수정 이력 (관리자)' : ('내 가이드 수정 이력 · ' + (creds.userId || '비로그인'));
         body.innerHTML = '불러오는 중...';
-        fetch('/api/guide/history')
-          .then(function (r) { return r.json(); })
+
+        if (!creds.isLoggedIn) {
+          body.innerHTML = '<div style="color:#64748b;padding:18px 0;text-align:center;">로그인한 사용자만 본인의 수정 이력을 볼 수 있습니다.</div>';
+          return;
+        }
+
+        var url = creds.isAdmin ? '/api/admin/guide/overview' : ('/api/guide/history?user_id=' + encodeURIComponent(creds.userId));
+        fetch(url, { headers: buildHeaders(creds) })
+          .then(function (r) {
+            return r.text().then(function (txt) {
+              try { return { ok: r.ok, json: JSON.parse(txt) }; }
+              catch (e) { return { ok: false, json: { error: '서버 응답이 JSON이 아닙니다 (HTTP ' + r.status + ')' } }; }
+            });
+          })
           .then(function (res) {
-            var items = (res && res.items) || [];
-            if (!items.length) {
-              body.innerHTML = '<div style="color:#64748b;padding:18px 0;text-align:center;">아직 DB에 기록된 수정 이력이 없습니다.</div>';
+            if (!res.ok || !res.json.ok) {
+              body.innerHTML = '<div style="color:#dc2626;">이력 조회 실패: ' + safeText(res.json.error || '오류') + '</div>';
               return;
             }
-            var html = '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
-              '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;border-bottom:1px solid #cbd5e1;">일시</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">아이디</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">구분</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">내용</th></tr></thead><tbody>';
-            items.forEach(function (it) {
-              var d = new Date(it.created_at);
-              var ts = isNaN(d.getTime()) ? String(it.created_at || '') : d.toLocaleString('ko-KR');
-              html += '<tr>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;white-space:nowrap;">' + ts + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#0f766e;">' + String(it.user_id || '').replace(/[<>&"']/g, '') + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + String(it.action || '').replace(/[<>&"']/g, '') + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + String(it.summary || '').replace(/[<>&"']/g, '') + '</td>' +
-              '</tr>';
-            });
-            html += '</tbody></table>';
+            var html = '';
+            if (creds.isAdmin && Array.isArray(res.json.users)) {
+              html += '<div style="margin-bottom:14px;"><b style="display:block;margin-bottom:6px;color:#0f172a;">저장된 아이디 목록 (' + res.json.users.length + '개)</b>';
+              if (!res.json.users.length) {
+                html += '<div style="color:#64748b;font-size:12px;">아직 저장된 아이디가 없습니다.</div>';
+              } else {
+                html += '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
+                res.json.users.forEach(function (u) {
+                  var d = new Date(u.updated_at);
+                  var ts = isNaN(d.getTime()) ? '' : ((d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
+                  html += '<span style="font-size:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;padding:3px 9px;border-radius:9999px;font-weight:700;">' + safeText(u.user_id) + (ts ? ' · ' + ts : '') + '</span>';
+                });
+                html += '</div>';
+              }
+              html += '</div>';
+            }
+
+            var items = creds.isAdmin ? (res.json.history || []) : (res.json.items || []);
+            html += '<b style="display:block;margin-bottom:6px;color:#0f172a;">변경 이력 (' + items.length + '건)</b>';
+            if (!items.length) {
+              html += '<div style="color:#64748b;padding:12px 0;text-align:center;">아직 DB에 기록된 수정 이력이 없습니다.</div>';
+            } else {
+              html += '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+                '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;border-bottom:1px solid #cbd5e1;">일시</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">아이디</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">구분</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">내용</th></tr></thead><tbody>';
+              items.forEach(function (it) {
+                var d = new Date(it.created_at);
+                var ts = isNaN(d.getTime()) ? safeText(it.created_at) : d.toLocaleString('ko-KR');
+                html += '<tr>' +
+                  '<td style="padding:8px;border-bottom:1px solid #e2e8f0;white-space:nowrap;">' + ts + '</td>' +
+                  '<td style="padding:8px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#0f766e;">' + safeText(it.user_id) + '</td>' +
+                  '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + safeText(it.action) + '</td>' +
+                  '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + safeText(it.summary) + '</td>' +
+                '</tr>';
+              });
+              html += '</tbody></table>';
+            }
             body.innerHTML = html;
           })
           .catch(function (err) {
-            body.innerHTML = '<div style="color:#dc2626;">이력 조회 실패: ' + err.message + '</div>';
+            body.innerHTML = '<div style="color:#dc2626;">이력 조회 오류: ' + safeText(err.message) + '</div>';
           });
       }
 
@@ -4380,36 +4438,37 @@
         if (!creds.isLoggedIn) return;
         var parsed;
         try { parsed = JSON.parse(rawJson); } catch (e) { return; }
-        var headers = { 'Content-Type': 'application/json' };
-        if (creds.adminToken) headers['x-admin-token'] = creds.adminToken;
-        if (creds.userId) headers['x-user-id'] = creds.userId;
 
-        fetch('/api/guide', {
+        fetch('/api/guide/user', {
           method: 'PUT',
-          headers: headers,
+          headers: buildHeaders(creds),
           body: JSON.stringify({
             user_id: creds.userId,
-            admin_token: creds.adminToken,
             action: '수정',
-            summary: '가이드 데이터 업데이트',
+            summary: '가이드 데이터 저장 (아이디 전용)',
             data: parsed
           })
         })
-          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (r) {
+            return r.text().then(function (txt) {
+              try { return { ok: r.ok, j: JSON.parse(txt) }; }
+              catch (e) { return { ok: false, j: { error: 'HTTP ' + r.status } }; }
+            });
+          })
           .then(function (res) {
             if (!res.ok || !res.j.ok) {
               showToast('DB 저장 실패: ' + (res.j && res.j.error ? res.j.error : '오류'), true);
               return;
             }
-            updateMetaPill(res.j.updated_at, res.j.updated_by);
-            showToast('DB 저장 완료 (' + res.j.updated_by + ')', false);
+            updateMetaPill(res.j.updated_at, res.j.user_id);
+            showToast('내 DB 저장 완료 (' + res.j.user_id + ')', false);
           })
           .catch(function (err) {
             showToast('DB 연결 오류: ' + err.message, true);
           });
       }
 
-      // localStorage.setItem 후킹: STORAGE_KEY 변경 시 DB로 자동 저장
+      // localStorage.setItem 후킹: STORAGE_KEY 변경 시 내 아이디 DB로 자동 저장
       var origSetItem = localStorage.setItem.bind(localStorage);
       localStorage.setItem = function (key, val) {
         origSetItem(key, val);
@@ -4421,28 +4480,37 @@
         }
       };
 
-      // 초기 로드 시 서버 DB에서 최신 상태 동기화
       function loadFromDb() {
         ensureHistoryUi();
-        fetch('/api/guide')
-          .then(function (r) { return r.json(); })
+        var creds = getCreds();
+        if (!creds.isLoggedIn) {
+          updateMetaPill(null, null);
+          return;
+        }
+        fetch('/api/guide/user?user_id=' + encodeURIComponent(creds.userId), { headers: buildHeaders(creds) })
+          .then(function (r) {
+            return r.text().then(function (txt) {
+              try { return JSON.parse(txt); } catch (e) { return null; }
+            });
+          })
           .then(function (res) {
             if (!res || !res.ok) return;
-            updateMetaPill(res.updated_at, res.updated_by);
+            updateMetaPill(res.updated_at, creds.userId);
             if (res.exists && res.data) {
               var remoteStr = JSON.stringify(res.data);
               var localStr = localStorage.getItem(STORAGE_KEY) || '';
+              var reloadFlag = 'dg_reloaded_' + creds.userId;
               if (remoteStr !== localStr) {
                 suppressSync = true;
                 origSetItem(STORAGE_KEY, remoteStr);
                 suppressSync = false;
-                if (!sessionStorage.getItem('dg_db_reloaded_once')) {
-                  sessionStorage.setItem('dg_db_reloaded_once', '1');
+                if (!sessionStorage.getItem(reloadFlag)) {
+                  sessionStorage.setItem(reloadFlag, '1');
                   location.reload();
                   return;
                 }
               }
-              sessionStorage.removeItem('dg_db_reloaded_once');
+              sessionStorage.removeItem(reloadFlag);
             }
           })
           .catch(function () {

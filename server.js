@@ -1683,6 +1683,199 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
   }
 });
 
+
+/* -------------------- 아이디별 민원서류 안내 가이드 DB & 관리자 이력 API -------------------- */
+const GUIDE_USER_JSON = path.join(DATA_DIR, 'guide_user_data.json');
+const GUIDE_HISTORY_JSON = path.join(DATA_DIR, 'guide_history.json');
+
+function readLocalGuideUsers() {
+  try {
+    if (!fs.existsSync(GUIDE_USER_JSON)) return {};
+    return JSON.parse(fs.readFileSync(GUIDE_USER_JSON, 'utf8')) || {};
+  } catch { return {}; }
+}
+function writeLocalGuideUsers(obj) {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    writeFileAtomic(GUIDE_USER_JSON, JSON.stringify(obj, null, 2));
+  } catch (e) { console.error('[guide_user_data write]', e.message); }
+}
+function readLocalGuideHistory() {
+  try {
+    if (!fs.existsSync(GUIDE_HISTORY_JSON)) return [];
+    const arr = JSON.parse(fs.readFileSync(GUIDE_HISTORY_JSON, 'utf8'));
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+function writeLocalGuideHistory(arr) {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    writeFileAtomic(GUIDE_HISTORY_JSON, JSON.stringify(arr.slice(0, 500), null, 2));
+  } catch (e) { console.error('[guide_history write]', e.message); }
+}
+
+async function resolveGuideCaller(req) {
+  if (isAdminAuthorized(req)) {
+    const asUser = normalizeId(req.query.user_id || req.body?.user_id || req.headers['x-user-id'] || '');
+    return { ok: true, userId: asUser || 'admin', isAdmin: true };
+  }
+  const rawId = normalizeId(req.query.user_id || req.body?.user_id || req.headers['x-user-id'] || '');
+  if (!rawId) return { ok: false, error: '로그인이 필요합니다.' };
+
+  if (HAS_SUPABASE) {
+    try {
+      const r = await sb.get('/dc_users', { params: { select: 'user_id,display_id', user_id: 'eq.' + rawId, limit: 1 } });
+      const row = Array.isArray(r.data) ? r.data[0] : null;
+      if (row) return { ok: true, userId: normalizeId(row.user_id), displayId: row.display_id || row.user_id, isAdmin: false };
+      return { ok: false, error: '등록된 계정을 찾을 수 없습니다. 다시 로그인해 주세요.' };
+    } catch (e) {
+      return { ok: false, error: '계정 확인 오류: ' + e.message };
+    }
+  } else {
+    const users = typeof readUsersLocal === 'function' ? readUsersLocal() : {};
+    if (users && users[rawId]) {
+      return { ok: true, userId: rawId, displayId: users[rawId].display_id || rawId, isAdmin: false };
+    }
+    return { ok: true, userId: rawId, displayId: rawId, isAdmin: false };
+  }
+}
+
+// 1) 내 아이디(또는 관리자 지정 아이디)의 가이드 데이터 조회
+app.get('/api/guide/user', async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    if (!caller.ok) return res.json({ ok: true, exists: false, data: null, user_id: null });
+
+    if (HAS_SUPABASE) {
+      const r = await sb.get('/dc_guide_user_data', {
+        params: { select: 'user_id,data,updated_at', user_id: 'eq.' + caller.userId, limit: 1 }
+      });
+      const row = Array.isArray(r.data) ? r.data[0] : null;
+      if (!row) return res.json({ ok: true, mode: 'supabase', exists: false, user_id: caller.userId, data: null, updated_at: null });
+      return res.json({ ok: true, mode: 'supabase', exists: true, user_id: row.user_id, data: row.data, updated_at: row.updated_at });
+    } else {
+      const all = readLocalGuideUsers();
+      const row = all[caller.userId];
+      if (!row) return res.json({ ok: true, mode: 'local_json', exists: false, user_id: caller.userId, data: null, updated_at: null });
+      return res.json({ ok: true, mode: 'local_json', exists: true, user_id: caller.userId, data: row.data, updated_at: row.updated_at });
+    }
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// 2) 내 아이디 전용 가이드 데이터 저장 + 이력 기록
+app.put('/api/guide/user', async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    if (!caller.ok) return res.status(401).json({ ok: false, error: caller.error });
+
+    const data = req.body?.data;
+    if (!data || typeof data !== 'object') {
+      return res.status(400).json({ ok: false, error: '저장할 가이드 데이터가 올바르지 않습니다.' });
+    }
+
+    const action = String(req.body?.action || '수정').slice(0, 30);
+    const summary = String(req.body?.summary || '가이드 데이터 저장').slice(0, 200);
+    const nowIso = new Date().toISOString();
+    const histId = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_guide_user_data', {
+        user_id: caller.userId,
+        data,
+        updated_at: nowIso
+      }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+
+      try {
+        await sb.post('/dc_guide_history', {
+          id: histId,
+          user_id: caller.userId,
+          action,
+          summary,
+          created_at: nowIso
+        });
+      } catch (he) { console.warn('[dc_guide_history insert]', he.message); }
+
+      return res.json({ ok: true, mode: 'supabase', user_id: caller.userId, updated_at: nowIso });
+    } else {
+      const all = readLocalGuideUsers();
+      all[caller.userId] = { data, updated_at: nowIso };
+      writeLocalGuideUsers(all);
+      const hist = readLocalGuideHistory();
+      hist.unshift({ id: histId, user_id: caller.userId, action, summary, created_at: nowIso });
+      writeLocalGuideHistory(hist);
+      return res.json({ ok: true, mode: 'local_json', user_id: caller.userId, updated_at: nowIso });
+    }
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// 3) 수정 이력 조회 (관리자는 전체 아이디 조회 가능, 일반 사용자는 본인 아이디만)
+app.get('/api/guide/history', async (req, res) => {
+  try {
+    const isAdmin = isAdminAuthorized(req);
+    const reqUserId = normalizeId(req.query.user_id || req.headers['x-user-id'] || '');
+    const filterUser = isAdmin ? normalizeId(req.query.filter_user || '') : reqUserId;
+
+    if (!isAdmin && !filterUser) {
+      return res.json({ ok: true, isAdmin: false, items: [] });
+    }
+
+    if (HAS_SUPABASE) {
+      const params = {
+        select: 'id,user_id,action,summary,created_at',
+        order: 'created_at.desc',
+        limit: isAdmin ? 200 : 100
+      };
+      if (filterUser) params.user_id = 'eq.' + filterUser;
+      const r = await sb.get('/dc_guide_history', { params });
+      return res.json({ ok: true, mode: 'supabase', isAdmin, items: Array.isArray(r.data) ? r.data : [] });
+    } else {
+      let items = readLocalGuideHistory();
+      if (filterUser) items = items.filter(it => normalizeId(it.user_id) === filterUser);
+      return res.json({ ok: true, mode: 'local_json', isAdmin, items: items.slice(0, isAdmin ? 200 : 100) });
+    }
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message, items: [] });
+  }
+});
+
+// 4) 관리자 전용: 저장된 모든 아이디 목록 & 각 아이디별 가이드 데이터 조회
+app.get('/api/admin/guide/overview', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: '관리자 권한이 필요합니다.' });
+
+    if (HAS_SUPABASE) {
+      const rUsers = await sb.get('/dc_guide_user_data', {
+        params: { select: 'user_id,updated_at', order: 'updated_at.desc', limit: 200 }
+      });
+      const rHist = await sb.get('/dc_guide_history', {
+        params: { select: 'id,user_id,action,summary,created_at', order: 'created_at.desc', limit: 200 }
+      });
+      return res.json({
+        ok: true,
+        mode: 'supabase',
+        users: Array.isArray(rUsers.data) ? rUsers.data : [],
+        history: Array.isArray(rHist.data) ? rHist.data : []
+      });
+    } else {
+      const all = readLocalGuideUsers();
+      const users = Object.keys(all).map(uid => ({ user_id: uid, updated_at: all[uid].updated_at }))
+        .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+      return res.json({
+        ok: true,
+        mode: 'local_json',
+        users,
+        history: readLocalGuideHistory().slice(0, 200)
+      });
+    }
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log('[OK] v1.1.1 on http://localhost:' + PORT);
 });
