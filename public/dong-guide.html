@@ -124,7 +124,6 @@
       cursor: not-allowed !important;
     }
   </style>
-
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -3712,346 +3711,6 @@
     <button onclick="window.print()">인쇄 / PDF 저장</button>
   </div>
   <div class="wrap">${bodyHtml}</div>
-
-  <script id="dg-auth-gate">
-    (function () {
-      function getAuthState() {
-        var userId = '';
-        var isAdmin = false;
-        try {
-          userId = (localStorage.getItem('dc_user') || '').trim();
-          isAdmin = sessionStorage.getItem('dc_admin_mode') === '1' && !!sessionStorage.getItem('dc_admin_token');
-        } catch (e) {}
-        var isLoggedIn = Boolean(userId || isAdmin);
-        var displayName = userId || (isAdmin ? '관리자' : '');
-        return { isLoggedIn: isLoggedIn, userId: userId, isAdmin: isAdmin, displayName: displayName };
-      }
-
-      function showAuthToast(msg) {
-        var el = document.getElementById('dgAuthToast');
-        if (!el) {
-          el = document.createElement('div');
-          el.id = 'dgAuthToast';
-          el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99999;background:#0f172a;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 10px 25px rgba(15,23,42,.25);transition:opacity .2s;';
-          document.body.appendChild(el);
-        }
-        el.textContent = msg;
-        el.style.opacity = '1';
-        clearTimeout(el._t);
-        el._t = setTimeout(function () { el.style.opacity = '0'; }, 2800);
-      }
-
-      function ensureBadge() {
-        var badge = document.getElementById('dgAuthBadge');
-        if (badge) return badge;
-        var editorInput = document.getElementById('editorNameInput');
-        if (!editorInput) return null;
-        var labelWrap = editorInput.closest('label') || editorInput.parentElement;
-        badge = document.createElement('span');
-        badge.id = 'dgAuthBadge';
-        badge.className = 'dg-auth-badge no-print';
-        if (labelWrap && labelWrap.parentNode) {
-          labelWrap.parentNode.insertBefore(badge, labelWrap);
-        }
-        return badge;
-      }
-
-      function applyAuthUI() {
-        var auth = getAuthState();
-        var badge = ensureBadge();
-        var editorInput = document.getElementById('editorNameInput');
-
-        if (auth.isLoggedIn) {
-          document.body.classList.remove('dg-readonly');
-          if (editorInput) {
-            editorInput.value = auth.displayName;
-            editorInput.readOnly = true;
-            editorInput.title = '로그인된 계정으로 수정 이력이 기록됩니다.';
-          }
-          if (badge) {
-            badge.className = 'dg-auth-badge is-login no-print';
-            badge.innerHTML = '편집 가능 · <b>' + auth.displayName.replace(/[<>&"']/g, '') + '</b>';
-          }
-        } else {
-          document.body.classList.add('dg-readonly');
-          if (editorInput) {
-            editorInput.value = '';
-            editorInput.placeholder = '로그인 필요';
-            editorInput.readOnly = true;
-            editorInput.title = '메인 지도 화면에서 로그인한 사용자만 편집할 수 있습니다.';
-          }
-          if (badge) {
-            badge.className = 'dg-auth-badge is-guest no-print';
-            badge.innerHTML = '열람 전용 (로그인 필요) <a class="dg-auth-login-link" href="/">로그인</a>';
-          }
-        }
-      }
-
-      // 편집/추가/삭제/초기화/가져오기/복원 클릭 차단 (비로그인 시)
-      var EDIT_KEYWORDS = ['추가', '수정', '삭제', '편집', '초기화', '복원', '가져오기', '저장'];
-      var ALLOW_KEYWORDS = ['체크', '인쇄', '다운로드', '내보내기', 'CSV', '닫기', '취소', '필터', '검색', '로그인', '복사'];
-
-      document.addEventListener('click', function (e) {
-        var auth = getAuthState();
-        if (auth.isLoggedIn) return;
-
-        var target = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
-        if (!target) return;
-
-        var txt = (target.textContent || '').trim();
-        var id = (target.id || '').toLowerCase();
-        var da = (target.getAttribute('data-action') || '').toLowerCase();
-
-        // 허용 키워드는 통과
-        for (var i = 0; i < ALLOW_KEYWORDS.length; i++) {
-          if (txt.indexOf(ALLOW_KEYWORDS[i]) !== -1 && txt.indexOf('삭제') === -1 && txt.indexOf('수정') === -1) {
-            return;
-          }
-        }
-
-        var isEditAction =
-          da.indexOf('edit') !== -1 || da.indexOf('del') !== -1 || da.indexOf('add') !== -1 ||
-          da.indexOf('save') !== -1 || da.indexOf('reset') !== -1 || da.indexOf('remove') !== -1 ||
-          id.indexOf('add') !== -1 || id.indexOf('edit') !== -1 || id.indexOf('del') !== -1 ||
-          id.indexOf('reset') !== -1 || id.indexOf('import') !== -1 || id.indexOf('restore') !== -1;
-
-        if (!isEditAction) {
-          for (var j = 0; j < EDIT_KEYWORDS.length; j++) {
-            if (txt.indexOf(EDIT_KEYWORDS[j]) !== -1) {
-              isEditAction = true;
-              break;
-            }
-          }
-        }
-
-        if (isEditAction) {
-          e.preventDefault();
-          e.stopPropagation();
-          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-          showAuthToast('로그인한 사용자만 편집할 수 있습니다. 상단의 [로그인]을 눌러 먼저 로그인해 주세요.');
-        }
-      }, true);
-
-      // 다른 탭(지도 메인 화면)에서 로그인/로그아웃 시 자동 반영
-      window.addEventListener('storage', function (e) {
-        if (!e.key || e.key === 'dc_user') applyAuthUI();
-      });
-      window.addEventListener('focus', applyAuthUI);
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyAuthUI);
-      } else {
-        applyAuthUI();
-      }
-      setTimeout(applyAuthUI, 300);
-    })();
-  </script>
-
-
-  <script id="dg-db-sync">
-    (function () {
-      var STORAGE_KEY = 'dong_office_guide_v2026_12_v1';
-      var syncTimer = null;
-      var suppressSync = false;
-      var lastMeta = null;
-
-      function getCreds() {
-        var userId = '';
-        var adminToken = '';
-        try {
-          userId = (localStorage.getItem('dc_user') || '').trim();
-          if (sessionStorage.getItem('dc_admin_mode') === '1') {
-            adminToken = (sessionStorage.getItem('dc_admin_token') || '').trim();
-          }
-        } catch (e) {}
-        return { userId: userId, adminToken: adminToken, isLoggedIn: Boolean(userId || adminToken) };
-      }
-
-      function showToast(msg, isErr) {
-        var el = document.getElementById('dgSyncToast');
-        if (!el) {
-          el = document.createElement('div');
-          el.id = 'dgSyncToast';
-          el.style.cssText = 'position:fixed;bottom:64px;right:20px;z-index:99998;padding:9px 14px;border-radius:10px;font-size:12px;font-weight:700;box-shadow:0 8px 20px rgba(15,23,42,.18);transition:opacity .2s;';
-          document.body.appendChild(el);
-        }
-        el.style.background = isErr ? '#dc2626' : '#0f766e';
-        el.style.color = '#fff';
-        el.textContent = msg;
-        el.style.opacity = '1';
-        clearTimeout(el._t);
-        el._t = setTimeout(function () { el.style.opacity = '0'; }, 2600);
-      }
-
-      function updateMetaPill(updatedAt, updatedBy) {
-        var pill = document.getElementById('dgDbMeta');
-        if (!pill) return;
-        if (!updatedAt) {
-          pill.textContent = 'DB 초기 상태';
-          return;
-        }
-        var d = new Date(updatedAt);
-        var ts = isNaN(d.getTime()) ? updatedAt : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-        pill.textContent = 'DB 동기화 · ' + (updatedBy || 'system') + ' (' + ts + ')';
-      }
-
-      function ensureHistoryUi() {
-        if (document.getElementById('dgHistBtn')) return;
-        var badge = document.getElementById('dgAuthBadge');
-        if (!badge || !badge.parentNode) return;
-
-        var meta = document.createElement('span');
-        meta.id = 'dgDbMeta';
-        meta.className = 'no-print';
-        meta.style.cssText = 'font-size:11px;color:#475569;background:#f1f5f9;border:1px solid #cbd5e1;padding:4px 8px;border-radius:9999px;font-weight:600;white-space:nowrap;';
-        meta.textContent = 'DB 연결 중...';
-
-        var btn = document.createElement('button');
-        btn.id = 'dgHistBtn';
-        btn.type = 'button';
-        btn.className = 'no-print';
-        btn.style.cssText = 'font-size:12px;font-weight:700;color:#0f172a;background:#fff;border:1px solid #cbd5e1;padding:4px 10px;border-radius:9999px;cursor:pointer;white-space:nowrap;';
-        btn.textContent = '수정 이력';
-        btn.addEventListener('click', openHistoryModal);
-
-        badge.parentNode.insertBefore(meta, badge.nextSibling);
-        badge.parentNode.insertBefore(btn, meta.nextSibling);
-      }
-
-      function openHistoryModal() {
-        var modal = document.getElementById('dgHistModal');
-        if (!modal) {
-          modal = document.createElement('div');
-          modal.id = 'dgHistModal';
-          modal.className = 'no-print';
-          modal.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;';
-          modal.innerHTML =
-            '<div style="background:#fff;border-radius:14px;width:min(620px,100%);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(15,23,42,.25);overflow:hidden;">' +
-              '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">' +
-                '<b style="font-size:15px;color:#0f172a;">가이드 DB 수정 이력</b>' +
-                '<button id="dgHistClose" type="button" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">닫기</button>' +
-              '</div>' +
-              '<div id="dgHistBody" style="padding:14px 18px;overflow-y:auto;font-size:13px;color:#334155;">불러오는 중...</div>' +
-            '</div>';
-          document.body.appendChild(modal);
-          modal.querySelector('#dgHistClose').addEventListener('click', function () { modal.style.display = 'none'; });
-          modal.addEventListener('click', function (ev) { if (ev.target === modal) modal.style.display = 'none'; });
-        }
-        modal.style.display = 'flex';
-        var body = document.getElementById('dgHistBody');
-        body.innerHTML = '불러오는 중...';
-        fetch('/api/guide/history')
-          .then(function (r) { return r.json(); })
-          .then(function (res) {
-            var items = (res && res.items) || [];
-            if (!items.length) {
-              body.innerHTML = '<div style="color:#64748b;padding:18px 0;text-align:center;">아직 DB에 기록된 수정 이력이 없습니다.</div>';
-              return;
-            }
-            var html = '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
-              '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;border-bottom:1px solid #cbd5e1;">일시</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">아이디</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">구분</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">내용</th></tr></thead><tbody>';
-            items.forEach(function (it) {
-              var d = new Date(it.created_at);
-              var ts = isNaN(d.getTime()) ? String(it.created_at || '') : d.toLocaleString('ko-KR');
-              html += '<tr>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;white-space:nowrap;">' + ts + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#0f766e;">' + String(it.user_id || '').replace(/[<>&"']/g, '') + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + String(it.action || '').replace(/[<>&"']/g, '') + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + String(it.summary || '').replace(/[<>&"']/g, '') + '</td>' +
-              '</tr>';
-            });
-            html += '</tbody></table>';
-            body.innerHTML = html;
-          })
-          .catch(function (err) {
-            body.innerHTML = '<div style="color:#dc2626;">이력 조회 실패: ' + err.message + '</div>';
-          });
-      }
-
-      function pushToDb(rawJson) {
-        var creds = getCreds();
-        if (!creds.isLoggedIn) return;
-        var parsed;
-        try { parsed = JSON.parse(rawJson); } catch (e) { return; }
-        var headers = { 'Content-Type': 'application/json' };
-        if (creds.adminToken) headers['x-admin-token'] = creds.adminToken;
-        if (creds.userId) headers['x-user-id'] = creds.userId;
-
-        fetch('/api/guide', {
-          method: 'PUT',
-          headers: headers,
-          body: JSON.stringify({
-            user_id: creds.userId,
-            admin_token: creds.adminToken,
-            action: '수정',
-            summary: '가이드 데이터 업데이트',
-            data: parsed
-          })
-        })
-          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-          .then(function (res) {
-            if (!res.ok || !res.j.ok) {
-              showToast('DB 저장 실패: ' + (res.j && res.j.error ? res.j.error : '오류'), true);
-              return;
-            }
-            updateMetaPill(res.j.updated_at, res.j.updated_by);
-            showToast('DB 저장 완료 (' + res.j.updated_by + ')', false);
-          })
-          .catch(function (err) {
-            showToast('DB 연결 오류: ' + err.message, true);
-          });
-      }
-
-      // localStorage.setItem 후킹: STORAGE_KEY 변경 시 DB로 자동 저장
-      var origSetItem = localStorage.setItem.bind(localStorage);
-      localStorage.setItem = function (key, val) {
-        origSetItem(key, val);
-        if (key === STORAGE_KEY && !suppressSync) {
-          var creds = getCreds();
-          if (!creds.isLoggedIn) return;
-          clearTimeout(syncTimer);
-          syncTimer = setTimeout(function () { pushToDb(val); }, 600);
-        }
-      };
-
-      // 초기 로드 시 서버 DB에서 최신 상태 동기화
-      function loadFromDb() {
-        ensureHistoryUi();
-        fetch('/api/guide')
-          .then(function (r) { return r.json(); })
-          .then(function (res) {
-            if (!res || !res.ok) return;
-            updateMetaPill(res.updated_at, res.updated_by);
-            if (res.exists && res.data) {
-              var remoteStr = JSON.stringify(res.data);
-              var localStr = localStorage.getItem(STORAGE_KEY) || '';
-              if (remoteStr !== localStr) {
-                suppressSync = true;
-                origSetItem(STORAGE_KEY, remoteStr);
-                suppressSync = false;
-                if (!sessionStorage.getItem('dg_db_reloaded_once')) {
-                  sessionStorage.setItem('dg_db_reloaded_once', '1');
-                  location.reload();
-                  return;
-                }
-              }
-              sessionStorage.removeItem('dg_db_reloaded_once');
-            }
-          })
-          .catch(function () {
-            var pill = document.getElementById('dgDbMeta');
-            if (pill) pill.textContent = 'DB 오프라인';
-          });
-      }
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { setTimeout(loadFromDb, 400); });
-      } else {
-        setTimeout(loadFromDb, 400);
-      }
-    })();
-  </script>
-
 </body>
 </html>`;
     }
@@ -4460,6 +4119,344 @@
     selectedPurposeId = state.purposes[0]?.id || null;
     switchTab('master');
     initCloudSync();
+  </script>
+
+  <script id="dg-auth-gate">
+    (function () {
+      function getAuthState() {
+        var userId = '';
+        var isAdmin = false;
+        try {
+          userId = (localStorage.getItem('dc_user') || '').trim();
+          isAdmin = sessionStorage.getItem('dc_admin_mode') === '1' && !!sessionStorage.getItem('dc_admin_token');
+        } catch (e) {}
+        var isLoggedIn = Boolean(userId || isAdmin);
+        var displayName = userId || (isAdmin ? '관리자' : '');
+        return { isLoggedIn: isLoggedIn, userId: userId, isAdmin: isAdmin, displayName: displayName };
+      }
+
+      function showAuthToast(msg) {
+        var el = document.getElementById('dgAuthToast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'dgAuthToast';
+          el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99999;background:#0f172a;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 10px 25px rgba(15,23,42,.25);transition:opacity .2s;';
+          document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(el._t);
+        el._t = setTimeout(function () { el.style.opacity = '0'; }, 2800);
+      }
+
+      function ensureBadge() {
+        var badge = document.getElementById('dgAuthBadge');
+        if (badge) return badge;
+        var editorInput = document.getElementById('editorNameInput');
+        if (!editorInput) return null;
+        var labelWrap = editorInput.closest('label') || editorInput.parentElement;
+        badge = document.createElement('span');
+        badge.id = 'dgAuthBadge';
+        badge.className = 'dg-auth-badge no-print';
+        if (labelWrap && labelWrap.parentNode) {
+          labelWrap.parentNode.insertBefore(badge, labelWrap);
+        }
+        return badge;
+      }
+
+      function applyAuthUI() {
+        var auth = getAuthState();
+        var badge = ensureBadge();
+        var editorInput = document.getElementById('editorNameInput');
+
+        if (auth.isLoggedIn) {
+          document.body.classList.remove('dg-readonly');
+          if (editorInput) {
+            editorInput.value = auth.displayName;
+            editorInput.readOnly = true;
+            editorInput.title = '로그인된 계정으로 수정 이력이 기록됩니다.';
+          }
+          if (badge) {
+            badge.className = 'dg-auth-badge is-login no-print';
+            badge.innerHTML = '편집 가능 · <b>' + auth.displayName.replace(/[<>&"']/g, '') + '</b>';
+          }
+        } else {
+          document.body.classList.add('dg-readonly');
+          if (editorInput) {
+            editorInput.value = '';
+            editorInput.placeholder = '로그인 필요';
+            editorInput.readOnly = true;
+            editorInput.title = '메인 지도 화면에서 로그인한 사용자만 편집할 수 있습니다.';
+          }
+          if (badge) {
+            badge.className = 'dg-auth-badge is-guest no-print';
+            badge.innerHTML = '열람 전용 (로그인 필요) <a class="dg-auth-login-link" href="/">로그인</a>';
+          }
+        }
+      }
+
+      // 편집/추가/삭제/초기화/가져오기/복원 클릭 차단 (비로그인 시)
+      var EDIT_KEYWORDS = ['추가', '수정', '삭제', '편집', '초기화', '복원', '가져오기', '저장'];
+      var ALLOW_KEYWORDS = ['체크', '인쇄', '다운로드', '내보내기', 'CSV', '닫기', '취소', '필터', '검색', '로그인', '복사'];
+
+      document.addEventListener('click', function (e) {
+        var auth = getAuthState();
+        if (auth.isLoggedIn) return;
+
+        var target = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
+        if (!target) return;
+
+        var txt = (target.textContent || '').trim();
+        var id = (target.id || '').toLowerCase();
+        var da = (target.getAttribute('data-action') || '').toLowerCase();
+
+        // 허용 키워드는 통과
+        for (var i = 0; i < ALLOW_KEYWORDS.length; i++) {
+          if (txt.indexOf(ALLOW_KEYWORDS[i]) !== -1 && txt.indexOf('삭제') === -1 && txt.indexOf('수정') === -1) {
+            return;
+          }
+        }
+
+        var isEditAction =
+          da.indexOf('edit') !== -1 || da.indexOf('del') !== -1 || da.indexOf('add') !== -1 ||
+          da.indexOf('save') !== -1 || da.indexOf('reset') !== -1 || da.indexOf('remove') !== -1 ||
+          id.indexOf('add') !== -1 || id.indexOf('edit') !== -1 || id.indexOf('del') !== -1 ||
+          id.indexOf('reset') !== -1 || id.indexOf('import') !== -1 || id.indexOf('restore') !== -1;
+
+        if (!isEditAction) {
+          for (var j = 0; j < EDIT_KEYWORDS.length; j++) {
+            if (txt.indexOf(EDIT_KEYWORDS[j]) !== -1) {
+              isEditAction = true;
+              break;
+            }
+          }
+        }
+
+        if (isEditAction) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          showAuthToast('로그인한 사용자만 편집할 수 있습니다. 상단의 [로그인]을 눌러 먼저 로그인해 주세요.');
+        }
+      }, true);
+
+      // 다른 탭(지도 메인 화면)에서 로그인/로그아웃 시 자동 반영
+      window.addEventListener('storage', function (e) {
+        if (!e.key || e.key === 'dc_user') applyAuthUI();
+      });
+      window.addEventListener('focus', applyAuthUI);
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyAuthUI);
+      } else {
+        applyAuthUI();
+      }
+      setTimeout(applyAuthUI, 300);
+    })();
+  </script>
+
+  <script id="dg-db-sync">
+    (function () {
+      var STORAGE_KEY = 'dong_office_guide_v2026_12_v1';
+      var syncTimer = null;
+      var suppressSync = false;
+      var lastMeta = null;
+
+      function getCreds() {
+        var userId = '';
+        var adminToken = '';
+        try {
+          userId = (localStorage.getItem('dc_user') || '').trim();
+          if (sessionStorage.getItem('dc_admin_mode') === '1') {
+            adminToken = (sessionStorage.getItem('dc_admin_token') || '').trim();
+          }
+        } catch (e) {}
+        return { userId: userId, adminToken: adminToken, isLoggedIn: Boolean(userId || adminToken) };
+      }
+
+      function showToast(msg, isErr) {
+        var el = document.getElementById('dgSyncToast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'dgSyncToast';
+          el.style.cssText = 'position:fixed;bottom:64px;right:20px;z-index:99998;padding:9px 14px;border-radius:10px;font-size:12px;font-weight:700;box-shadow:0 8px 20px rgba(15,23,42,.18);transition:opacity .2s;';
+          document.body.appendChild(el);
+        }
+        el.style.background = isErr ? '#dc2626' : '#0f766e';
+        el.style.color = '#fff';
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(el._t);
+        el._t = setTimeout(function () { el.style.opacity = '0'; }, 2600);
+      }
+
+      function updateMetaPill(updatedAt, updatedBy) {
+        var pill = document.getElementById('dgDbMeta');
+        if (!pill) return;
+        if (!updatedAt) {
+          pill.textContent = 'DB 초기 상태';
+          return;
+        }
+        var d = new Date(updatedAt);
+        var ts = isNaN(d.getTime()) ? updatedAt : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        pill.textContent = 'DB 동기화 · ' + (updatedBy || 'system') + ' (' + ts + ')';
+      }
+
+      function ensureHistoryUi() {
+        if (document.getElementById('dgHistBtn')) return;
+        var badge = document.getElementById('dgAuthBadge');
+        if (!badge || !badge.parentNode) return;
+
+        var meta = document.createElement('span');
+        meta.id = 'dgDbMeta';
+        meta.className = 'no-print';
+        meta.style.cssText = 'font-size:11px;color:#475569;background:#f1f5f9;border:1px solid #cbd5e1;padding:4px 8px;border-radius:9999px;font-weight:600;white-space:nowrap;';
+        meta.textContent = 'DB 연결 중...';
+
+        var btn = document.createElement('button');
+        btn.id = 'dgHistBtn';
+        btn.type = 'button';
+        btn.className = 'no-print';
+        btn.style.cssText = 'font-size:12px;font-weight:700;color:#0f172a;background:#fff;border:1px solid #cbd5e1;padding:4px 10px;border-radius:9999px;cursor:pointer;white-space:nowrap;';
+        btn.textContent = '수정 이력';
+        btn.addEventListener('click', openHistoryModal);
+
+        badge.parentNode.insertBefore(meta, badge.nextSibling);
+        badge.parentNode.insertBefore(btn, meta.nextSibling);
+      }
+
+      function openHistoryModal() {
+        var modal = document.getElementById('dgHistModal');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'dgHistModal';
+          modal.className = 'no-print';
+          modal.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+          modal.innerHTML =
+            '<div style="background:#fff;border-radius:14px;width:min(620px,100%);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(15,23,42,.25);overflow:hidden;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">' +
+                '<b style="font-size:15px;color:#0f172a;">가이드 DB 수정 이력</b>' +
+                '<button id="dgHistClose" type="button" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">닫기</button>' +
+              '</div>' +
+              '<div id="dgHistBody" style="padding:14px 18px;overflow-y:auto;font-size:13px;color:#334155;">불러오는 중...</div>' +
+            '</div>';
+          document.body.appendChild(modal);
+          modal.querySelector('#dgHistClose').addEventListener('click', function () { modal.style.display = 'none'; });
+          modal.addEventListener('click', function (ev) { if (ev.target === modal) modal.style.display = 'none'; });
+        }
+        modal.style.display = 'flex';
+        var body = document.getElementById('dgHistBody');
+        body.innerHTML = '불러오는 중...';
+        fetch('/api/guide/history')
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            var items = (res && res.items) || [];
+            if (!items.length) {
+              body.innerHTML = '<div style="color:#64748b;padding:18px 0;text-align:center;">아직 DB에 기록된 수정 이력이 없습니다.</div>';
+              return;
+            }
+            var html = '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+              '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;border-bottom:1px solid #cbd5e1;">일시</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">아이디</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">구분</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">내용</th></tr></thead><tbody>';
+            items.forEach(function (it) {
+              var d = new Date(it.created_at);
+              var ts = isNaN(d.getTime()) ? String(it.created_at || '') : d.toLocaleString('ko-KR');
+              html += '<tr>' +
+                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;white-space:nowrap;">' + ts + '</td>' +
+                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#0f766e;">' + String(it.user_id || '').replace(/[<>&"']/g, '') + '</td>' +
+                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + String(it.action || '').replace(/[<>&"']/g, '') + '</td>' +
+                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + String(it.summary || '').replace(/[<>&"']/g, '') + '</td>' +
+              '</tr>';
+            });
+            html += '</tbody></table>';
+            body.innerHTML = html;
+          })
+          .catch(function (err) {
+            body.innerHTML = '<div style="color:#dc2626;">이력 조회 실패: ' + err.message + '</div>';
+          });
+      }
+
+      function pushToDb(rawJson) {
+        var creds = getCreds();
+        if (!creds.isLoggedIn) return;
+        var parsed;
+        try { parsed = JSON.parse(rawJson); } catch (e) { return; }
+        var headers = { 'Content-Type': 'application/json' };
+        if (creds.adminToken) headers['x-admin-token'] = creds.adminToken;
+        if (creds.userId) headers['x-user-id'] = creds.userId;
+
+        fetch('/api/guide', {
+          method: 'PUT',
+          headers: headers,
+          body: JSON.stringify({
+            user_id: creds.userId,
+            admin_token: creds.adminToken,
+            action: '수정',
+            summary: '가이드 데이터 업데이트',
+            data: parsed
+          })
+        })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            if (!res.ok || !res.j.ok) {
+              showToast('DB 저장 실패: ' + (res.j && res.j.error ? res.j.error : '오류'), true);
+              return;
+            }
+            updateMetaPill(res.j.updated_at, res.j.updated_by);
+            showToast('DB 저장 완료 (' + res.j.updated_by + ')', false);
+          })
+          .catch(function (err) {
+            showToast('DB 연결 오류: ' + err.message, true);
+          });
+      }
+
+      // localStorage.setItem 후킹: STORAGE_KEY 변경 시 DB로 자동 저장
+      var origSetItem = localStorage.setItem.bind(localStorage);
+      localStorage.setItem = function (key, val) {
+        origSetItem(key, val);
+        if (key === STORAGE_KEY && !suppressSync) {
+          var creds = getCreds();
+          if (!creds.isLoggedIn) return;
+          clearTimeout(syncTimer);
+          syncTimer = setTimeout(function () { pushToDb(val); }, 600);
+        }
+      };
+
+      // 초기 로드 시 서버 DB에서 최신 상태 동기화
+      function loadFromDb() {
+        ensureHistoryUi();
+        fetch('/api/guide')
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (!res || !res.ok) return;
+            updateMetaPill(res.updated_at, res.updated_by);
+            if (res.exists && res.data) {
+              var remoteStr = JSON.stringify(res.data);
+              var localStr = localStorage.getItem(STORAGE_KEY) || '';
+              if (remoteStr !== localStr) {
+                suppressSync = true;
+                origSetItem(STORAGE_KEY, remoteStr);
+                suppressSync = false;
+                if (!sessionStorage.getItem('dg_db_reloaded_once')) {
+                  sessionStorage.setItem('dg_db_reloaded_once', '1');
+                  location.reload();
+                  return;
+                }
+              }
+              sessionStorage.removeItem('dg_db_reloaded_once');
+            }
+          })
+          .catch(function () {
+            var pill = document.getElementById('dgDbMeta');
+            if (pill) pill.textContent = 'DB 오프라인';
+          });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { setTimeout(loadFromDb, 400); });
+      } else {
+        setTimeout(loadFromDb, 400);
+      }
+    })();
   </script>
 </body>
 </html>
