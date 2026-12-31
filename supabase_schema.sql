@@ -95,3 +95,24 @@ alter table public.dc_restaurants enable row level security;
 alter table public.dc_custom_apartments enable row level security;
 alter table public.dc_feedback enable row level security;
 alter table public.dc_notice enable row level security;
+
+-- 7. 민원서류 안내 가이드(dong-guide.html) 공유 데이터 테이블
+create table if not exists public.dc_guide_state (
+  id integer primary key default 1,
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  updated_by text not null default 'system'
+);
+
+-- 8. 민원서류 안내 가이드 수정 이력 테이블
+create table if not exists public.dc_guide_history (
+  id text primary key,
+  user_id text not null,
+  action text not null default '수정',
+  summary text default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_dc_guide_history_created on public.dc_guide_history (created_at desc);
+
+alter table public.dc_guide_state enable row level security;
+alter table public.dc_guide_history enable row level security;
