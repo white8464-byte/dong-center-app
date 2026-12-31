@@ -122,14 +122,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   border-radius:14px;box-shadow:var(--shadow-lg);width:min(500px, calc(100vw - 28px));
   display:none;max-height:58vh;overflow:auto;color:var(--text);
 }
-.sitem{display:flex;gap:10px;padding:11px 13px;border-bottom:1px solid #f1f5f9;cursor:pointer}
-.sitem{position:relative}
+.sitem{display:flex;gap:10px;padding:11px 13px;border-bottom:1px solid #f1f5f9;cursor:pointer;position:relative}
 .sitem:hover{background:#f8fafc}
 .srch-hover-pop{
- display:none;position:absolute;left:10px;right:10px;top:100%;z-index:2200;
- background:#0f172a;color:#f8fafc;padding:8px 10px;border-radius:9px;
- font-size:11.5px;line-height:1.45;box-shadow:0 10px 24px rgba(15,23,42,.25);
- pointer-events:none;
+  display:none;position:absolute;left:10px;right:10px;top:100%;z-index:2200;
+  background:#0f172a;color:#f8fafc;padding:8px 10px;border-radius:9px;
+  font-size:11.5px;line-height:1.45;box-shadow:0 10px 24px rgba(15,23,42,.25);
+  pointer-events:none;
 }
 .sitem:hover .srch-hover-pop{display:block}
 .srch-fav-btn.is-fav{background:#eff6ff;border-color:#2563eb;color:#1d4ed8;font-weight:700}
@@ -500,35 +499,35 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     </div>
   </div>
 
- <!-- 관리자 로그인 모달 -->
- <div id="adminLoginMask" class="modal-mask"></div>
- <div id="adminLoginModal" class="modal">
- <h3><span>관리자 로그인</span><button id="adminLoginClose" class="close-x">×</button></h3>
- <div class="tab-mini">
- <button type="button" id="admTabToken" class="active">토큰 로그인</button>
- <button type="button" id="admTabIdPw">ID + PW 로그인</button>
- </div>
- <div id="admPaneToken">
- <div class="field">
- <label>관리자 토큰</label>
- <input id="admTokenInput" type="password" placeholder="ADMIN_TOKEN 입력" autocomplete="off">
- </div>
- </div>
- <div id="admPaneIdPw" style="display:none">
- <div class="field">
- <label>관리자 아이디</label>
- <input id="admIdInput" type="text" placeholder="ADMIN_ID 입력" autocomplete="username">
- </div>
- <div class="field">
- <label>관리자 비밀번호</label>
- <input id="admPwInput" type="password" placeholder="ADMIN_PASSWORD 입력" autocomplete="current-password">
- </div>
- </div>
- <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
- <button type="button" id="adminLoginCancelBtn" class="mbtn">취소</button>
- <button type="button" id="adminLoginSubmitBtn" class="mbtn primary">접속</button>
- </div>
- </div>
+  <!-- 관리자 로그인 모달 -->
+  <div id="adminLoginMask" class="modal-mask"></div>
+  <div id="adminLoginModal" class="modal">
+    <h3><span>관리자 로그인</span><button id="adminLoginClose" class="close-x">×</button></h3>
+    <div class="tab-mini">
+      <button type="button" id="admTabToken" class="active">토큰 로그인</button>
+      <button type="button" id="admTabIdPw">ID + PW 로그인</button>
+    </div>
+    <div id="admPaneToken">
+      <div class="field">
+        <label>관리자 토큰</label>
+        <input id="admTokenInput" type="password" placeholder="ADMIN_TOKEN 입력" autocomplete="off">
+      </div>
+    </div>
+    <div id="admPaneIdPw" style="display:none">
+      <div class="field">
+        <label>관리자 아이디</label>
+        <input id="admIdInput" type="text" placeholder="ADMIN_ID 입력" autocomplete="username">
+      </div>
+      <div class="field">
+        <label>관리자 비밀번호</label>
+        <input id="admPwInput" type="password" placeholder="ADMIN_PASSWORD 입력" autocomplete="current-password">
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button type="button" id="adminLoginCancelBtn" class="mbtn">취소</button>
+      <button type="button" id="adminLoginSubmitBtn" class="mbtn primary">접속</button>
+    </div>
+  </div>
 
 <script>
 (function(){
@@ -581,6 +580,14 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   ];
   const shortCenterLabel = (name) => String(name || '').replace(/\s*행정복지센터/g, '');
   const sanitizePlaceName = (name, fb) => encodeURIComponent(String(name || fb || '위치').replace(/[,/]/g, ' ').trim() || fb || '위치');
+
+  function syncMemoCounter(inpId, cntId){
+    const inp = document.getElementById(inpId);
+    const cnt = document.getElementById(cntId);
+    if(!inp || !cnt) return;
+    cnt.textContent = `${String(inp.value || '').length}/100`;
+  }
+  window.syncMemoCounter = syncMemoCounter;
 
   function kakaoRouteURL(mode, start, dest, sLabel, dLabel){
     const isMob = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -1018,6 +1025,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('favSearchSection').style.display='none'; document.getElementById('favFormStep').style.display='block';
     document.getElementById('favSelectedSummary').textContent=item.road_address||item.address||item.name;
     document.getElementById('favNameInput').value=item.name||''; document.getElementById('favCategory').value=item.category||''; document.getElementById('favMemo').value=item.memo||'';
+    syncMemoCounter('favMemo', 'favMemoCnt');
     document.getElementById('favModalMask').style.display='block'; document.getElementById('favModal').style.display='block';
   }
 
@@ -1259,6 +1267,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       document.getElementById('restModalTitle').firstChild.textContent='내 맛집 추가';
       document.getElementById('restSearchInput').value=''; document.getElementById('restSearchResults').style.display='none';
       document.getElementById('restStep1').style.display='block'; document.getElementById('restStep2').style.display='none';
+      document.getElementById('restMemo').value=''; syncMemoCounter('restMemo','restMemoCnt');
       document.getElementById('restModalMask').style.display='block'; document.getElementById('restModal').style.display='block';
     });
     loadMyRestaurants(area.dong);
@@ -1323,7 +1332,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             <div id="caAdminAuditWrap" style="display:${(isAdminMode && adminToken) ? "block" : "none"};margin-bottom:12px;padding:10px;border:1px solid #bfdbfe;border-radius:10px;background:#eff6ff">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px">
                 <b style="font-size:12px;color:#1d4ed8">관리자: 전체 사용자 변경 내역</b>
-                <div style="display:flex;gap:4px;align-items:center">
+                <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
                   <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#1e3a8a;cursor:pointer;margin-right:4px">
                     <input type="checkbox" id="caAuditCheckAll" style="width:14px;height:14px;min-width:14px;accent-color:#2563eb;cursor:pointer"> 전체선택
                   </label>
@@ -1437,6 +1446,31 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           };
 
           let __auditRecords = [];
+          const deleteAuditItems = async (items, clearAll) => {
+            if(!isAdminMode || !adminToken){ toast('관리자 권한이 필요합니다.'); return; }
+            if(!clearAll && !items.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
+            if(clearAll && !confirm('표시된 사용자 변경 이력을 모두 영구 삭제할까요?')) return;
+            let okCnt = 0;
+            for(const it of items){
+              if(!it || !it.id) continue;
+              try{
+                const owner = encodeURIComponent(it.ownerId || 'global');
+                const r = await fetch('/api/custom-apartments/' + encodeURIComponent(it.id) + '?ownerId=' + owner + '&force=1', {
+                  method: 'DELETE',
+                  headers: { 'x-admin-token': adminToken }
+                });
+                if(r.ok) okCnt++;
+              }catch{}
+            }
+            if(okCnt > 0){
+              toast(`${okCnt}건을 영구 삭제했습니다.`);
+              await loadAdminAudit();
+              if(typeof window.__reloadApartments==='function') window.__reloadApartments();
+            } else {
+              toast('영구 삭제 요청에 실패했습니다.');
+            }
+          };
+
           const loadAdminAudit = async () => {
             const box = m.querySelector('#caAdminAuditList');
             const chkAll = m.querySelector('#caAuditCheckAll');
@@ -1451,7 +1485,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                 headers: { 'x-admin-token': adminToken }
               });
               const rows = r.ok ? await r.json() : [];
-              __auditRecords = (Array.isArray(rows) ? rows : []).filter(it => it && it.ownerId !== 'global');
+              __auditRecords = (Array.isArray(rows) ? rows : []).filter(it => it && it.ownerId !== '__admin_global__' && it.ownerId !== 'global');
               if(!__auditRecords.length){
                 box.innerHTML = '<div style="color:#64748b;padding:4px 0">검토할 사용자 변경 내역이 없습니다.</div>';
                 return;
@@ -1478,30 +1512,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                   </div>
                 </div>`;
               }).join('');
-              const deleteAuditItems = async (items, clearAll) => {
-                if(!isAdminMode || !adminToken){ toast('관리자 권한이 필요합니다.'); return; }
-                if(!clearAll && !items.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
-                if(clearAll && !confirm('표시된 사용자 변경 이력을 모두 영구 삭제할까요?')) return;
-                let okCnt = 0;
-                for(const it of items){
-                  if(!it || !it.id) continue;
-                  try{
-                    const owner = encodeURIComponent(it.ownerId || 'global');
-                    const r = await fetch('/api/custom-apartments/' + encodeURIComponent(it.id) + '?ownerId=' + owner + '&force=1', {
-                      method: 'DELETE',
-                      headers: { 'x-admin-token': adminToken }
-                    });
-                    if(r.ok) okCnt++;
-                  }catch{}
-                }
-                if(okCnt > 0){
-                  toast(`${okCnt}건을 영구 삭제했습니다.`);
-                  await loadAdminAudit();
-                  if(typeof window.__reloadApartments==='function') window.__reloadApartments();
-                } else {
-                  toast('영구 삭제 요청에 실패했습니다.');
-                }
-              };
               box.querySelectorAll('.ca-audit-apply-one').forEach(btn => {
                 btn.addEventListener('click', () => {
                   const it = __auditRecords[Number(btn.dataset.idx)];
@@ -1515,19 +1525,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                   if(!confirm(`"${it.place_name || it.name || '항목'}" 변경 이력을 영구 삭제할까요?`)) return;
                   await deleteAuditItems([it], false);
                 });
-              });
-              m.querySelector('#caAuditDelSelBtn')?.addEventListener('click', async () => {
-                const sel = [];
-                m.querySelectorAll('.ca-audit-chk:checked').forEach(c => {
-                  const it = __auditRecords[Number(c.dataset.idx)];
-                  if(it) sel.push(it);
-                });
-                if(!sel.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
-                if(!confirm(`선택한 ${sel.length}건을 영구 삭제할까요?`)) return;
-                await deleteAuditItems(sel, false);
-              });
-              m.querySelector('#caAuditClearBtn')?.addEventListener('click', async () => {
-                await deleteAuditItems(__auditRecords.slice(), true);
               });
             }catch{
               box.innerHTML = '<div style="color:#dc2626">변경 내역 조회 실패</div>';
@@ -1547,6 +1544,19 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             });
             promoteAuditItems(sel);
           });
+          m.querySelector('#caAuditDelSelBtn')?.addEventListener('click', async () => {
+            const sel = [];
+            m.querySelectorAll('.ca-audit-chk:checked').forEach(c => {
+              const it = __auditRecords[Number(c.dataset.idx)];
+              if(it) sel.push(it);
+            });
+            if(!sel.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
+            if(!confirm(`선택한 ${sel.length}건을 영구 삭제할까요?`)) return;
+            await deleteAuditItems(sel, false);
+          });
+          m.querySelector('#caAuditClearBtn')?.addEventListener('click', async () => {
+            await deleteAuditItems(__auditRecords.slice(), true);
+          });
           window.__loadAdminAudit = loadAdminAudit;
         }
         window.__refreshCustomAptManageList = async function(){
@@ -1557,7 +1567,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           const hiddenWrap=m.querySelector('#caHiddenWrap');
           const hiddenBox=m.querySelector('#caHiddenList');
           const auditWrap=m.querySelector('#caAdminAuditWrap');
+          const scopeNotice=m.querySelector('#caScopeNotice');
           if(auditWrap) auditWrap.style.display = (isAdminMode && adminToken) ? 'block' : 'none';
+          if(scopeNotice){
+            scopeNotice.innerHTML = (isAdminMode && adminToken)
+              ? '※ <b>관리자 모드</b>: 추가·수정·삭제한 내역은 모든 사용자에게 공통 반영됩니다.'
+              : `※ 추가·수정·삭제 내역은 현재 로그인한 계정(<b>${escHtml(currentUser)}</b>)에 저장되며, 관리자도 확인할 수 있습니다.`;
+          }
           autoBox.innerHTML='<div style="font-size:12px;color:#64748b">불러오는 중...</div>';
           listBox.innerHTML='<div style="font-size:12px;color:#64748b">불러오는 중...</div>';
           try{
@@ -1816,1256 +1832,886 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     __loadAptsNow();
   }
 
-  let aptMarker=null, aptPulseOverlay=null;
-  function clearAptPin(){
-    try{ if(aptMarker){ aptMarker.setMap(null); aptMarker=null; } }catch{}
-    try{ if(aptPulseOverlay){ aptPulseOverlay.setMap(null); aptPulseOverlay=null; } }catch{}
-  }
-  const origCloseHover=closeHover;
-  closeHover=function(){
-    origCloseHover();
-    clearAptPin();
-  };
-  window.__openApt = async function(name, lat, lng, road, addr, rawItem, autoSearch){
-    if(!map) return; closeHover();
-    let numLat = parseFloat(lat), numLng = parseFloat(lng);
-    let dispRoad = road || '', dispAddr = addr || '';
-
-    if(!isFinite(numLat) || !isFinite(numLng)){
-      toast('좌표를 찾는 중입니다...');
+  let aptMarker=null, aptOverlay=null;
+  window.__openApt=async function(name,lat,lng,road,addr,itemObj,keepList){
+    if(!map) return;
+    let pLat=parseFloat(lat), pLng=parseFloat(lng), pRoad=road||'', pAddr=addr||'';
+    const curArea = window.__currentArea || currentArea || {};
+    if(!isFinite(pLat)||!isFinite(pLng)){
       try{
-        const a = window.__currentArea || {};
-        const qs = new URLSearchParams({
-          name: name || '',
-          sido: a.sido || '',
-          sigungu: a.sigungu || '',
-          dong: a.dong || '',
-          addr: dispRoad || dispAddr || ''
-        });
-        const r = await fetch('/api/apt-coord?' + qs.toString());
-        if(r.ok){
-          const j = await r.json();
-          if(isFinite(parseFloat(j.y)) && isFinite(parseFloat(j.x))){
-            numLat = parseFloat(j.y);
-            numLng = parseFloat(j.x);
-            dispRoad = dispRoad || j.road_address_name || '';
-            dispAddr = dispAddr || j.address_name || '';
-            if(rawItem){
-              rawItem.y = numLat; rawItem.x = numLng;
-              if(!rawItem.road_address_name && dispRoad) rawItem.road_address_name = dispRoad;
-              if(!rawItem.address_name && dispAddr) rawItem.address_name = dispAddr;
-            }
-          }
-        }
+        const cr = await fetch('/api/apt-coord?name='+encodeURIComponent(name||'')+'&sido='+encodeURIComponent(curArea.sido||'')+'&sigungu='+encodeURIComponent(curArea.sigungu||'')+'&dong='+encodeURIComponent(curArea.dong||'')+'&addr='+encodeURIComponent(pRoad||pAddr||''));
+        if(cr.ok){ const cj = await cr.json(); if(isFinite(cj.y)&&isFinite(cj.x)){ pLat=parseFloat(cj.y); pLng=parseFloat(cj.x); pRoad=pRoad||cj.road_address_name||''; pAddr=pAddr||cj.address_name||''; } }
       }catch{}
     }
-
-    if(!isFinite(numLat) || !isFinite(numLng)){
-      toast('좌표 정보를 찾지 못했습니다.');
-      return;
+    if(!isFinite(pLat)||!isFinite(pLng)){
+      try{ const g=await restGeocode(pRoad||pAddr||name); if(g&&isFinite(g.lat)&&isFinite(g.lng)){ pLat=parseFloat(g.lat); pLng=parseFloat(g.lng); pRoad=pRoad||g.road||''; pAddr=pAddr||g.jibun||''; } }catch{}
     }
-
-    const pos = new kakao.maps.LatLng(numLat, numLng);
-    const kUrl = kakaoRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
-    const nUrl = naverRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
-    const html = `<div style="max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="aptCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${dispRoad?`<div>도로명: ${escHtml(dispRoad)}</div>`:''}${dispAddr?`<div>지번: ${escHtml(dispAddr)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="aptSearchHere" class="iconbtn" style="color:#2563eb">여기로 검색</button><button id="aptFavAddBtn" class="iconbtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button></div></div>`;
-    clearAptPin();
-    aptMarker = new kakao.maps.Marker({position:pos, map, title:name||'', zIndex:9998});
-    if(typeof makePulseMarker==='function'){ aptPulseOverlay = makePulseMarker(numLat, numLng, name||'아파트'); aptPulseOverlay.setMap(map); }
-    hoverOverlay = new kakao.maps.CustomOverlay({position:pos, content:html, yAnchor:1.05, xAnchor:0.5, zIndex:10000});
-    hoverOverlay.setMap(map);
-    if(typeof revealMap==='function') revealMap();
-    try{ map.relayout(); }catch{}
-    map.setCenter(pos); map.setLevel(4);
-    setTimeout(()=>{ try{ map.relayout(); map.panTo(pos); }catch{} }, 120);
-
-    if(autoSearch){
-      lastSearch = {lat:numLat, lng:numLng}; lastSearchLabel = name;
-      document.getElementById('echoRoad').textContent = dispRoad||'-';
-      document.getElementById('echoJibun').textContent = dispAddr||'-';
-      document.getElementById('searchEcho').style.display = 'flex';
-      await findDongAndShow(lastSearch);
+    if(!isFinite(pLat)||!isFinite(pLng)){
+      try{ const ks=await restKeyword(name,1); const k0=ks?.[0]; if(k0&&isFinite(k0.y)&&isFinite(k0.x)){ pLat=parseFloat(k0.y); pLng=parseFloat(k0.x); pRoad=pRoad||k0.road_address_name||''; pAddr=pAddr||k0.address_name||''; } }catch{}
     }
-
+    if(!isFinite(pLat)||!isFinite(pLng)){ toast('좌표를 찾을 수 없습니다.'); return; }
+    if(!keepList) document.getElementById('srchPanel').style.display='none';
+    const pos=new kakao.maps.LatLng(pLat,pLng);
+    if(aptMarker) aptMarker.setMap(null); if(aptOverlay) aptOverlay.setMap(null);
+    aptMarker=new kakao.maps.Marker({map,position:pos});
+    const kUrl=kakaoRouteURL('car',lastSearch,{lat:pLat,lng:pLng},lastSearchLabel||'출발지',name), nUrl=naverRouteURL('car',lastSearch,{lat:pLat,lng:pLng},lastSearchLabel||'출발지',name);
+    const memoTxt=(itemObj&&itemObj.memo)?`<div style="margin-top:5px;background:#f1f5f9;padding:5px 7px;border-radius:6px;font-size:11px;color:#334155"><b>메모:</b> ${escHtml(itemObj.memo)}</div>`:'';
+    const html=`<div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;box-shadow:0 12px 28px rgba(15,23,42,.2);max-width:290px;color:#0f172a"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:14px">${escHtml(name)}</b><button id="aptOvClose" style="border:0;background:transparent;font-size:18px;cursor:pointer;color:#64748b">×</button></div>${(pRoad||pAddr)?`<div style="font-size:11.5px;color:#475569;margin-top:3px">${escHtml(pRoad||pAddr)}</div>`:''}${memoTxt}<div style="margin-top:8px;display:flex;gap:5px;flex-wrap:wrap"><a href="${kUrl}" target="_blank" style="background:#FEE500;color:#191919;text-decoration:none;font-weight:700;padding:4px 8px;border-radius:6px;font-size:11px">카카오 길찾기</a><a href="${nUrl}" target="_blank" style="background:#03C75A;color:#fff;text-decoration:none;font-weight:700;padding:4px 8px;border-radius:6px;font-size:11px">네이버 길찾기</a><button id="aptFavBtn" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:700;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer">★ 즐겨찾기</button></div></div>`;
+    aptOverlay=new kakao.maps.CustomOverlay({position:pos,content:html,yAnchor:1.25,zIndex:10001}); aptOverlay.setMap(map);
+    map.setCenter(pos); map.setLevel(3);
     setTimeout(()=>{
-      document.getElementById('aptCardClose')?.addEventListener('click', closeHover);
-      document.getElementById('aptSearchHere')?.addEventListener('click', async()=>{
-        lastSearch = {lat:numLat, lng:numLng}; lastSearchLabel = name;
-        document.getElementById('echoRoad').textContent = dispRoad||'-';
-        document.getElementById('echoJibun').textContent = dispAddr||'-';
-        document.getElementById('searchEcho').style.display = 'flex';
-        await findDongAndShow(lastSearch);
-      });
-      document.getElementById('aptFavAddBtn')?.addEventListener('click', async ()=>{
+      document.getElementById('aptOvClose')?.addEventListener('click',()=>{ if(aptOverlay){aptOverlay.setMap(null);aptOverlay=null;} if(aptMarker){aptMarker.setMap(null);aptMarker=null;} });
+      document.getElementById('aptFavBtn')?.addEventListener('click', async ()=>{
         if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
-        const a = window.__currentArea || {};
         const r=await fetch('/api/favorites',{
           method:'POST',
           headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
-          body:JSON.stringify({ownerId:currentUser,name:name||'아파트',category:'아파트',address:dispAddr||'',road_address:dispRoad||'',lat:numLat,lng:numLng,sido:a.sido||'',sigungu:a.sigungu||'',dong:a.dong||''})
+          body:JSON.stringify({ownerId:currentUser,name,category:'아파트',address:pAddr,road_address:pRoad,lat:pLat,lng:pLng,sido:curArea.sido||'',sigungu:curArea.sigungu||'',dong:curArea.dong||''})
         });
-        if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
-        else toast('즐겨찾기 추가에 실패했습니다.');
+        if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
       });
-    }, 0);
+    },0);
   };
+
+  async function findCenterRecord(sido,sigungu,dong){
+    if(!CENTER_DB.length) return null;
+    const norm=s=>String(s||'').replace(/\s+/g,'');
+    const sN=norm(sido), gN=norm(sigungu), dN=norm(dong).replace(/제(\d+)동/,'$1동');
+    return CENTER_DB.find(r=>norm(r.sido)===sN&&norm(r.sigungu)===gN&&(norm(r.dong)===dN||norm(r.name).includes(dN)))
+      || CENTER_DB.find(r=>norm(r.dong)===dN||norm(r.name).includes(dN)) || null;
+  }
+
+  async function findDongAndShow(pt,explicitArea){
+    let area=explicitArea;
+    if(!area){ const reg=await restCoord2Region(pt.lat,pt.lng); if(!reg) return; area={sido:reg.region_1depth_name||'',sigungu:reg.region_2depth_name||'',dong:reg.region_3depth_name||''}; }
+    currentArea=area; await ensurePolygonsFor(area.sido,area.sigungu,pt);
+    let matched=area.dong;
+    if(!polygons[matched]){ for(const nm in polygonMeta){ if(nm.startsWith('__')) continue; if(pointInPolygon(pt.lat,pt.lng,polygonMeta[nm].paths)){ matched=nm; break; } } }
+    if(matched&&polygons[matched]){ area={...area,dong:matched}; currentArea=area; setHighlight(matched); }
+    const rec=await findCenterRecord(area.sido,area.sigungu,area.dong);
+    let cLat=null,cLng=null,road='',jibun='',phone='',name=rec?.name||(area.dong+' 행정복지센터');
+    try{ const g=await restGeocode(rec?.addr||name); if(g){cLat=g.lat;cLng=g.lng;road=g.road||'';jibun=g.jibun||'';} }catch{}
+    if(!isFinite(cLat)||!isFinite(cLng)){ try{ const ks=await restKeyword((area.sigungu||'')+' '+name,1); if(ks?.[0]){cLat=ks[0].y;cLng=ks[0].x;road=ks[0].road_address_name||'';jibun=ks[0].address_name||'';phone=ks[0].phone||'';} }catch{} }
+    phone=rec?.phone||phone||'';
+    const destPt=(isFinite(cLat)&&isFinite(cLng))?{lat:cLat,lng:cLng}:null;
+    lastCenter=destPt?{...destPt,name}:null;
+    if(centerOverlay) centerOverlay.setMap(null);
+    if(destPt){ centerOverlay=makeBadgeOverlay(destPt.lat,destPt.lng,shortCenterLabel(name)); centerOverlay.setMap(map); }
+    if(startOverlay) startOverlay.setMap(null);
+    startOverlay=makePulseMarker(pt.lat,pt.lng,lastSearchLabel||'검색위치'); startOverlay.setMap(map);
+    renderInfoPanel(area,{name,road,jibun,phone,addr:rec?.addr||''},destPt);
+    if(destPt) await drawRoute(pt,destPt,lastSearchLabel||'출발지',name);
+  }
 
   async function loadMyRestaurants(dong){
     const box=document.getElementById('restList'); if(!box) return;
-    if(!currentUser){ box.innerHTML='<div class="muted">로그인 후 내 맛집을 볼 수 있습니다.</div>'; return; }
-    if(!restUnlocked){ box.innerHTML='<div class="muted">잠금 상태입니다. 상단 <b>열기</b>를 눌러 확인하세요.</div>'; return; }
+    if(!currentUser){ box.innerHTML='<div class="muted">로그인 후 맛집을 볼 수 있습니다.</div>'; return; }
     try{
-      const r=await fetch(`/api/restaurants?dong=${encodeURIComponent(dong)}&ownerId=${encodeURIComponent(currentUser)}`);
-      const list=await r.json();
-      if(!list.length){ box.innerHTML='<div class="muted">이 동네에 등록한 내 맛집이 없습니다.</div>'; return; }
-      box.innerHTML=list.map(it=>{
-        const hasMemo=Boolean(it.memo&&String(it.memo).trim());
-        return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:7px 10px;margin-top:6px"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-weight:700;font-size:13px;color:#2563eb">${escHtml(it.name)}</span><span style="font-size:11px;color:#64748b">${escHtml(it.rating||5)}점</span></div><div style="display:flex;align-items:center;gap:4px"><button type="button" class="mini-btn rest-edit-btn" data-id="${escHtml(it.id)}">수정</button>${hasMemo?`<button type="button" class="mini-btn rest-memo-btn" data-id="${escHtml(it.id)}">메모</button>`:''}<button class="fav-del rest-del" data-id="${escHtml(it.id)}" title="삭제">×</button></div></div>${hasMemo?`<div class="rest-memo-body" data-id="${escHtml(it.id)}" style="display:none;margin-top:6px;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:11px;color:#475569">${escHtml(it.memo)}</div>`:''}</div>`;
-      }).join('');
-      box.querySelectorAll('.rest-edit-btn').forEach(btn=>btn.addEventListener('click',()=>{
-        const it=list.find(x=>x.id===btn.dataset.id); if(!it) return;
-        editingRestId=it.id; window.__currentDong=dong; document.getElementById('restModalTitle').firstChild.textContent='내 맛집 수정';
+      const r=await fetch('/api/restaurants?dong='+encodeURIComponent(dong||'')+'&ownerId='+encodeURIComponent(currentUser));
+      const list=r.ok?await r.json():[];
+      if(!list.length){ box.innerHTML='<div class="muted">등록된 맛집이 없습니다.</div>'; return; }
+      box.innerHTML=list.map(it=>`<div style="padding:8px;border:1px solid #e2e8f0;border-radius:9px;margin-bottom:6px;background:#f8fafc"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:13px">${escHtml(it.name)}</b><span style="font-size:11px;color:#d97706;font-weight:700">★ ${Number(it.rating)||5}</span></div>${it.address?`<div style="font-size:11px;color:#64748b;margin-top:2px">${escHtml(it.address)}</div>`:''}${it.memo?`<div style="font-size:11.5px;color:#334155;margin-top:4px">${escHtml(it.memo)}</div>`:''}${restUnlocked?`<div style="margin-top:6px;display:flex;gap:4px"><button class="mini-btn rest-edit" data-id="${escHtml(it.id)}">수정</button><button class="mini-btn rest-del" data-id="${escHtml(it.id)}" style="color:#dc2626">삭제</button></div>`:''}</div>`).join('');
+      box.querySelectorAll('.rest-edit').forEach(b=>b.addEventListener('click',()=>{
+        const it=list.find(x=>x.id===b.dataset.id); if(!it) return;
+        editingRestId=it.id; window.__currentDong=it.dong||dong;
+        document.getElementById('restModalTitle').firstChild.textContent='내 맛집 수정';
         document.getElementById('restStep1').style.display='none'; document.getElementById('restStep2').style.display='block';
-        document.getElementById('restSelectedInfo').textContent='수정 대상: '+it.name; document.getElementById('restNameInput').value=it.name||''; document.getElementById('restRating').value=String(it.rating||5); document.getElementById('restMemo').value=it.memo||'';
+        document.getElementById('restSelectedInfo').textContent=it.address||it.name;
+        document.getElementById('restNameInput').value=it.name; document.getElementById('restRating').value=String(it.rating||5); document.getElementById('restMemo').value=it.memo||'';
+        syncMemoCounter('restMemo','restMemoCnt');
         document.getElementById('restModalMask').style.display='block'; document.getElementById('restModal').style.display='block';
       }));
-      box.querySelectorAll('.rest-memo-btn').forEach(btn=>btn.addEventListener('click',()=>{ const mb=box.querySelector(`.rest-memo-body[data-id="${btn.dataset.id}"]`); if(!mb) return; const open=mb.style.display==='block'; mb.style.display=open?'none':'block'; btn.textContent=open?'메모':'닫기'; }));
-      box.querySelectorAll('.rest-del').forEach(btn=>btn.addEventListener('click',async()=>{ if(!confirm('삭제할까요?')) return; await fetch(`/api/restaurants/${encodeURIComponent(btn.dataset.id)}?ownerId=${encodeURIComponent(currentUser)}`,{method:'DELETE',headers:(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{})}); loadMyRestaurants(dong); }));
+      box.querySelectorAll('.rest-del').forEach(b=>b.addEventListener('click',async()=>{
+        if(!confirm('삭제할까요?')) return;
+        const dr=await fetch(`/api/restaurants/${encodeURIComponent(b.dataset.id)}?ownerId=${encodeURIComponent(currentUser)}`,{method:'DELETE',headers:(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{})});
+        if(dr.ok){ loadMyRestaurants(dong); toast('삭제되었습니다.'); }
+      }));
     }catch{}
   }
 
-  async function findCenterRecord(sido,sigungu,dongName){
-    try{ const r=await fetch('/data/centers'); if(r.ok){ const db=await r.json(); const sub=db.filter(x=>x.sido===sido&&x.sigungu===sigungu); let hit=sub.find(x=>x.name.includes(dongName))||sub.find(x=>x.name.includes(dongName.replace(/제(\d+)동/,'$1동'))); if(hit) return {sido,sigungu,name:hit.name,addr:hit.addr,phone:hit.tel||hit.phone||'',homepage:hit.homepage||hit.url||''}; } }catch{}
-    const rr=await restKeyword([sigungu||sido,dongName,'행정복지센터'].filter(Boolean).join(' '),1);
-    if(rr[0]) return {sido,sigungu,name:rr[0].place_name||(dongName+' 행정복지센터'),addr:rr[0].road_address_name||rr[0].address_name||'',phone:rr[0].phone||'',homepage:''};
-    return null;
+  async function doSearch(){
+    const q=normalizeRoad(document.getElementById('addr').value.trim()); if(!q){ toast('검색어를 입력하세요.'); return; }
+    revealMap(); closeHover();
+    const panel=document.getElementById('srchPanel'); panel.innerHTML='<div style="padding:14px;font-size:13px;color:#64748b">검색 중...</div>'; panel.style.display='block';
+    const [addrs,kws]=await Promise.all([restGeocodeList(q),restKeyword(q,10)]);
+    const items=[];
+    (Array.isArray(addrs)?addrs:[]).forEach(a=>items.push({type:'addr',name:a.road_address_name||a.address_name||q,road:a.road_address_name||'',jibun:a.address_name||'',lat:a.y,lng:a.x}));
+    (Array.isArray(kws)?kws:[]).forEach(k=>items.push({type:'kw',name:k.place_name,road:k.road_address_name||'',jibun:k.address_name||'',phone:k.phone||'',lat:k.y,lng:k.x}));
+    if(!items.length){ panel.innerHTML='<div style="padding:16px;text-align:center;color:#64748b;font-size:13px">검색 결과가 없습니다.</div>'; return; }
+    const favNameSet=new Set(favItems.map(f=>String(f.name||'').replace(/\s+/g,'').toLowerCase()));
+    const favAddrSet=new Set(favItems.map(f=>String(f.road_address||f.address||'').replace(/\s+/g,'').toLowerCase()).filter(Boolean));
+    panel.innerHTML=items.slice(0,12).map((it,i)=>{
+      const dist=(lastSearch&&isFinite(it.lat)&&isFinite(it.lng))?kmDist(lastSearch,it).toFixed(1)+' km':'';
+      const normNm=String(it.name||'').replace(/\s+/g,'').toLowerCase();
+      const normAd=String(it.road||it.jibun||'').replace(/\s+/g,'').toLowerCase();
+      const isFav=favNameSet.has(normNm)||(normAd&&favAddrSet.has(normAd));
+      const popRoad=it.road||'도로명 정보 없음';
+      const popJibun=it.jibun||'지번 정보 없음';
+      const popMeta=[dist?`거리 ${dist}`:'', isFav?'★ 즐겨찾기 등록됨':'즐겨찾기 미등록', '클릭 시 이동 및 관할 조회'].filter(Boolean).join(' · ');
+      return `<div class="sitem" data-idx="${i}"><div><div class="sname">${escHtml(it.name)}</div><div class="saddr">${escHtml(it.road||it.jibun||'')}</div></div><div style="margin-left:auto;display:flex;align-items:center;gap:6px"><span class="sdist">${dist}</span><button type="button" class="mini-btn srch-fav-btn ${isFav?'is-fav':''}" data-idx="${i}">${isFav?'★ 등록됨':'+ 즐겨찾기'}</button></div><div class="srch-hover-pop"><div>도로명: ${escHtml(popRoad)}</div><div>지번: ${escHtml(popJibun)}</div><div style="color:#93c5fd;margin-top:2px">${escHtml(popMeta)}</div></div></div>`;
+    }).join('');
+    panel.querySelectorAll('.sitem').forEach(el=>el.addEventListener('click',async(ev)=>{
+      if(ev.target.classList.contains('srch-fav-btn')) return;
+      const it=items[parseInt(el.dataset.idx,10)]; if(!it) return;
+      panel.style.display='none'; lastSearch={lat:it.lat,lng:it.lng}; lastSearchLabel=it.name;
+      document.getElementById('echoRoad').textContent=it.road||'-'; document.getElementById('echoJibun').textContent=it.jibun||'-'; document.getElementById('searchEcho').style.display='flex';
+      await findDongAndShow({lat:it.lat,lng:it.lng});
+    }));
+    panel.querySelectorAll('.srch-fav-btn').forEach(btn=>btn.addEventListener('click',async(ev)=>{
+      ev.stopPropagation();
+      if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
+      const it=items[parseInt(btn.dataset.idx,10)]; if(!it) return;
+      const r=await fetch('/api/favorites',{
+        method:'POST',
+        headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
+        body:JSON.stringify({ownerId:currentUser,name:it.name,category:it.type==='addr'?'주소':'기관',address:it.jibun||'',road_address:it.road||'',phone:it.phone||'',lat:it.lat,lng:it.lng})
+      });
+      if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); btn.classList.add('is-fav'); btn.textContent='★ 등록됨'; toast('즐겨찾기에 추가했습니다.'); }
+    }));
   }
-  async function showInfoByDong(area,start){
-    currentArea={sido:area.sido||'',sigungu:area.sigungu||'',dong:area.dong||''}; setHighlight(area.dong);
-    if(start?.lat&&start?.lng){ if(startOverlay) startOverlay.setMap(null); startOverlay=makePulseMarker(start.lat,start.lng,lastSearchLabel||'검색위치'); startOverlay.setMap(map); }
-    const centerRec=await findCenterRecord(area.sido,area.sigungu,area.dong); if(!centerRec){ toast('관할 행정복지센터를 찾지 못했습니다.'); return; }
-    let g=await restGeocode(centerRec.addr||centerRec.name); if(!g){ const alt=await restKeyword(`${centerRec.name} ${area.sigungu||''} 행정복지센터`,1); if(alt[0]) g={lat:parseFloat(alt[0].y),lng:parseFloat(alt[0].x),road:alt[0].road_address_name||'',jibun:alt[0].address_name||''}; }
-    const enriched=Object.assign({},centerRec,{road:g?.road||'',jibun:g?.jibun||''}); const destPt=g?{lat:g.lat,lng:g.lng}:null;
-    if(centerOverlay) centerOverlay.setMap(null); if(destPt){ centerOverlay=makeBadgeOverlay(destPt.lat,destPt.lng,shortCenterLabel(centerRec.name)); centerOverlay.setMap(map); lastCenter={lat:destPt.lat,lng:destPt.lng,name:centerRec.name,addr:centerRec.addr}; }
-    renderInfoPanel(area,enriched,destPt); if(start&&destPt) await drawRoute(start,destPt,lastSearchLabel||'출발지',centerRec.name);
-  }
-  async function findDongAndShow(start){
-    const r=await restCoord2Region(start.lat,start.lng); if(!r?.region_1depth_name){ toast('행정구역 판정 실패'); return; }
-    const sido=r.region_1depth_name,sigungu=r.region_2depth_name||''; let dong=(r.region_type==='H'&&r.region_3depth_name)?r.region_3depth_name:null;
-    await ensurePolygonsFor(sido,sigungu,start);
-    if(!dong){ for(const name in polygonMeta){ if(name==='__sido'||name==='__sigungu') continue; if(polygonMeta[name]&&pointInPolygon(start.lat,start.lng,polygonMeta[name].paths)){ dong=name; break; } } }
-    if(!dong){ toast('행정동 판정 실패'); return; }
-    await showInfoByDong({sido,sigungu,dong},start);
-  }
-  window.findDongAndShow = findDongAndShow;
 
-  const srchPanel=document.getElementById('srchPanel');
-  function findFavMatch(name, road, addr){
- const n = String(name || '').trim().toLowerCase();
- const r = String(road || '').trim().toLowerCase();
- const a = String(addr || '').trim().toLowerCase();
- return favItems.find(f => {
- const fn = String(f.name || '').trim().toLowerCase();
- const fr = String(f.road_address || '').trim().toLowerCase();
- const fa = String(f.address || '').trim().toLowerCase();
- return (n && fn === n) || (r && fr === r) || (a && fa === a);
- }) || null;
- }
+  function openAcctModal(tab){
+    if(!currentUser){ toast('로그인 후 이용할 수 있습니다.'); return; }
+    document.getElementById('acctCurPw').value=''; document.getElementById('acctNewPw').value=''; document.getElementById('acctDelPw').value=''; document.getElementById('acctPurgeChk').checked=false;
+    const isDel=tab==='del';
+    document.getElementById('acctTabPw').classList.toggle('active',!isDel); document.getElementById('acctTabDel').classList.toggle('active',isDel);
+    document.getElementById('acctPwPane').style.display=isDel?'none':'block'; document.getElementById('acctDelPane').style.display=isDel?'block':'none';
+    document.getElementById('acctModalMask').style.display='block'; document.getElementById('acctModal').style.display='block';
+  }
+  function closeAcctModal(){ document.getElementById('acctModalMask').style.display='none'; document.getElementById('acctModal').style.display='none'; }
 
- function showCandidates(items,userLoc){
- if(srchPanel && srchPanel.dataset.jusoActive === '1') return;
- if(!items?.length){ srchPanel.style.display='none'; return; }
- const normalized=items.map(x=>({lat:parseFloat(x.y),lng:parseFloat(x.x),name:x.place_name||x.road_address_name||x.address_name||'(후보)',road:x.road_address_name||'',addr:x.address_name||'',dkm:userLoc?kmDist({lat:parseFloat(x.y),lng:parseFloat(x.x)},userLoc):null})).sort((a,b)=>(a.dkm??9e9)-(b.dkm??9e9));
- srchPanel.innerHTML='';
- normalized.forEach(obj=>{
- const matchedFav = findFavMatch(obj.name, obj.road, obj.addr);
- const row=document.createElement('div'); row.className='sitem';
- row.innerHTML=`<div style="flex:1;min-width:0"><div class="sname">${escHtml(obj.name)}</div><div class="saddr">${escHtml(obj.road||obj.addr)}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="sdist">${obj.dkm!=null?obj.dkm.toFixed(2)+' km':''}</span><button type="button" class="btn sm srch-fav-btn ${matchedFav?'is-fav':''}" style="height:26px;padding:0 8px;font-size:11px">${matchedFav?'★ 해제':'☆ 즐겨찾기'}</button></div><div class="srch-hover-pop"><div style="font-weight:800;font-size:12.5px;margin-bottom:2px">${escHtml(obj.name)}</div>${obj.road?`<div>도로명: ${escHtml(obj.road)}</div>`:''}${obj.addr?`<div>지번: ${escHtml(obj.addr)}</div>`:''}${obj.dkm!=null?`<div>거리: ${obj.dkm.toFixed(2)} km</div>`:''}<div style="margin-top:3px;color:#93c5fd">클릭 시 지도 핀·길찾기 팝업 표시 · ${matchedFav?'즐겨찾기 등록됨':'즐겨찾기 미등록'}</div></div>`;
- row.querySelector('.srch-fav-btn')?.addEventListener('click', async e=>{
- e.stopPropagation();
- if(!currentUser){ toast('로그인 후 즐겨찾기를 사용할 수 있습니다.'); return; }
- const btn = e.currentTarget;
- const curFav = findFavMatch(obj.name, obj.road, obj.addr);
- if(curFav){
- const dr = await fetch(`/api/favorites/${encodeURIComponent(curFav.id)}?ownerId=${encodeURIComponent(currentUser)}`, { method:'DELETE', headers:(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{}) });
- if(dr.ok){
- checkedFavIds.delete(curFav.id);
- if(favOverlays[curFav.id]){ favOverlays[curFav.id].setMap(null); delete favOverlays[curFav.id]; }
- await loadFavorites();
- btn.classList.remove('is-fav');
- btn.textContent = '☆ 즐겨찾기';
- toast('즐겨찾기에서 해제했습니다.');
- }
- } else {
- const res = await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:obj.name,category:'검색결과',address:obj.addr||'',road_address:obj.road||'',lat:obj.lat,lng:obj.lng,sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
- if(res.ok){
- const saved=await res.json();
- checkedFavIds.add(saved.id);
- await loadFavorites(); revealMap(); showFavOverlay(saved);
- btn.classList.add('is-fav');
- btn.textContent = '★ 해제';
- toast('즐겨찾기에 추가했습니다.');
- }
- }
- });
- row.addEventListener('click',async()=>{ srchPanel.style.display='none'; lastSearch={lat:obj.lat,lng:obj.lng}; lastSearchLabel=obj.name||obj.road||obj.addr||'검색위치'; revealMap(); document.getElementById('echoRoad').textContent=obj.road||'-'; document.getElementById('echoJibun').textContent=obj.addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); });
- srchPanel.append(row);
- });
- srchPanel.style.display='block';
- }
- async function startSearch(keyword){
-    if(!keyword){ toast('주소 또는 건물명을 입력하세요.'); return; }
-    clearRoutes(true); closeHover();
-    const q = normalizeRoad(keyword);
-    if(typeof window.__syncJusoForQuery === 'function'){
-      try{
-        const gotJuso = await window.__syncJusoForQuery(q, true);
-        if(gotJuso) return;
-      }catch{}
+  function openAdminLoginModal(){
+    document.getElementById('admTokenInput').value = '';
+    document.getElementById('admIdInput').value = '';
+    document.getElementById('admPwInput').value = '';
+    document.getElementById('admTabToken').classList.add('active');
+    document.getElementById('admTabIdPw').classList.remove('active');
+    document.getElementById('admPaneToken').style.display = 'block';
+    document.getElementById('admPaneIdPw').style.display = 'none';
+    document.getElementById('adminLoginMask').style.display = 'block';
+    document.getElementById('adminLoginModal').style.display = 'block';
+    setTimeout(()=>document.getElementById('admTokenInput')?.focus(), 40);
+  }
+  function closeAdminLoginModal(){
+    document.getElementById('adminLoginMask').style.display = 'none';
+    document.getElementById('adminLoginModal').style.display = 'none';
+  }
+
+  let pendingAdminSuccessCallback = null;
+  async function verifyAndEnterAdmin(authPayload, onSuccess){
+    try{
+      const r = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(authPayload)
+      });
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok || !j.ok || !j.token){
+        toast(j.error || '관리자 인증에 실패했습니다.');
+        return false;
+      }
+      isAdminMode = true;
+      adminToken = j.token;
+      sessionStorage.setItem('dc_admin_mode', '1');
+      sessionStorage.setItem('dc_admin_token', adminToken);
+      if(!currentUser){
+        currentUser = 'admin';
+        localStorage.setItem('dc_user', 'admin');
+      }
+      updateUserUI();
+      closeAdminLoginModal();
+      revealMap();
+      await loadFavorites();
+      if(window.__currentArea?.dong) await loadMyRestaurants(window.__currentArea.dong);
+      if(typeof window.__reloadApartments === 'function') window.__reloadApartments();
+      toast('관리자 모드로 접속했습니다.');
+      if(typeof onSuccess === 'function') onSuccess();
+      return true;
+    }catch{
+      toast('관리자 인증 요청 중 오류가 발생했습니다.');
+      return false;
     }
-    const isOfficeQuery = /(행정복지센터|주민센터|동사무소|구청|시청|군청|읍사무소|면사무소|출장소)/.test(q);
-    let me = null;
-    try{ me = await getMyLocation(1200); }catch{}
-
-    if(isOfficeQuery){
-      const kwList = await restKeyword(q, 15);
-      const tokens = q.split(/\s+/).filter(Boolean);
-      const matched = kwList.filter(it => {
-        const hay = `${it.place_name||''} ${it.address_name||''} ${it.road_address_name||''}`;
-        return tokens.every(t => hay.includes(t)) || hay.includes(q.replace(/행정복지센터/g,'').trim());
-      });
-      const list = matched.length ? matched : kwList;
-      if(list.length === 1){
-        const c = list[0];
-        lastSearch = {lat:parseFloat(c.y), lng:parseFloat(c.x)};
-        lastSearchLabel = c.place_name || c.road_address_name || c.address_name || q;
-        revealMap();
-        document.getElementById('echoRoad').textContent = c.road_address_name || c.place_name || '-';
-        document.getElementById('echoJibun').textContent = c.address_name || '-';
-        document.getElementById('searchEcho').style.display = 'flex';
-        await findDongAndShow(lastSearch);
-        return;
-      }
-      if(list.length > 1){ showCandidates(list, me); return; }
-    }
-
-    const addrList = await restGeocodeList(q);
-    if(addrList.length > 1){ showCandidates(addrList, me); return; }
-    if(addrList.length === 1){
-      const c = addrList[0];
-      const hay = `${c.road_address_name||''} ${c.address_name||''}`;
-      const qDong = (q.match(/([가-힣0-9]+동)/)||[])[1];
-      if(!qDong || hay.includes(qDong)){
-        lastSearch = {lat:c.y, lng:c.x};
-        lastSearchLabel = c.road_address_name || c.address_name || '검색위치';
-        revealMap();
-        document.getElementById('echoRoad').textContent = c.road_address_name || '-';
-        document.getElementById('echoJibun').textContent = c.address_name || '-';
-        document.getElementById('searchEcho').style.display = 'flex';
-        await findDongAndShow(lastSearch);
-        return;
-      }
-    }
-    const kwList = await restKeyword(q, 12);
-    if(kwList.length){ showCandidates(kwList, me); return; }
-    toast('검색 결과가 없습니다.');
   }
 
-  async function loadFeedbackAdmin(){
-    const box=document.getElementById('fbAdminView'); if(!box) return;
-    if(!adminToken){ const t=prompt('관리자 토큰을 입력하세요:'); if(!t) return; adminToken=t.trim(); sessionStorage.setItem('dc_admin_token',adminToken); }
-    const r=await fetch('/api/feedback?token='+encodeURIComponent(adminToken));
-    if(!r.ok){
-      let errMsg='서버 오류 ('+r.status+')';
-      try{ const j=await r.json(); if(j && j.error) errMsg=String(j.error); }catch{}
-      if(r.status===403){ adminToken=''; sessionStorage.removeItem('dc_admin_token'); toast('관리자 토큰이 일치하지 않습니다.'); box.style.display='block'; box.innerHTML='<div class="muted">관리자 토큰이 일치하지 않습니다.</div>'; return; }
-      box.style.display='block'; box.innerHTML='<div style="color:#dc2626;font-size:12.5px">건의함 조회 오류: '+escHtml(errMsg)+'</div>';
-      toast('건의함 조회 오류'); return;
-    }
-    const list=await r.json(); box.style.display='block';
-    if(!list.length){ box.innerHTML='<div class="muted">등록된 건의가 없습니다.</div>'; return; }
-    box.innerHTML=list.map(it=>`<div class="fb-card" data-id="${escHtml(it.id)}"><div class="meta"><b>${escHtml(it.author||'익명')} · ${escHtml(it.status||'접수')}</b><span>${escHtml((it.date||'').slice(0,16).replace('T',' '))}</span></div><div class="body">${escHtml(it.content)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select class="fb-status" style="width:auto;height:30px;font-size:12px"><option value="접수" ${it.status==='접수'?'selected':''}>접수</option><option value="검토중" ${it.status==='검토중'?'selected':''}>검토중</option><option value="완료" ${it.status==='완료'?'selected':''}>완료</option></select><input class="fb-reply" value="${escHtml(it.reply||'')}" placeholder="답변/메모" style="flex:1;min-width:140px;height:30px;font-size:12px"><button class="mbtn primary fb-save" style="height:30px;padding:0 10px;font-size:12px">저장</button><button class="mbtn fb-del" style="height:30px;padding:0 10px;font-size:12px;color:#dc2626">삭제</button></div></div>`).join('');
-    box.querySelectorAll('.fb-save').forEach(btn=>btn.addEventListener('click',async()=>{ const card=btn.closest('.fb-card'); const res=await fetch(`/api/feedback/${encodeURIComponent(card.dataset.id)}?token=${encodeURIComponent(adminToken)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({status:card.querySelector('.fb-status').value,reply:card.querySelector('.fb-reply').value.trim()})}); if(res.ok) toast('건의가 수정되었습니다.'); }));
-    box.querySelectorAll('.fb-del').forEach(btn=>btn.addEventListener('click',async()=>{ if(!confirm('이 건의를 삭제할까요?')) return; const card=btn.closest('.fb-card'); const res=await fetch(`/api/feedback/${encodeURIComponent(card.dataset.id)}?token=${encodeURIComponent(adminToken)}`,{method:'DELETE'}); if(res.ok){ card.remove(); toast('삭제되었습니다.'); } }));
+  async function submitAuth(mode){
+    const rawId=document.getElementById('loginId').value.trim(), pw=document.getElementById('loginPw').value.trim();
+    if(!rawId||!pw){ toast('아이디와 비밀번호를 입력하세요.'); return; }
+    if(pw.length<4){ toast('비밀번호는 4자 이상 입력하세요.'); return; }
+    try{
+      const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:rawId,password:pw,mode})});
+      const j=await r.json(); if(!r.ok){ toast(j.error||'인증 실패'); return; }
+      currentUser=j.userId; isAdminMode=false; adminToken='';
+      localStorage.setItem('dc_user',currentUser); localStorage.setItem('dc_auto_login','1'); sessionStorage.removeItem('dc_admin_mode'); sessionStorage.removeItem('dc_admin_token');
+      const saveId=document.getElementById('chkSaveId').checked, savePw=document.getElementById('chkSavePw').checked;
+      if(saveId) localStorage.setItem('dc_saved_id',currentUser); else localStorage.removeItem('dc_saved_id');
+      localStorage.setItem('dc_save_pw',savePw?'1':'0');
+      if(savePw){ try{ localStorage.setItem('dc_saved_pw',btoa(unescape(encodeURIComponent(pw)))); }catch{ localStorage.setItem('dc_saved_pw',pw); } } else localStorage.removeItem('dc_saved_pw');
+      updateUserUI(); revealMap(); await loadFavorites(); await centerToCurrentLocationOnStart();
+      toast(j.isNew ? `새 계정 '${currentUser}' 생성 완료` : `'${currentUser}' 로그인 완료`);
+    }catch{ toast('서버 연결 실패'); }
   }
 
-  function wireBasicUI(){
-    updateUserUI();
-    const saveIdChk = document.getElementById('chkSaveId');
-    const savePwChk = document.getElementById('chkSavePw');
-    if(saveIdChk) saveIdChk.checked = Boolean(savedId);
-    if(savePwChk) savePwChk.checked = savePwEnabled;
-    if(savedId && !document.getElementById('loginId').value) document.getElementById('loginId').value = savedId;
-    if(savePwEnabled && savedCred && !document.getElementById('loginPw').value){
-      try{ document.getElementById('loginPw').value = decodeURIComponent(escape(atob(savedCred))); }
-      catch{ try{ document.getElementById('loginPw').value = atob(savedCred); }catch{} }
-    }
-    const doAuth = async (mode)=>{
-      const userId=document.getElementById('loginId').value.trim(), password=document.getElementById('loginPw').value.trim();
-      if(!userId||!password){ toast('아이디와 비밀번호를 입력하세요.'); return; }
-      const r=await fetch('/api/auth',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({userId,password,mode})});
-      const j=await r.json(); if(!r.ok){ toast(j.error||'접속 실패'); return; }
-      currentUser=j.userId; restUnlocked=false; localStorage.setItem('dc_user',currentUser);
-      if(saveIdChk?.checked) localStorage.setItem('dc_saved_id', currentUser); else localStorage.removeItem('dc_saved_id');
-      if(savePwChk?.checked){ localStorage.setItem('dc_save_pw','1'); localStorage.setItem('dc_saved_pw', btoa(unescape(encodeURIComponent(password)))); localStorage.setItem('dc_saved_cred', btoa(unescape(encodeURIComponent(password)))); }
-      else{ localStorage.removeItem('dc_save_pw'); localStorage.removeItem('dc_saved_pw'); localStorage.removeItem('dc_saved_cred'); }
-      updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
-      toast(j.isNew?`${currentUser} 계정이 생성되었습니다.`:`${currentUser}님 환영합니다.`);
-    };
-    (()=>{
-      const mask = document.getElementById('adminLoginMask');
-      const modal = document.getElementById('adminLoginModal');
-      const closeAdm = ()=>{ if(mask) mask.style.display='none'; if(modal) modal.style.display='none'; };
-      document.getElementById('secretAdminBtn')?.addEventListener('click', ()=>{
-        if(!mask || !modal) return;
-        document.getElementById('admTabToken')?.classList.add('active');
-        document.getElementById('admTabIdPw')?.classList.remove('active');
-        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='block';
-        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='none';
-        if(document.getElementById('admTokenInput')) document.getElementById('admTokenInput').value='';
-        if(document.getElementById('admIdInput')) document.getElementById('admIdInput').value='';
-        if(document.getElementById('admPwInput')) document.getElementById('admPwInput').value='';
-        mask.style.display='block'; modal.style.display='block';
-        setTimeout(()=>document.getElementById('admTokenInput')?.focus(), 40);
-      });
-      document.getElementById('adminLoginClose')?.addEventListener('click', closeAdm);
-      document.getElementById('adminLoginCancelBtn')?.addEventListener('click', closeAdm);
-      mask?.addEventListener('click', closeAdm);
-      document.getElementById('admTabToken')?.addEventListener('click', ()=>{
-        document.getElementById('admTabToken')?.classList.add('active');
-        document.getElementById('admTabIdPw')?.classList.remove('active');
-        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='block';
-        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='none';
-      });
-      document.getElementById('admTabIdPw')?.addEventListener('click', ()=>{
-        document.getElementById('admTabIdPw')?.classList.add('active');
-        document.getElementById('admTabToken')?.classList.remove('active');
-        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='none';
-        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='block';
-      });
-      document.getElementById('adminLoginSubmitBtn')?.addEventListener('click', async ()=>{
-        const isIdPw = document.getElementById('admTabIdPw')?.classList.contains('active');
-        let r = null, cleanTok = '';
-        if(isIdPw){
-          const adminId = (document.getElementById('admIdInput')?.value || '').trim();
-          const adminPassword = (document.getElementById('admPwInput')?.value || '').trim();
-          if(!adminId || !adminPassword){ toast('관리자 아이디와 비밀번호를 입력하세요.'); return; }
-          r = await fetch('/api/admin/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ adminId, adminPassword })
-          });
-        } else {
-          cleanTok = (document.getElementById('admTokenInput')?.value || '').trim();
-          if(!cleanTok){ toast('관리자 토큰을 입력하세요.'); return; }
-          r = await fetch('/api/admin/verify?token=' + encodeURIComponent(cleanTok));
-        }
-        if(r.status === 401 || r.status === 403){
-          adminToken=''; isAdminMode=false;
-          sessionStorage.removeItem('dc_admin_token'); sessionStorage.removeItem('dc_admin_mode');
-          toast(isIdPw ? '관리자 아이디 또는 비밀번호가 일치하지 않습니다.' : '관리자 토큰이 일치하지 않습니다.');
-          return;
-        }
-        if(!r.ok){ toast('서버 연결 확인 필요 (' + r.status + ')'); return; }
-        let grantedToken = cleanTok;
-        if(isIdPw){
-          try{ const j = await r.json(); grantedToken = String(j.token || '').trim(); }catch{}
-        }
-        if(!grantedToken){ toast('관리자 토큰 발급에 실패했습니다.'); return; }
-        adminToken = grantedToken;
-        sessionStorage.setItem('dc_admin_token', adminToken);
-        isAdminMode = true;
-        sessionStorage.setItem('dc_admin_mode', '1');
-        if(!currentUser){ currentUser = 'admin'; localStorage.setItem('dc_user', currentUser); }
-        closeAdm();
-        updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
-        toast('관리자 모드로 접속했습니다.');
-      });
-    })();
-    document.getElementById('loginStartBtn')?.addEventListener('click',()=>doAuth('login'));
-    document.getElementById('registerStartBtn')?.addEventListener('click',()=>doAuth('register'));
-    document.getElementById('loginPw')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doAuth('auto'); });
-    document.getElementById('guestStartBtn')?.addEventListener('click',()=>{ revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); });
-    document.getElementById('userBtn')?.addEventListener('click',()=>{
-      if(currentUser){
-        document.getElementById('acctModalMask').style.display='block';
-        document.getElementById('acctModal').style.display='block';
-      } else {
-        restUnlocked=false;
-        const rl=document.getElementById('restList'); if(rl) rl.innerHTML='';
-        document.getElementById('loginId').value=currentUser; document.getElementById('loginPw').value='';
-        document.getElementById('wrap').style.display='none'; document.getElementById('welcome').style.display='flex'; mapShown=false;
-      }
-    });
-    document.getElementById('logoutBtn')?.addEventListener('click',logoutUser);
-
-    const acctMask=document.getElementById('acctModalMask'), acctModal=document.getElementById('acctModal');
-    const closeAcct=()=>{ acctMask.style.display='none'; acctModal.style.display='none'; document.getElementById('acctCurPw').value=''; document.getElementById('acctNewPw').value=''; document.getElementById('acctDelPw').value=''; };
-    document.getElementById('openAcctFromLoginBtn')?.addEventListener('click',()=>{
-      if(!currentUser){ toast('먼저 로그인한 뒤 계정관리를 이용할 수 있습니다.'); return; }
-      acctMask.style.display='block'; acctModal.style.display='block';
-    });
-    document.getElementById('acctModalClose')?.addEventListener('click',closeAcct); acctMask?.addEventListener('click',closeAcct);
-    document.getElementById('acctTabPw')?.addEventListener('click',()=>{ document.getElementById('acctTabPw').classList.add('active'); document.getElementById('acctTabDel').classList.remove('active'); document.getElementById('acctPwPane').style.display='block'; document.getElementById('acctDelPane').style.display='none'; });
-    document.getElementById('acctTabDel')?.addEventListener('click',()=>{ document.getElementById('acctTabDel').classList.add('active'); document.getElementById('acctTabPw').classList.remove('active'); document.getElementById('acctPwPane').style.display='none'; document.getElementById('acctDelPane').style.display='block'; });
-    document.getElementById('acctSavePwBtn')?.addEventListener('click',async()=>{
-      const cur=document.getElementById('acctCurPw').value.trim(), nw=document.getElementById('acctNewPw').value.trim();
-      const r=await fetch('/api/auth/password',{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({userId:currentUser,currentPassword:cur,newPassword:nw})});
-      const j=await r.json(); if(!r.ok){ toast(j.error||'변경 실패'); return; }
-      closeAcct(); toast('비밀번호가 변경되었습니다.');
-    });
-    document.getElementById('acctDeleteBtn')?.addEventListener('click',async()=>{
-      const pw=document.getElementById('acctDelPw').value.trim(), purge=document.getElementById('acctPurgeChk').checked;
-      if(!confirm('정말 이 아이디를 삭제할까요?')) return;
-      const r=await fetch('/api/auth',{method:'DELETE',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({userId:currentUser,password:pw,purgeData:purge})});
-      const j=await r.json(); if(!r.ok){ toast(j.error||'삭제 실패'); return; }
-      closeAcct(); logoutUser(); toast('아이디가 삭제되었습니다.');
-    });
-
-    const favMenu=document.getElementById('favMenu'), favWrap=document.getElementById('favWrap');
-    document.getElementById('favBtn')?.addEventListener('click',e=>{ e.stopPropagation(); const open=favMenu.style.display==='block'; favMenu.style.display=open?'none':'block'; if(!open) loadFavorites(); });
-    document.addEventListener('click',e=>{ if(favWrap&&!favWrap.contains(e.target)) favMenu.style.display='none'; });
-    document.getElementById('favMakeQrBtn')?.addEventListener('click',generateFavoritesQr);
-    document.getElementById('favPrintSheetBtn')?.addEventListener('click',openFavoritesQrSheet);
-    document.getElementById('favCsvBtn')?.addEventListener('click',downloadFavCSV);
-
-    document.getElementById('tabCenterBtn')?.addEventListener('click',()=>{ mobileActiveTab='center'; panelsEverOpened=true; syncMobilePanels(); });
-    document.getElementById('tabAptBtn')?.addEventListener('click',()=>{ mobileActiveTab='apt'; panelsEverOpened=true; syncMobilePanels(); });
-    window.addEventListener('resize',syncMobilePanels);
-
-    const favMask=document.getElementById('favModalMask'), favModal=document.getElementById('favModal');
-    const closeFav=()=>{ favMask.style.display='none'; favModal.style.display='none'; editingFavId=null; };
-    document.getElementById('openFavAddBtn')?.addEventListener('click',()=>{
-      if(!currentUser){ toast('로그인 후 추가할 수 있습니다.'); return; }
-      favMenu.style.display='none'; editingFavId=null; selectedFavDraft=null;
-      document.getElementById('favModalTitle').firstChild.textContent='즐겨찾기 등록';
-      document.getElementById('favSearchSection').style.display='block'; document.getElementById('favSearchInput').value=''; document.getElementById('favSearchResults').style.display='none'; document.getElementById('favFormStep').style.display='none';
-      document.getElementById('favNameInput').value=''; document.getElementById('favCategory').value=''; document.getElementById('favMemo').value='';
-      favMask.style.display='block'; favModal.style.display='block'; document.getElementById('favSearchInput').focus();
-    });
-    document.getElementById('favModalClose')?.addEventListener('click',closeFav); document.getElementById('favCancelBtn')?.addEventListener('click',closeFav); favMask?.addEventListener('click',closeFav);
-    const doFavSearch=async()=>{
-      const q=document.getElementById('favSearchInput').value.trim(); if(!q) return;
-      const list=await restKeyword((currentArea.sigungu?currentArea.sigungu+' ':'')+q,10);
-      const box=document.getElementById('favSearchResults'); box.style.display='block';
-      box.innerHTML=list.length?list.map((it,i)=>`<div class="sl-item" data-idx="${i}"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name)}</div></div>`).join(''):'<div style="padding:10px;text-align:center;font-size:12px">검색 결과 없음</div>';
-      box.querySelectorAll('.sl-item').forEach(el=>el.addEventListener('click',()=>{ const it=list[parseInt(el.dataset.idx,10)]; selectedFavDraft=it; box.style.display='none'; document.getElementById('favSelectedSummary').textContent=it.place_name+' · '+(it.road_address_name||it.address_name); document.getElementById('favNameInput').value=it.place_name||''; document.getElementById('favFormStep').style.display='block'; }));
-    };
-    document.getElementById('favSearchBtn')?.addEventListener('click',doFavSearch);
-    document.getElementById('favSearchInput')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doFavSearch(); });
-    document.getElementById('favSaveBtn')?.addEventListener('click',async()=>{
-      if(!currentUser) return;
-      const nameVal=document.getElementById('favNameInput').value.trim(), catVal=document.getElementById('favCategory').value.trim()||'장소', memoVal=document.getElementById('favMemo').value.trim().slice(0,100);
-      if(editingFavId){
-        const r=await fetch(`/api/favorites/${encodeURIComponent(editingFavId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,category:catVal,memo:memoVal})});
-        if(r.ok){ closeFav(); await loadFavorites(); toast('수정되었습니다.'); }
-        return;
-      }
-      if(!selectedFavDraft) return;
-      const r=await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal||selectedFavDraft.place_name,category:catVal,address:selectedFavDraft.address_name||'',road_address:selectedFavDraft.road_address_name||'',phone:selectedFavDraft.phone||'',memo:memoVal,lat:selectedFavDraft.y,lng:selectedFavDraft.x,url:selectedFavDraft.place_url||'',sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
-      if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); closeFav(); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('저장되었습니다.'); }
-    });
-
-    const restMask=document.getElementById('restModalMask'), restModal=document.getElementById('restModal');
-    const closeRest=()=>{ restMask.style.display='none'; restModal.style.display='none'; editingRestId=null; };
-    document.getElementById('restCloseBtn1')?.addEventListener('click',closeRest); restMask?.addEventListener('click',closeRest);
-    document.getElementById('restSearchBtn')?.addEventListener('click',async()=>{
-      const q=document.getElementById('restSearchInput').value.trim(); if(!q) return;
-      const list=await restKeyword((window.__currentDong||'')+' '+q,6);
-      const box=document.getElementById('restSearchResults'); box.style.display='block';
-      box.innerHTML=list.length?list.map((it,i)=>`<div class="sl-item" data-idx="${i}"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name)}</div></div>`).join(''):'<div style="padding:10px;text-align:center;font-size:12px">검색 결과 없음</div>';
-      box.querySelectorAll('.sl-item').forEach(el=>el.addEventListener('click',()=>{ const it=list[parseInt(el.dataset.idx,10)]; window.__selRest={name:it.place_name,lat:it.y,lng:it.x,addr:it.road_address_name||it.address_name,url:it.place_url}; document.getElementById('restStep1').style.display='none'; document.getElementById('restStep2').style.display='block'; document.getElementById('restNameInput').value=it.place_name||''; document.getElementById('restSelectedInfo').textContent='선택됨: '+it.place_name; }));
-    });
-    document.getElementById('restCancelBtn')?.addEventListener('click',()=>{ document.getElementById('restStep1').style.display='block'; document.getElementById('restStep2').style.display='none'; });
-    document.getElementById('restSubmitBtn')?.addEventListener('click',async()=>{
-      if(!currentUser) return;
-      const nameVal=document.getElementById('restNameInput').value.trim(), ratingVal=document.getElementById('restRating').value, memoVal=document.getElementById('restMemo').value.trim().slice(0,100);
-      if(editingRestId){
-        const r=await fetch(`/api/restaurants/${encodeURIComponent(editingRestId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,rating:ratingVal,memo:memoVal})});
-        if(r.ok){ restUnlocked=true; closeRest(); loadMyRestaurants(window.__currentDong); toast('맛집이 수정되었습니다.'); }
-        return;
-      }
-      if(!window.__selRest) return;
-      await fetch('/api/restaurants',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,author:currentUser,dong:window.__currentDong,name:nameVal||window.__selRest.name,lat:window.__selRest.lat,lng:window.__selRest.lng,address:window.__selRest.addr,url:window.__selRest.url,rating:ratingVal,memo:memoVal})});
-      restUnlocked=true; closeRest(); loadMyRestaurants(window.__currentDong); toast('맛집이 등록되었습니다.');
-    });
-
-    const aboutMask=document.getElementById('aboutMask'), aboutModal=document.getElementById('about');
-    document.getElementById('aboutBtn')?.addEventListener('click',()=>{ aboutMask.style.display='block'; aboutModal.style.display='block'; });
-    document.getElementById('aboutClose')?.addEventListener('click',()=>{ aboutMask.style.display='none'; aboutModal.style.display='none'; }); aboutMask?.addEventListener('click',()=>{ aboutMask.style.display='none'; aboutModal.style.display='none'; });
-
-    const fbMask=document.getElementById('fbModalMask'), fbModal=document.getElementById('fbModal');
-    const closeFb=()=>{ fbMask.style.display='none'; fbModal.style.display='none'; };
-    document.getElementById('feedbackBtn')?.addEventListener('click',()=>{
-      const fbAuthorEl = document.getElementById('fbAuthor');
-      if(fbAuthorEl) fbAuthorEl.value = currentUser || '둘러보기';
-      const isAdm = Boolean(isAdminMode && adminToken);
-      const fbLink = document.getElementById('fbAdminLink');
-      const fbView = document.getElementById('fbAdminView');
-      if(fbLink) fbLink.style.display = isAdm ? 'inline-flex' : 'none';
-      if(fbView && !isAdm){ fbView.style.display = 'none'; fbView.innerHTML = ''; }
-      fbMask.style.display='block'; fbModal.style.display='block';
-      if(isAdm){ loadFeedbackAdmin(); }
-    });
-    document.getElementById('fbCloseBtn')?.addEventListener('click',closeFb); fbMask?.addEventListener('click',closeFb);
-    document.getElementById('fbAdminLink')?.addEventListener('click',loadFeedbackAdmin);
-
-    const parseRichBody = (raw) => {
-      const str = String(raw || '');
-      try {
-        if (str.trim().startsWith('{"__rich":1')) {
-          const obj = JSON.parse(str);
-          return { text: String(obj.text || ''), images: Array.isArray(obj.images) ? obj.images.filter(Boolean) : [] };
-        }
-      } catch {}
-      return { text: str, images: [] };
-    };
-    const packRichBody = (text, images) => {
-      const cleanImgs = (Array.isArray(images) ? images : []).filter(Boolean);
-      if (!cleanImgs.length) return String(text || '');
-      return JSON.stringify({ __rich: 1, text: String(text || ''), images: cleanImgs });
-    };
-    const compressImageFile = (file) => new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          const maxW = 900;
-          const scale = img.width > maxW ? (maxW / img.width) : 1;
-          const cw = Math.round(img.width * scale), ch = Math.round(img.height * scale);
-          const canvas = document.createElement('canvas');
-          canvas.width = cw; canvas.height = ch;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, cw, ch);
-          resolve(canvas.toDataURL('image/jpeg', 0.8));
-        };
-        img.onerror = reject;
-        img.src = ev.target.result;
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-    const renderViewImages = (boxId, images) => {
-      const box = document.getElementById(boxId); if (!box) return;
-      if (!images || !images.length) { box.innerHTML = ''; return; }
-      box.innerHTML = images.map(src => `<img src="${escHtml(src)}" style="max-width:100%;border-radius:8px;border:1px solid #e2e8f0;display:block">`).join('');
-    };
-    const renderEditImagePreviews = (boxId, list, rerender) => {
-      const box = document.getElementById(boxId); if (!box) return;
-      box.innerHTML = list.map((src, i) => `<div style="position:relative;width:82px;height:82px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#f8fafc"><img src="${escHtml(src)}" style="width:100%;height:100%;object-fit:cover"><button type="button" data-idx="${i}" style="position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;border-radius:999px;background:rgba(15,23,42,.75);color:#fff;font-size:12px;line-height:1;cursor:pointer">×</button></div>`).join('');
-      box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-        list.splice(parseInt(b.dataset.idx, 10), 1);
-        rerender();
-      }));
-    };
-
-    const nMask=document.getElementById('noticeModalMask'), nModal=document.getElementById('noticeModal');
-    const neMask=document.getElementById('noticeEditMask'), neModal=document.getElementById('noticeEditModal');
-    let neImages = [];
-    const rerenderNeImgs = () => renderEditImagePreviews('neImgPreview', neImages, rerenderNeImgs);
-    const closeN=()=>{ nMask.style.display='none'; nModal.style.display='none'; };
-    const closeNE=()=>{ neMask.style.display='none'; neModal.style.display='none'; };
-    const openNoticeEditor=async()=>{
-      if(!adminToken){
-        const t=prompt('관리자 토큰을 입력하세요:');
-        if(!t) return;
-        adminToken=t.trim(); sessionStorage.setItem('dc_admin_token',adminToken);
-      }
-      neImages = [];
-      try{
-        const r=await fetch('/api/notice'); const j=await r.json();
-        const nt=j.notice||{};
-        const rich=parseRichBody(nt.body);
-        document.getElementById('neTitle').value=nt.title||'';
-        document.getElementById('neBody').value=rich.text||'';
-        document.getElementById('neEnabled').checked=nt.enabled!==false;
-        neImages = rich.images.slice();
-      }catch{}
-      rerenderNeImgs();
-      closeN(); neMask.style.display='block'; neModal.style.display='block';
-    };
-    document.getElementById('neImgFile')?.addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []);
-      for (const f of files) {
-        try { neImages.push(await compressImageFile(f)); } catch {}
-      }
-      e.target.value = '';
-      rerenderNeImgs();
-    });
-    document.getElementById('neImgUrlAddBtn')?.addEventListener('click', () => {
-      const inp = document.getElementById('neImgUrl');
-      const u = inp?.value.trim(); if (!u) return;
-      neImages.push(u); inp.value = ''; rerenderNeImgs();
-    });
-    document.getElementById('noticeOpenAdminBtn')?.addEventListener('click',openNoticeEditor);
-    document.getElementById('noticeModalClose')?.addEventListener('click',closeN);
-    document.getElementById('noticeCloseBtn2')?.addEventListener('click',closeN);
-    nMask?.addEventListener('click',closeN);
-    document.getElementById('noticeEditClose')?.addEventListener('click',closeNE);
-    document.getElementById('neCancelBtn')?.addEventListener('click',closeNE);
-    neMask?.addEventListener('click',closeNE);
-    document.getElementById('neSaveBtn')?.addEventListener('click',async()=>{
-      const r=await fetch('/api/notice?token='+encodeURIComponent(adminToken),{
-        method:'PUT',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
-        body:JSON.stringify({
-          title:document.getElementById('neTitle').value.trim(),
-          body:packRichBody(document.getElementById('neBody').value.trim(), neImages),
-          enabled:document.getElementById('neEnabled').checked
-        })
-      });
-      if(!r.ok){ adminToken=''; sessionStorage.removeItem('dc_admin_token'); toast('관리자 인증 실패 또는 저장 오류'); return; }
-      closeNE(); toast('공지가 저장되었습니다.');
-    });
-
-    const geMask=document.getElementById('guideEditMask'), geModal=document.getElementById('guideEditModal');
-    let geImages = [];
-    const rerenderGeImgs = () => renderEditImagePreviews('geImgPreview', geImages, rerenderGeImgs);
-    const closeGE=()=>{ if(geMask) geMask.style.display='none'; if(geModal) geModal.style.display='none'; };
-    const loadGuideIntoModal=async()=>{
-      try{
-        const r=await fetch('/api/guide'); const j=await r.json();
-        const gd=j.guide;
-        if(gd){
-          const rich=parseRichBody(gd.body);
-          if(gd.title) document.getElementById('aboutModalTitle').textContent=gd.title;
-          if(rich.text!==undefined) document.getElementById('aboutModalBody').textContent=rich.text;
-          renderViewImages('aboutModalImages', rich.images);
-        }
-      }catch{}
-      const goa=document.getElementById('guideOpenAdminBtn'); if(goa) goa.style.display=isAdminMode?'inline-flex':'none';
-    };
-    document.getElementById('aboutBtn')?.addEventListener('click',loadGuideIntoModal);
-    document.getElementById('aboutCloseBtn2')?.addEventListener('click',()=>{ document.getElementById('aboutMask').style.display='none'; document.getElementById('about').style.display='none'; });
-    const openGuideEditor=async()=>{
-      if(!adminToken){
-        const t=prompt('관리자 토큰을 입력하세요:');
-        if(!t) return;
-        adminToken=t.trim(); sessionStorage.setItem('dc_admin_token',adminToken);
-      }
-      geImages = [];
-      try{
-        const r=await fetch('/api/guide'); const j=await r.json();
-        const gd=j.guide||{};
-        const rich=parseRichBody(gd.body || document.getElementById('aboutModalBody').textContent || '');
-        document.getElementById('geTitle').value=gd.title||document.getElementById('aboutModalTitle').textContent||'';
-        document.getElementById('geBody').value=rich.text||'';
-        geImages = rich.images.slice();
-      }catch{}
-      rerenderGeImgs();
-      document.getElementById('aboutMask').style.display='none';
-      document.getElementById('about').style.display='none';
-      geMask.style.display='block'; geModal.style.display='block';
-    };
-    document.getElementById('geImgFile')?.addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []);
-      for (const f of files) {
-        try { geImages.push(await compressImageFile(f)); } catch {}
-      }
-      e.target.value = '';
-      rerenderGeImgs();
-    });
-    document.getElementById('geImgUrlAddBtn')?.addEventListener('click', () => {
-      const inp = document.getElementById('geImgUrl');
-      const u = inp?.value.trim(); if (!u) return;
-      geImages.push(u); inp.value = ''; rerenderGeImgs();
-    });
-    document.getElementById('guideOpenAdminBtn')?.addEventListener('click',openGuideEditor);
-    document.getElementById('guideEditClose')?.addEventListener('click',closeGE);
-    document.getElementById('geCancelBtn')?.addEventListener('click',closeGE);
-    geMask?.addEventListener('click',closeGE);
-    document.getElementById('geSaveBtn')?.addEventListener('click',async()=>{
-      const r=await fetch('/api/guide?token='+encodeURIComponent(adminToken),{
-        method:'PUT',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
-        body:JSON.stringify({
-          title:document.getElementById('geTitle').value.trim(),
-          body:packRichBody(document.getElementById('geBody').value.trim(), geImages)
-        })
-      });
-      if(!r.ok){ adminToken=''; sessionStorage.removeItem('dc_admin_token'); toast('관리자 인증 실패 또는 저장 오류'); return; }
-      closeGE(); await loadGuideIntoModal(); toast('안내가 저장되었습니다.');
-    });
-
-    document.getElementById('fbSubmitBtn')?.addEventListener('click',async()=>{
-      const c=document.getElementById('fbContent').value.trim(); if(c.length<5){ toast('건의 내용은 5자 이상 입력하세요.'); return; }
-      const r=await fetch('/api/feedback',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({author:document.getElementById('fbAuthor').value.trim()||currentUser||'익명',content:c})});
-      const j=await r.json().catch(()=>({})); if(!r.ok){ toast(j.error||'등록에 실패했습니다.'); return; }
-      document.getElementById('fbContent').value=''; closeFb(); toast(j.mailSent?'건의가 등록되고 메일이 발송되었습니다.':'건의가 등록되었습니다.');
-    });
-  }
-
-  function wireMapUI(){
-    const input=document.getElementById('addr');
-    document.getElementById('search')?.addEventListener('click',()=>startSearch(input.value.trim()));
-    input?.addEventListener('keydown',e=>{ if(e.key==='Enter') startSearch(input.value.trim()); });
-    document.getElementById('infoToggle')?.addEventListener('click',function(){ const isCol=document.getElementById('info').classList.toggle('collapsed'); this.textContent=isCol?'펼치기':'접기'; });
-    document.getElementById('toggleLabels')?.addEventListener('change',e=>{ Object.values(labelOverlays).forEach(o=>o.setMap(e.target.checked?map:null)); });
-
-    document.getElementById('btnMyLoc')?.addEventListener('click',async()=>{ try{ clearRoutes(true); closeHover(); revealMap(); await centerToCurrentLocationOnStart(); }catch(err){ toast('위치 실패: '+(err.message||'권한 확인')); } });
-    const gpsMenu=document.getElementById('gpsMenu'), gpsWrap=document.getElementById('gpsMenuWrap');
-    document.getElementById('gpsMenuBtn')?.addEventListener('click',e=>{ e.stopPropagation(); gpsMenu.style.display=gpsMenu.style.display==='block'?'none':'block'; });
-    document.addEventListener('click',e=>{ if(gpsWrap&&!gpsWrap.contains(e.target)) gpsMenu.style.display='none'; });
-    document.getElementById('actToInputAddress')?.addEventListener('click',async()=>{ gpsMenu.style.display='none'; if(!lastSearch){ toast('먼저 주소를 검색하세요.'); return; } try{ const me=await getMyLocation(); revealMap(); clearRoutes(false); await drawRoute(me,lastSearch,'현재위치',lastSearchLabel||'검색위치'); }catch{ toast('위치 실패'); } });
-    document.getElementById('actToInputCenter')?.addEventListener('click',async()=>{ gpsMenu.style.display='none'; if(!lastCenter){ toast('먼저 주소를 검색하세요.'); return; } try{ const me=await getMyLocation(); revealMap(); clearRoutes(false); await drawRoute(me,lastCenter,'현재위치',lastCenter.name); }catch{ toast('위치 실패'); } });
-    document.getElementById('actToNearestCenter')?.addEventListener('click',async()=>{ gpsMenu.style.display='none'; try{ const me=await getMyLocation(); revealMap(); clearRoutes(false); const r=await fetch(`/api/nearest-center?lat=${me.lat}&lng=${me.lng}`); if(!r.ok) return; const best=await r.json(); if(centerOverlay) centerOverlay.setMap(null); centerOverlay=makeBadgeOverlay(best.lat,best.lng,shortCenterLabel(best.name)); centerOverlay.setMap(map); lastCenter={lat:best.lat,lng:best.lng,name:best.name,addr:best.addr}; await drawRoute(me,best,'현재위치',best.name); }catch{ toast('위치 실패'); } });
-
-    const voiceBtn=document.getElementById('voiceBtn'), SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!SR){ if(voiceBtn){ voiceBtn.disabled=true; voiceBtn.title='음성인식 미지원'; } }
-    else if(voiceBtn){ const recog=new SR(); recog.lang='ko-KR'; voiceBtn.addEventListener('click',()=>{ recog.start(); toast('말씀하세요…',1.3); }); recog.onresult=ev=>{ const t=ev.results[0][0].transcript; input.value=t; startSearch(t); }; }
-
-    document.getElementById('btnAddrToCenter')?.addEventListener('click',async()=>{ if(!lastSearch||!lastCenter){ toast('먼저 주소 검색 후 관할센터를 확인하세요.'); return; } revealMap(); clearRoutes(false); await drawRoute(lastSearch,lastCenter,lastSearchLabel||'출발지',lastCenter.name); });
-    document.getElementById('resetView')?.addEventListener('click',()=>{
-      clearRoutes(true); closeHover(); clearFavOverlays(); checkedFavIds.clear();
-      if(startOverlay){startOverlay.setMap(null);startOverlay=null;} if(centerOverlay){centerOverlay.setMap(null);centerOverlay=null;} if(myLocOverlay){myLocOverlay.setMap(null);myLocOverlay=null;}
-      document.getElementById('aptPanel')?.remove(); panelsEverOpened=false; document.getElementById('panelTabs')?.classList.remove('show');
-      cleanPolygons(); currentArea={sido:'',sigungu:'',dong:''};
-      const infoEl=document.getElementById('info'); infoEl.dataset.active='0'; infoEl.style.display='none';
-      document.getElementById('searchEcho').style.display='none'; lastSearch=null; lastCenter=null; lastSearchLabel=null;
-      centerToCurrentLocationOnStart();
-    });
-  }
-
-  function bootMap(){
-    map=new kakao.maps.Map(document.getElementById('map'),{center:new kakao.maps.LatLng(37.5665,126.9780),level:5});
-    window.map = map;
-    map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.BOTTOMRIGHT);
-    map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
-    wireMapUI();
-    if(currentUser){ revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); }
-  }
-
-  (function(){
-  function bindMemo(inpId, cntId){
-    const inp = document.getElementById(inpId), cnt = document.getElementById(cntId);
-    if(!inp || !cnt) return;
-    const upd = ()=>{ cnt.textContent = `${(inp.value||'').length}/100`; };
-    inp.addEventListener('input', upd);
-    const mo = new MutationObserver(upd);
-    mo.observe(inp, { attributes:true, attributeFilter:['value'] });
-    document.addEventListener('click', ()=>setTimeout(upd, 20));
-    upd();
-  }
-  window.addEventListener('DOMContentLoaded', ()=>{ bindMemo('favMemo','favMemoCnt'); bindMemo('restMemo','restMemoCnt'); });
-})();
-  window.addEventListener('DOMContentLoaded',()=>{
-    wireBasicUI();
-    if(typeof kakao==='undefined'||!kakao.maps){ toast('카카오 SDK 로드 실패'); return; }
-    kakao.maps.load(()=>bootMap());
+  document.getElementById('search').addEventListener('click',doSearch);
+  document.getElementById('addr').addEventListener('keydown',e=>{ if(e.key==='Enter') doSearch(); });
+  document.getElementById('voiceBtn').addEventListener('click',()=>{
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR){ toast('음성인식 미지원 브라우저'); return; }
+    const rec=new SR(); rec.lang='ko-KR'; rec.onresult=ev=>{ document.getElementById('addr').value=ev.results[0][0].transcript; doSearch(); }; rec.start();
   });
-})();
+  document.getElementById('btnMyLoc').addEventListener('click',async()=>{
+    revealMap();
+    try{ const me=await getMyLocation(6000); lastSearch={lat:me.lat,lng:me.lng}; lastSearchLabel='현재위치'; if(myLocOverlay)myLocOverlay.setMap(null); myLocOverlay=makePulseMarker(me.lat,me.lng,'현재위치'); myLocOverlay.setMap(map); map.setCenter(new kakao.maps.LatLng(me.lat,me.lng)); map.setLevel(4); await findDongAndShow(me); }
+    catch{ toast('현재 위치를 가져올 수 없습니다.'); }
+  });
+  document.getElementById('btnAddrToCenter').addEventListener('click',async()=>{
+    const q=document.getElementById('addr').value.trim(); if(!q){ toast('주소를 입력하세요.'); return; }
+    const g=await restGeocode(q); if(!g){ toast('주소 검색 실패'); return; }
+    revealMap(); lastSearch={lat:g.lat,lng:g.lng}; lastSearchLabel=q; await findDongAndShow({lat:g.lat,lng:g.lng});
+  });
+  document.getElementById('gpsMenuBtn').addEventListener('click',e=>{ e.stopPropagation(); document.getElementById('gpsMenu').classList.toggle('open'); });
+  document.getElementById('actToInputAddress').addEventListener('click',async()=>{
+    document.getElementById('gpsMenu').classList.remove('open');
+    const q=document.getElementById('addr').value.trim(); if(!q){ toast('주소를 입력하세요.'); return; }
+    const [me,g]=await Promise.all([getMyLocation(6000),restGeocode(q)]); if(!me||!g){ toast('위치 확인 실패'); return; }
+    revealMap(); lastSearch=me; lastSearchLabel='현재위치'; await drawRoute(me,{lat:g.lat,lng:g.lng},'현재위치',q);
+  });
+  document.getElementById('actToInputCenter').addEventListener('click',async()=>{
+    document.getElementById('gpsMenu').classList.remove('open');
+    const q=document.getElementById('addr').value.trim(); if(!q){ toast('주소를 입력하세요.'); return; }
+    const [me,g]=await Promise.all([getMyLocation(6000),restGeocode(q)]); if(!me||!g){ toast('위치 확인 실패'); return; }
+    revealMap(); lastSearch=me; lastSearchLabel='현재위치'; await findDongAndShow({lat:g.lat,lng:g.lng});
+  });
+  document.getElementById('actToNearestCenter').addEventListener('click',async()=>{
+    document.getElementById('gpsMenu').classList.remove('open');
+    const me=await getMyLocation(6000).catch(()=>null); if(!me){ toast('위치 확인 실패'); return; }
+    const r=await fetch(`/api/nearest-center?lat=${me.lat}&lng=${me.lng}`); if(!r.ok){ toast('가까운 센터 조회 실패'); return; }
+    const b=await r.json(); revealMap(); lastSearch=me; lastSearchLabel='현재위치'; await drawRoute(me,{lat:b.lat,lng:b.lng},'현재위치',b.name);
+  });
+  document.getElementById('resetView').addEventListener('click',()=>{ clearRoutes(); closeHover(); if(boundsAll&&map) map.setBounds(boundsAll); });
+  document.getElementById('toggleLabels').addEventListener('change',e=>{ Object.values(labelOverlays).forEach(o=>o.setMap(e.target.checked?map:null)); });
+  document.getElementById('favBtn').addEventListener('click',e=>{ e.stopPropagation(); document.getElementById('favMenu').classList.toggle('open'); });
+  document.getElementById('favMakeQrBtn').addEventListener('click',e=>{ e.stopPropagation(); generateFavoritesQr(); });
+  document.getElementById('favPrintSheetBtn').addEventListener('click',e=>{ e.stopPropagation(); openFavoritesQrSheet(); });
+  document.getElementById('favCsvBtn').addEventListener('click',e=>{ e.stopPropagation(); downloadFavCSV(); });
+  document.getElementById('userBtn').addEventListener('click',()=>{ if(!currentUser){ document.getElementById('wrap').style.display='none'; document.getElementById('welcome').style.display='flex'; mapShown=false; return; } openAcctModal('pw'); });
+  document.getElementById('logoutBtn').addEventListener('click',logoutUser);
+  document.getElementById('openAcctFromLoginBtn').addEventListener('click',()=>{
+    const id=document.getElementById('loginId').value.trim(); if(!id){ toast('먼저 아이디를 입력하세요.'); return; }
+    currentUser=id.toLowerCase(); openAcctModal('pw');
+  });
+  document.getElementById('secretAdminBtn').addEventListener('click',()=>{
+    pendingAdminSuccessCallback = null;
+    openAdminLoginModal();
+  });
+  document.getElementById('admTabToken').addEventListener('click',()=>{
+    document.getElementById('admTabToken').classList.add('active');
+    document.getElementById('admTabIdPw').classList.remove('active');
+    document.getElementById('admPaneToken').style.display = 'block';
+    document.getElementById('admPaneIdPw').style.display = 'none';
+  });
+  document.getElementById('admTabIdPw').addEventListener('click',()=>{
+    document.getElementById('admTabIdPw').classList.add('active');
+    document.getElementById('admTabToken').classList.remove('active');
+    document.getElementById('admPaneIdPw').style.display = 'block';
+    document.getElementById('admPaneToken').style.display = 'none';
+  });
+  document.getElementById('adminLoginClose').addEventListener('click', closeAdminLoginModal);
+  document.getElementById('adminLoginCancelBtn').addEventListener('click', closeAdminLoginModal);
+  document.getElementById('adminLoginMask').addEventListener('click', closeAdminLoginModal);
+  document.getElementById('adminLoginSubmitBtn').addEventListener('click', async ()=>{
+    const isIdPw = document.getElementById('admTabIdPw').classList.contains('active');
+    const payload = isIdPw
+      ? { id: document.getElementById('admIdInput').value.trim(), password: document.getElementById('admPwInput').value.trim() }
+      : { token: document.getElementById('admTokenInput').value.trim() };
+    await verifyAndEnterAdmin(payload, pendingAdminSuccessCallback);
+    pendingAdminSuccessCallback = null;
+  });
 
-window.addEventListener('click', function(ev){
-  const btn = ev.target && ev.target.closest ? ev.target.closest('#noticeBtn') : null;
-  if(!btn) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  if(typeof window.__openNoticeBoard === 'function'){
-    window.__openNoticeBoard(false);
+  document.getElementById('guestStartBtn').addEventListener('click',async()=>{ currentUser=''; isAdminMode=false; adminToken=''; updateUserUI(); revealMap(); await centerToCurrentLocationOnStart(); });
+  document.getElementById('registerStartBtn').addEventListener('click',()=>submitAuth('register'));
+  document.getElementById('loginStartBtn').addEventListener('click',()=>submitAuth('login'));
+  document.getElementById('loginPw').addEventListener('keydown',e=>{ if(e.key==='Enter') submitAuth('login'); });
+  document.getElementById('infoToggle').addEventListener('click',()=>{ const p=document.getElementById('info'); p.classList.toggle('collapsed'); document.getElementById('infoToggle').textContent=p.classList.contains('collapsed')?'펼치기':'접기'; });
+  document.getElementById('tabCenterBtn').addEventListener('click',()=>{ mobileActiveTab='center'; syncMobilePanels(); });
+  document.getElementById('tabAptBtn').addEventListener('click',()=>{ mobileActiveTab='apt'; syncMobilePanels(); });
+  window.addEventListener('resize',syncMobilePanels);
+  document.addEventListener('click',e=>{ if(!e.target.closest('#gpsMenuWrap')) document.getElementById('gpsMenu').classList.remove('open'); if(!e.target.closest('#favWrap')) document.getElementById('favMenu').classList.remove('open'); });
+
+  document.getElementById('acctModalClose').addEventListener('click',closeAcctModal);
+  document.getElementById('acctModalMask').addEventListener('click',closeAcctModal);
+  document.getElementById('acctTabPw').addEventListener('click',()=>openAcctModal('pw'));
+  document.getElementById('acctTabDel').addEventListener('click',()=>openAcctModal('del'));
+  document.getElementById('acctSavePwBtn').addEventListener('click',async()=>{
+    const cur=document.getElementById('acctCurPw').value.trim(), nxt=document.getElementById('acctNewPw').value.trim();
+    if(nxt.length<4){ toast('새 비밀번호는 4자 이상 입력하세요.'); return; }
+    const r=await fetch('/api/auth/password',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:currentUser,currentPassword:cur,newPassword:nxt})});
+    const j=await r.json(); if(!r.ok){ toast(j.error||'변경 실패'); return; }
+    toast('비밀번호가 변경되었습니다.'); closeAcctModal();
+  });
+  document.getElementById('acctDeleteBtn').addEventListener('click',async()=>{
+    const pw=document.getElementById('acctDelPw').value.trim(), purge=document.getElementById('acctPurgeChk').checked;
+    if(!confirm('아이디를 영구 삭제할까요?')) return;
+    const r=await fetch('/api/auth',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:currentUser,password:pw,purgeData:purge})});
+    const j=await r.json(); if(!r.ok){ toast(j.error||'삭제 실패'); return; }
+    closeAcctModal(); logoutUser(); toast('아이디가 삭제되었습니다.');
+  });
+
+  document.getElementById('openFavAddBtn').addEventListener('click',()=>{
+    if(!currentUser){ toast('로그인 후 추가할 수 있습니다.'); return; }
+    editingFavId=null; selectedFavDraft=null;
+    document.getElementById('favModalTitle').firstChild.textContent='즐겨찾기 등록';
+    document.getElementById('favSearchSection').style.display='block'; document.getElementById('favFormStep').style.display='none';
+    document.getElementById('favSearchInput').value=''; document.getElementById('favSearchResults').style.display='none';
+    document.getElementById('favMemo').value=''; syncMemoCounter('favMemo','favMemoCnt');
+    document.getElementById('favModalMask').style.display='block'; document.getElementById('favModal').style.display='block';
+  });
+  document.getElementById('favModalClose').addEventListener('click',()=>{ document.getElementById('favModalMask').style.display='none'; document.getElementById('favModal').style.display='none'; });
+  document.getElementById('favCancelBtn').addEventListener('click',()=>{ document.getElementById('favModalMask').style.display='none'; document.getElementById('favModal').style.display='none'; });
+  document.getElementById('favMemo').addEventListener('input',()=>syncMemoCounter('favMemo','favMemoCnt'));
+  document.getElementById('favSearchBtn').addEventListener('click',async()=>{
+    const q=document.getElementById('favSearchInput').value.trim(); if(!q) return;
+    const list=await restKeyword(q,8), box=document.getElementById('favSearchResults');
+    box.innerHTML=list.map((it,i)=>`<div class="sl-item" data-i="${i}"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name||'')}</div></div>`).join('')||'<div style="padding:10px;font-size:12px;color:#64748b">검색 결과 없음</div>';
+    box.style.display='block';
+    box.querySelectorAll('.sl-item').forEach(el=>el.addEventListener('click',()=>{
+      const it=list[parseInt(el.dataset.i,10)]; selectedFavDraft=it;
+      document.getElementById('favSelectedSummary').textContent=it.place_name; document.getElementById('favNameInput').value=it.place_name;
+      document.getElementById('favCategory').value='기관'; document.getElementById('favMemo').value=''; syncMemoCounter('favMemo','favMemoCnt'); document.getElementById('favFormStep').style.display='block';
+    }));
+  });
+  document.getElementById('favSaveBtn').addEventListener('click',async()=>{
+    const name=document.getElementById('favNameInput').value.trim(), category=document.getElementById('favCategory').value.trim()||'장소', memo=document.getElementById('favMemo').value.trim().slice(0,100);
+    if(!name){ toast('명칭을 입력하세요.'); return; }
+    if(editingFavId){
+      const r=await fetch('/api/favorites/'+encodeURIComponent(editingFavId),{method:'PATCH',headers:{...{'Content-Type':'application/json'},...(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{})},body:JSON.stringify({ownerId:currentUser,name,category,memo})});
+      if(r.ok){ await loadFavorites(); toast('수정되었습니다.'); }
+    } else {
+      const d=selectedFavDraft||{};
+      const r=await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'},...(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{})},body:JSON.stringify({ownerId:currentUser,name,category,memo,address:d.address_name||'',road_address:d.road_address_name||'',phone:d.phone||'',lat:d.y??null,lng:d.x??null})});
+      if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('저장되었습니다.'); }
+    }
+    document.getElementById('favModalMask').style.display='none'; document.getElementById('favModal').style.display='none';
+  });
+
+  document.getElementById('restCloseBtn1').addEventListener('click',()=>{ document.getElementById('restModalMask').style.display='none'; document.getElementById('restModal').style.display='none'; });
+  document.getElementById('restCancelBtn').addEventListener('click',()=>{ document.getElementById('restStep1').style.display='block'; document.getElementById('restStep2').style.display='none'; });
+  document.getElementById('restMemo').addEventListener('input',()=>syncMemoCounter('restMemo','restMemoCnt'));
+  let selectedRestDraft=null;
+  document.getElementById('restSearchBtn').addEventListener('click',async()=>{
+    const q=document.getElementById('restSearchInput').value.trim(); if(!q) return;
+    const list=await restKeyword(q,8), box=document.getElementById('restSearchResults');
+    box.innerHTML=list.map((it,i)=>`<div class="sl-item" data-i="${i}"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name||'')}</div></div>`).join('')||'<div style="padding:10px;font-size:12px;color:#64748b">검색 결과 없음</div>';
+    box.style.display='block';
+    box.querySelectorAll('.sl-item').forEach(el=>el.addEventListener('click',()=>{
+      const it=list[parseInt(el.dataset.i,10)]; selectedRestDraft=it;
+      document.getElementById('restSelectedInfo').textContent=it.road_address_name||it.address_name||it.place_name;
+      document.getElementById('restNameInput').value=it.place_name; document.getElementById('restMemo').value=''; syncMemoCounter('restMemo','restMemoCnt');
+      document.getElementById('restStep1').style.display='none'; document.getElementById('restStep2').style.display='block';
+    }));
+  });
+  document.getElementById('restSubmitBtn').addEventListener('click',async()=>{
+    const name=document.getElementById('restNameInput').value.trim(), rating=Number(document.getElementById('restRating').value)||5, memo=document.getElementById('restMemo').value.trim().slice(0,100);
+    if(!name){ toast('식당 이름을 입력하세요.'); return; }
+    if(editingRestId){
+      const r=await fetch('/api/restaurants/'+encodeURIComponent(editingRestId),{method:'PATCH',headers:{...{'Content-Type':'application/json'},...(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{})},body:JSON.stringify({ownerId:currentUser,name,rating,memo})});
+      if(r.ok){ loadMyRestaurants(window.__currentDong||currentArea.dong); toast('수정되었습니다.'); }
+    } else {
+      const d=selectedRestDraft||{};
+      const r=await fetch('/api/restaurants',{method:'POST',headers:{...{'Content-Type':'application/json'},...(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{})},body:JSON.stringify({dong:window.__currentDong||currentArea.dong||'기타',ownerId:currentUser,author:currentUser,name,rating,memo,address:d.road_address_name||d.address_name||'',lat:d.y??null,lng:d.x??null})});
+      if(r.ok){ loadMyRestaurants(window.__currentDong||currentArea.dong); toast('등록되었습니다.'); }
+    }
+    document.getElementById('restModalMask').style.display='none'; document.getElementById('restModal').style.display='none';
+  });
+
+  document.getElementById('feedbackBtn').addEventListener('click',()=>{
+    const authorInp = document.getElementById('fbAuthor');
+    authorInp.value = currentUser || (isAdminMode ? 'admin' : 'guest');
+    document.getElementById('fbContent').value=''; document.getElementById('fbAdminView').style.display='none';
+    updateUserUI();
+    document.getElementById('fbModalMask').style.display='block'; document.getElementById('fbModal').style.display='block';
+  });
+  document.getElementById('fbCloseBtn').addEventListener('click',()=>{ document.getElementById('fbModalMask').style.display='none'; document.getElementById('fbModal').style.display='none'; });
+  document.getElementById('fbSubmitBtn').addEventListener('click',async()=>{
+    const author=(currentUser || (isAdminMode ? 'admin' : 'guest')).trim(), content=document.getElementById('fbContent').value.trim();
+    if(content.length<5){ toast('5자 이상 입력하세요.'); return; }
+    const r=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({author,content})});
+    const j=await r.json(); if(!r.ok){ toast(j.error||'등록 실패'); return; }
+    toast('건의가 접수되었습니다.'); document.getElementById('fbContent').value='';
+  });
+  document.getElementById('fbAdminLink').addEventListener('click',async()=>{
+    if(!isAdminMode || !adminToken){ toast('관리자 로그인 후 조회할 수 있습니다.'); return; }
+    const r=await fetch('/api/feedback',{headers:{'x-admin-token':adminToken}});
+    if(!r.ok){ toast('조회 권한이 없습니다.'); return; }
+    const list=await r.json(), box=document.getElementById('fbAdminView'); box.style.display='block';
+    box.innerHTML=list.map(it=>`<div class="fb-card"><div class="meta"><b>${escHtml(it.author)}</b><span>${escHtml((it.date||'').slice(0,16))}</span></div><div class="body">${escHtml(it.content)}</div><button class="mini-btn fb-del" data-id="${escHtml(it.id)}" style="color:#dc2626">삭제</button></div>`).join('')||'<div class="muted">건의 내역이 없습니다.</div>';
+    box.querySelectorAll('.fb-del').forEach(b=>b.addEventListener('click',async()=>{ await fetch('/api/feedback/'+encodeURIComponent(b.dataset.id),{method:'DELETE',headers:{'x-admin-token':adminToken}}); b.closest('.fb-card').remove(); }));
+  });
+
+  function openAboutModal(){
+    document.getElementById('aboutMask').style.display='block';
+    document.getElementById('about').style.display='block';
   }
-}, true);
-(function initNoticeBoard(){
-  const CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
-  let allItems = [];
-  let curIdx = 0;
-  let editingId = null;
-  let edImages = [];
-
-  function nbEsc(s){
-    if(typeof window.escHtml === 'function') return window.escHtml(s);
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  function closeAboutModal(){
+    document.getElementById('aboutMask').style.display='none';
+    document.getElementById('about').style.display='none';
   }
+  document.getElementById('aboutBtn').addEventListener('click', openAboutModal);
+  document.getElementById('aboutClose').addEventListener('click', closeAboutModal);
+  document.getElementById('aboutCloseBtn2').addEventListener('click', closeAboutModal);
 
-  function readImageFileCompressed(file){
-    return new Promise((resolve, reject) => {
-      if(!file || !file.type || !file.type.startsWith('image/')) return reject(new Error('이미지 파일만 선택할 수 있습니다.'));
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const maxW = 1000;
-          let w = img.width, h = img.height;
-          if(w > maxW){ h = Math.round(h * (maxW / w)); w = maxW; }
-          const canvas = document.createElement('canvas');
-          canvas.width = w; canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          let q = 0.78;
-          let dataUrl = canvas.toDataURL('image/jpeg', q);
-          while(dataUrl.length > 900000 && q > 0.35){
-            q -= 0.1;
-            dataUrl = canvas.toDataURL('image/jpeg', q);
+  let currentGuideImages = [];
+  function renderGuideImages(imgs){
+    currentGuideImages = Array.isArray(imgs) ? imgs.slice(0, 10) : [];
+    const viewBox = document.getElementById('aboutModalImages');
+    if(viewBox){
+      viewBox.innerHTML = currentGuideImages.map(u=>`<img src="${escHtml(u)}" alt="안내 이미지" style="width:100%;max-height:360px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;background:#fff">`).join('');
+    }
+    const prevBox = document.getElementById('geImgPreview');
+    if(prevBox){
+      prevBox.innerHTML = currentGuideImages.map((u,i)=>`<div style="position:relative;border:1px solid #cbd5e1;border-radius:8px;padding:4px;background:#fff"><img src="${escHtml(u)}" alt="미리보기" style="height:72px;width:auto;display:block;border-radius:4px"><button type="button" data-i="${i}" class="ge-img-rm" style="position:absolute;top:2px;right:2px;background:#dc2626;color:#fff;border:0;border-radius:999px;width:18px;height:18px;font-size:11px;line-height:1;cursor:pointer">×</button></div>`).join('');
+      prevBox.querySelectorAll('.ge-img-rm').forEach(btn=>btn.addEventListener('click',()=>{
+        currentGuideImages.splice(Number(btn.dataset.i), 1);
+        renderGuideImages(currentGuideImages);
+      }));
+    }
+  }
+  function unpackRichNoticeBody(raw){
+    const s = String(raw || '');
+    if(s.startsWith('{"__nb_rich":1')){
+      try{ const p = JSON.parse(s); return { body:String(p.body||''), images:Array.isArray(p.images)?p.images:[] }; }catch{}
+    }
+    return { body:s, images:[] };
+  }
+  async function loadGuideContent(){
+    try{
+      const r = await fetch('/api/guide');
+      if(!r.ok) return;
+      const j = await r.json();
+      if(j?.ok && j.guide){
+        const u = unpackRichNoticeBody(j.guide.body || '');
+        const imgs = Array.isArray(j.guide.images) && j.guide.images.length ? j.guide.images : u.images;
+        if(j.guide.title) document.getElementById('aboutModalTitle').textContent = j.guide.title;
+        if(u.body) document.getElementById('aboutModalBody').textContent = u.body;
+        renderGuideImages(imgs);
+      }
+    }catch{}
+  }
+  function openGuideEditModal(){
+    if(!isAdminMode || !adminToken){ toast('관리자 로그인 후 안내를 수정할 수 있습니다.'); return; }
+    document.getElementById('geTitle').value = document.getElementById('aboutModalTitle').textContent.trim();
+    document.getElementById('geBody').value = document.getElementById('aboutModalBody').textContent;
+    document.getElementById('geImgUrl').value = '';
+    document.getElementById('geImgFile').value = '';
+    renderGuideImages(currentGuideImages);
+    document.getElementById('guideEditMask').style.display='block';
+    document.getElementById('guideEditModal').style.display='block';
+  }
+  function closeGuideEditModal(){
+    document.getElementById('guideEditMask').style.display='none';
+    document.getElementById('guideEditModal').style.display='none';
+  }
+  document.getElementById('guideOpenAdminBtn').addEventListener('click', openGuideEditModal);
+  document.getElementById('guideEditClose').addEventListener('click', closeGuideEditModal);
+  document.getElementById('geCancelBtn').addEventListener('click', closeGuideEditModal);
+  document.getElementById('geImgUrlAddBtn').addEventListener('click',()=>{
+    const u = document.getElementById('geImgUrl').value.trim();
+    if(!u){ toast('이미지 URL을 입력하세요.'); return; }
+    if(!/^https?:\/\//i.test(u)){ toast('http/https 이미지 URL만 가능합니다.'); return; }
+    currentGuideImages.push(u);
+    document.getElementById('geImgUrl').value = '';
+    renderGuideImages(currentGuideImages);
+  });
+  document.getElementById('geImgFile').addEventListener('change', async e=>{
+    const files = Array.from(e.target.files || []);
+    for(const f of files){
+      if(f.size > 1200000){ toast(`${f.name} 파일이 너무 큽니다 (1.2MB 이하 권장).`); continue; }
+      const dataUrl = await new Promise(res=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.readAsDataURL(f); });
+      currentGuideImages.push(String(dataUrl));
+    }
+    renderGuideImages(currentGuideImages);
+  });
+  document.getElementById('geSaveBtn').addEventListener('click', async()=>{
+    const title = document.getElementById('geTitle').value.trim();
+    const body = document.getElementById('geBody').value.trim();
+    if(!title || !body){ toast('안내 제목과 내용을 입력하세요.'); return; }
+    const packedBody = currentGuideImages.length ? JSON.stringify({ __nb_rich:1, body, images:currentGuideImages }) : body;
+    const r = await fetch('/api/guide', {
+      method:'PUT',
+      headers:{'Content-Type':'application/json','x-admin-token':adminToken},
+      body:JSON.stringify({ title, body:packedBody, images:currentGuideImages })
+    });
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok || !j.ok){ toast(j.error||'안내 저장 실패'); return; }
+    await loadGuideContent();
+    closeGuideEditModal();
+    toast('안내가 저장되었습니다.');
+  });
+
+  let currentNoticeImages = [];
+  function renderNoticeImages(imgs){
+    currentNoticeImages = Array.isArray(imgs) ? imgs.slice(0, 10) : [];
+    const viewBox = document.getElementById('noticeModalImages');
+    if(viewBox){
+      viewBox.innerHTML = currentNoticeImages.map(u=>`<img src="${escHtml(u)}" alt="공지 이미지" style="width:100%;max-height:360px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;background:#fff">`).join('');
+    }
+    const prevBox = document.getElementById('neImgPreview');
+    if(prevBox){
+      prevBox.innerHTML = currentNoticeImages.map((u,i)=>`<div style="position:relative;border:1px solid #cbd5e1;border-radius:8px;padding:4px;background:#fff"><img src="${escHtml(u)}" alt="미리보기" style="height:72px;width:auto;display:block;border-radius:4px"><button type="button" data-i="${i}" class="ne-img-rm" style="position:absolute;top:2px;right:2px;background:#dc2626;color:#fff;border:0;border-radius:999px;width:18px;height:18px;font-size:11px;line-height:1;cursor:pointer">×</button></div>`).join('');
+      prevBox.querySelectorAll('.ne-img-rm').forEach(btn=>btn.addEventListener('click',()=>{
+        currentNoticeImages.splice(Number(btn.dataset.i), 1);
+        renderNoticeImages(currentNoticeImages);
+      }));
+    }
+  }
+  async function openNoticeModal(){
+    try{
+      const r=await fetch('/api/notice'); const j=await r.json(); const n=j?.notice||{};
+      const u = unpackRichNoticeBody(n.body || '');
+      const imgs = Array.isArray(n.images) && n.images.length ? n.images : u.images;
+      document.getElementById('noticeModalTitle').textContent=n.title||'공지사항'; document.getElementById('noticeModalBody').textContent=u.body||'등록된 공지사항이 없습니다.';
+      renderNoticeImages(imgs);
+    }catch{ document.getElementById('noticeModalTitle').textContent='공지사항'; document.getElementById('noticeModalBody').textContent='공지사항을 불러올 수 없습니다.'; renderNoticeImages([]); }
+    updateUserUI(); document.getElementById('noticeModalMask').style.display='block'; document.getElementById('noticeModal').style.display='block';
+  }
+  function closeNoticeModal(){ document.getElementById('noticeModalMask').style.display='none'; document.getElementById('noticeModal').style.display='none'; }
+  document.getElementById('noticeModalClose').addEventListener('click',closeNoticeModal); document.getElementById('noticeCloseBtn2').addEventListener('click',closeNoticeModal); document.getElementById('noticeModalMask').addEventListener('click',closeNoticeModal);
+  async function openNoticeEditModal(){
+    if(!isAdminMode || !adminToken){ toast('관리자 로그인 후 공지를 수정할 수 있습니다.'); return; }
+    try{ const r=await fetch('/api/notice'); const j=await r.json(); const n=j?.notice||{}; const u=unpackRichNoticeBody(n.body||''); document.getElementById('neTitle').value=n.title||''; document.getElementById('neBody').value=u.body||''; document.getElementById('neEnabled').checked=n.enabled!==false; renderNoticeImages(Array.isArray(n.images)&&n.images.length?n.images:u.images); }catch{}
+    document.getElementById('neImgUrl').value=''; document.getElementById('neImgFile').value='';
+    document.getElementById('noticeEditMask').style.display='block'; document.getElementById('noticeEditModal').style.display='block';
+  }
+  function closeNoticeEditModal(){ document.getElementById('noticeEditMask').style.display='none'; document.getElementById('noticeEditModal').style.display='none'; }
+  document.getElementById('noticeOpenAdminBtn').addEventListener('click',()=>{ closeNoticeModal(); openNoticeEditModal(); });
+  document.getElementById('noticeEditClose').addEventListener('click',closeNoticeEditModal); document.getElementById('neCancelBtn').addEventListener('click',closeNoticeEditModal); document.getElementById('noticeEditMask').addEventListener('click',closeNoticeEditModal);
+  document.getElementById('neImgUrlAddBtn').addEventListener('click',()=>{
+    const u = document.getElementById('neImgUrl').value.trim();
+    if(!u){ toast('이미지 URL을 입력하세요.'); return; }
+    if(!/^https?:\/\//i.test(u)){ toast('http/https 이미지 URL만 가능합니다.'); return; }
+    currentNoticeImages.push(u);
+    document.getElementById('neImgUrl').value='';
+    renderNoticeImages(currentNoticeImages);
+  });
+  document.getElementById('neImgFile').addEventListener('change', async e=>{
+    const files = Array.from(e.target.files || []);
+    for(const f of files){
+      if(f.size > 1200000){ toast(`${f.name} 파일이 너무 큽니다 (1.2MB 이하 권장).`); continue; }
+      const dataUrl = await new Promise(res=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.readAsDataURL(f); });
+      currentNoticeImages.push(String(dataUrl));
+    }
+    renderNoticeImages(currentNoticeImages);
+  });
+  document.getElementById('neSaveBtn').addEventListener('click',async()=>{
+    const title=document.getElementById('neTitle').value.trim(), body=document.getElementById('neBody').value.trim(), enabled=document.getElementById('neEnabled').checked;
+    if(!title||!body){ toast('제목과 내용을 입력하세요.'); return; }
+    const packedBody = currentNoticeImages.length ? JSON.stringify({ __nb_rich:1, body, images:currentNoticeImages }) : body;
+    const r=await fetch('/api/notice',{method:'PUT',headers:{'Content-Type':'application/json','x-admin-token':adminToken},body:JSON.stringify({title,body:packedBody,images:currentNoticeImages,enabled})});
+    const j=await r.json(); if(!r.ok||!j.ok){ toast(j.error||'저장 실패'); return; }
+    closeNoticeEditModal(); toast('공지사항이 저장되었습니다.');
+  });
+
+  function initApp(){
+    const idEl=document.getElementById('loginId'), pwEl=document.getElementById('loginPw'), cId=document.getElementById('chkSaveId'), cPw=document.getElementById('chkSavePw');
+    if(savedId){ if(idEl) idEl.value=savedId; if(cId) cId.checked=true; }
+    if(savePwEnabled&&savedCred){ if(cPw) cPw.checked=true; if(pwEl){ try{ pwEl.value=decodeURIComponent(escape(atob(savedCred))); }catch{ pwEl.value=savedCred; } } }
+    if(isAdminMode && adminToken){
+      fetch('/api/admin/verify', { headers: { 'x-admin-token': adminToken } })
+        .then(r => {
+          if(!r.ok){
+            isAdminMode = false;
+            adminToken = '';
+            sessionStorage.removeItem('dc_admin_mode');
+            sessionStorage.removeItem('dc_admin_token');
+            updateUserUI();
           }
-          resolve(dataUrl);
-        };
-        img.onerror = () => reject(new Error('이미지를 불러올 수 없습니다.'));
-        img.src = reader.result;
-      };
-      reader.onerror = () => reject(new Error('파일 읽기 실패'));
-      reader.readAsDataURL(file);
+        })
+        .catch(()=>{});
+    }
+    updateUserUI(); loadGuideContent();
+    window.kakao.maps.load(async()=>{
+      map=new kakao.maps.Map(document.getElementById('map'),{center:new kakao.maps.LatLng(35.8714,128.6014),level:6});
+      kakao.maps.event.addListener(map,'click',closeHover);
+      const autoLogin=localStorage.getItem('dc_auto_login')==='1';
+      if(currentUser&&autoLogin){ revealMap(); await loadFavorites(); await centerToCurrentLocationOnStart(); }
+      else{ document.getElementById('wrap').style.display='none'; document.getElementById('welcome').style.display='flex'; }
     });
   }
+  const waitSdk=setInterval(()=>{ if(window.kakao&&window.kakao.maps){ clearInterval(waitSdk); initApp(); } },80);
+  setTimeout(()=>{ if(!mapShown&&!document.getElementById('wrap').dataset.ready){ document.getElementById('wrap').dataset.ready='1'; } },4000);
+})();
+</script>
+<script>
+(function(){
+  const CATS = ['전체','필독','공지','사용법','업데이트','데이터'];
+  let boardItems = [], activeCat = '전체', selectedId = null, formImages = [];
 
-  function normalizeImages(item){
-    if(!item) return [];
-    if(Array.isArray(item.images)) return item.images.filter(Boolean);
-    if(typeof item.images_json === 'string' && item.images_json.trim()){
-      try{ const p = JSON.parse(item.images_json); if(Array.isArray(p)) return p.filter(Boolean); }catch{}
-    }
-    return [];
+  function esc(s){
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function isAdm(){
+    return Boolean(sessionStorage.getItem('dc_admin_mode') === '1' && sessionStorage.getItem('dc_admin_token'));
+  }
+  function admToken(){ return sessionStorage.getItem('dc_admin_token') || ''; }
+  function fmtDate(iso){
+    if(!iso) return '';
+    const d = new Date(iso);
+    if(Number.isNaN(d.getTime())) return String(iso).slice(0,16);
+    return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
   }
 
-  function ensureModal(){
-    let m = document.getElementById('nbModal');
-    if(m) return m;
+  function ensureBoardModal(){
+    if(document.getElementById('nbModal')) return;
+    const style = document.createElement('style');
+    style.textContent = `
+      #nbMask{display:none;position:fixed;inset:0;background:rgba(15,23,42,.48);backdrop-filter:blur(2px);z-index:4500}
+      #nbModal{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,94vw);max-height:86vh;background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 24px 64px rgba(15,23,42,.28);z-index:4501;overflow:hidden;flex-direction:column}
+      #nbModal.open{display:flex}
+      .nb-hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #e2e8f0;background:#f8fafc;gap:8px;flex-wrap:wrap}
+      .nb-tabs{display:flex;gap:6px;padding:10px 18px;border-bottom:1px solid #e2e8f0;background:#fff;flex-wrap:wrap;align-items:center}
+      .nb-tab{height:30px;padding:0 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12px;font-weight:700;cursor:pointer}
+      .nb-tab.active{background:#2563eb;border-color:#2563eb;color:#fff}
+      .nb-body{display:grid;grid-template-columns:300px 1fr;min-height:420px;max-height:calc(86vh - 112px);overflow:hidden}
+      .nb-list{border-right:1px solid #e2e8f0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;background:#fcfcfd}
+      .nb-item{padding:10px 12px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;cursor:pointer;text-align:left}
+      .nb-item:hover{border-color:#93c5fd;background:#f8fafc}
+      .nb-item.active{border-color:#2563eb;background:#eff6ff}
+      .nb-badge{display:inline-block;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:#e2e8f0;color:#0f172a;margin-right:6px}
+      .nb-badge.필독{background:#fee2e2;color:#b91c1c}
+      .nb-badge.공지{background:#dbeafe;color:#1d4ed8}
+      .nb-badge.사용법{background:#dcfce7;color:#15803d}
+      .nb-badge.업데이트{background:#ede9fe;color:#6d28d9}
+      .nb-badge.데이터{background:#fef3c7;color:#b45309}
+      .nb-detail{padding:18px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+      .nb-detail-body{white-space:pre-wrap;font-size:13.5px;line-height:1.7;color:#1e293b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px}
+      .nb-imgs{display:flex;flex-direction:column;gap:10px}
+      .nb-imgs img{width:100%;max-height:380px;object-fit:contain;border:1px solid #e2e8f0;border-radius:10px;background:#fff}
+      .nb-form{display:flex;flex-direction:column;gap:10px}
+      .nb-form input,.nb-form select,.nb-form textarea{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;font-size:13px;background:#f8fafc;color:#0f172a}
+      .nb-form textarea{min-height:180px;resize:vertical}
+      .nb-img-thumbs{display:flex;gap:8px;flex-wrap:wrap}
+      .nb-thumb{position:relative;border:1px solid #cbd5e1;border-radius:8px;padding:4px;background:#fff}
+      .nb-thumb img{height:68px;display:block;border-radius:4px}
+      .nb-thumb button{position:absolute;top:2px;right:2px;width:18px;height:18px;border:0;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;cursor:pointer}
+      @media (max-width:768px){
+        .nb-body{grid-template-columns:1fr;grid-template-rows:200px 1fr}
+        .nb-list{border-right:0;border-bottom:1px solid #e2e8f0}
+      }
+    `;
+    document.head.appendChild(style);
+
     const mask = document.createElement('div');
     mask.id = 'nbMask';
-    mask.className = 'modal-mask';
-    mask.style.zIndex = '29500';
-    m = document.createElement('div');
-    m.id = 'nbModal';
-    m.className = 'modal wide';
-    m.style.cssText = 'z-index:29600;max-width:580px;max-height:86vh;overflow-y:auto';
-    m.innerHTML = `
-      <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px">
-        <span>공지·안내 게시판</span>
-        <button id="nbCloseBtn" type="button" class="close-x" aria-label="닫기">×</button>
-      </h3>
-      <div id="nbAdminBar" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
-        <button id="nbNewBtn" type="button" class="mbtn primary" style="height:30px;padding:0 10px;font-size:12px">새글 작성</button>
-        <button id="nbEditBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">수정</button>
-        <button id="nbDelBtn" type="button" class="mbtn danger" style="height:30px;padding:0 10px;font-size:12px">삭제</button>
-      </div>
-      <div id="nbEditor" style="display:none;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:12px;background:#f8fafc">
-        <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-          <select id="nbEdCat" style="width:128px;height:36px">
-            <option value="필독">[필독]</option>
-            <option value="공지">[공지]</option>
-            <option value="사용법">[사용법]</option>
-            <option value="업데이트">[업데이트]</option>
-            <option value="데이터">[데이터]</option>
-          </select>
-          <input id="nbEdTitle" type="text" placeholder="제목 입력" style="flex:1;min-width:180px;height:36px">
+    const modal = document.createElement('div');
+    modal.id = 'nbModal';
+    modal.innerHTML = `
+      <div class="nb-hdr">
+        <div style="display:flex;align-items:center;gap:8px">
+          <b style="font-size:16px">공지 · 안내 게시판</b>
+          <span style="font-size:11.5px;color:#64748b">업데이트 내역 · 사용법 · 데이터 출처</span>
         </div>
-        <textarea id="nbEdBody" placeholder="내용 입력" style="width:100%;height:130px;margin-bottom:8px"></textarea>
-        <div style="border:1px dashed #cbd5e1;border-radius:10px;padding:10px;background:#fff;margin-bottom:10px">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-            <label class="mbtn" style="height:30px;padding:0 10px;font-size:12px;cursor:pointer">
-              이미지 업로드
-              <input id="nbImgFile" type="file" accept="image/*" multiple style="display:none">
-            </label>
-            <input id="nbImgUrl" type="text" placeholder="이미지 URL 직접 추가(선택)" style="flex:1;min-width:160px;height:30px;font-size:12px">
-            <button id="nbImgAddUrl" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">추가</button>
-          </div>
-          <div id="nbImgList" style="display:flex;gap:8px;flex-wrap:wrap"></div>
-        </div>
-        <div style="display:flex;justify-content:flex-end;gap:6px">
-          <button id="nbEdCancel" type="button" class="mbtn" style="height:32px;padding:0 12px;font-size:12px">취소</button>
-          <button id="nbEdSave" type="button" class="mbtn primary" style="height:32px;padding:0 14px;font-size:12px">저장</button>
-        </div>
-      </div>
-      <div id="nbView" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#fff;min-height:130px"></div>
-      <div id="nbNav" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">
         <div style="display:flex;gap:6px;align-items:center">
-          <button id="nbPrevBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">← 이전글</button>
-          <span id="nbPageInfo" style="font-size:12px;color:#64748b">0 / 0</span>
-          <button id="nbNextBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">다음글 →</button>
+          <button id="nbWriteBtn" class="btn sm primary" style="display:none">+ 새 글 작성</button>
+          <button id="nbCloseBtn" class="btn sm">닫기</button>
         </div>
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;cursor:pointer">
-          <input type="checkbox" id="nbHideToday"> 오늘 하루 보지 않기
-        </label>
+      </div>
+      <div class="nb-tabs" id="nbTabs"></div>
+      <div class="nb-body">
+        <div class="nb-list" id="nbList"></div>
+        <div class="nb-detail" id="nbDetail"></div>
       </div>
     `;
     document.body.appendChild(mask);
-    document.body.appendChild(m);
+    document.body.appendChild(modal);
 
-    function renderEditorImages(){
-      const box = m.querySelector('#nbImgList');
-      if(!box) return;
-      if(!edImages.length){
-        box.innerHTML = '<span style="font-size:12px;color:#94a3b8">첨부된 이미지가 없습니다.</span>';
-        return;
-      }
-      box.innerHTML = edImages.map((src, i) => `
-        <div style="position:relative;width:88px;height:88px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc">
-          <img src="${nbEsc(src)}" alt="첨부 ${i+1}" style="width:100%;height:100%;object-fit:cover">
-          <button type="button" data-rm-img="${i}" title="삭제" style="position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;border-radius:999px;background:rgba(15,23,42,.75);color:#fff;font-size:12px;line-height:1;cursor:pointer">×</button>
-        </div>
-      `).join('');
-      box.querySelectorAll('[data-rm-img]').forEach(btn => {
-        btn.onclick = () => {
-          const idx = Number(btn.dataset.rmImg);
-          edImages.splice(idx, 1);
-          renderEditorImages();
-        };
-      });
-    }
-
-    const close = () => {
-      if(m.querySelector('#nbHideToday')?.checked){
-        localStorage.setItem('dc_nb_hide_date', new Date().toISOString().slice(0, 10));
-      }
-      mask.style.display = 'none';
-      m.style.display = 'none';
-      m.querySelector('#nbEditor').style.display = 'none';
-    };
-    m.querySelector('#nbCloseBtn').onclick = close;
-    mask.onclick = close;
-    m.querySelector('#nbPrevBtn').onclick = () => { if(curIdx > 0){ curIdx--; render(); } };
-    m.querySelector('#nbNextBtn').onclick = () => { if(curIdx < allItems.length - 1){ curIdx++; render(); } };
-
-    m.querySelector('#nbImgFile').onchange = async (e) => {
-      const files = Array.from(e.target.files || []);
-      for(const f of files){
-        try{
-          const dataUrl = await readImageFileCompressed(f);
-          edImages.push(dataUrl);
-        }catch(err){
-          window.toast?.(err.message || '이미지 처리 실패');
-        }
-      }
-      e.target.value = '';
-      renderEditorImages();
-    };
-
-    m.querySelector('#nbImgAddUrl').onclick = () => {
-      const inp = m.querySelector('#nbImgUrl');
-      const u = (inp.value || '').trim();
-      if(!u) return;
-      edImages.push(u);
-      inp.value = '';
-      renderEditorImages();
-    };
-
-    m.querySelector('#nbNewBtn').onclick = () => {
-      editingId = null;
-      edImages = [];
-      m.querySelector('#nbEdCat').value = '공지';
-      m.querySelector('#nbEdTitle').value = '';
-      m.querySelector('#nbEdBody').value = '';
-      renderEditorImages();
-      m.querySelector('#nbEditor').style.display = 'block';
-    };
-    m.querySelector('#nbEditBtn').onclick = () => {
-      const it = allItems[curIdx]; if(!it) return;
-      editingId = it.id;
-      edImages = normalizeImages(it).slice();
-      m.querySelector('#nbEdCat').value = CATS.includes(it.category) ? it.category : '공지';
-      m.querySelector('#nbEdTitle').value = it.title || '';
-      m.querySelector('#nbEdBody').value = it.body || '';
-      renderEditorImages();
-      m.querySelector('#nbEditor').style.display = 'block';
-    };
-    m.querySelector('#nbEdCancel').onclick = () => { m.querySelector('#nbEditor').style.display = 'none'; };
-    m.querySelector('#nbEdSave').onclick = async () => {
-      const tok = sessionStorage.getItem('dc_admin_token') || '';
-      if(!tok){ window.toast?.('관리자 토큰이 필요합니다.'); return; }
-      const category = m.querySelector('#nbEdCat').value;
-      const title = m.querySelector('#nbEdTitle').value.trim();
-      const body = m.querySelector('#nbEdBody').value.trim();
-      if(!title || !body){ window.toast?.('제목과 내용을 입력하세요.'); return; }
-      const url = editingId ? `/api/notices/${encodeURIComponent(editingId)}?token=${encodeURIComponent(tok)}` : `/api/notices?token=${encodeURIComponent(tok)}`;
-      const method = editingId ? 'PUT' : 'POST';
-      const r = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json', 'x-admin-token': tok },
-        body: JSON.stringify({ category, title, body, images: edImages })
-      });
-      if(!r.ok){ window.toast?.('저장 실패 (' + r.status + ')'); return; }
-      window.toast?.('저장되었습니다.');
-      m.querySelector('#nbEditor').style.display = 'none';
-      await load(true);
-    };
-    m.querySelector('#nbDelBtn').onclick = async () => {
-      const it = allItems[curIdx];
-      const tok = sessionStorage.getItem('dc_admin_token') || '';
-      if(!it || !tok) return;
-      if(!confirm(`[${it.category}] ${it.title} 글을 삭제할까요?`)) return;
-      const r = await fetch(`/api/notices/${encodeURIComponent(it.id)}?token=${encodeURIComponent(tok)}`, {
-        method: 'DELETE',
-        headers: { 'x-admin-token': tok }
-      });
-      if(!r.ok){ window.toast?.('삭제 실패 (' + r.status + ')'); return; }
-      window.toast?.('삭제되었습니다.');
-      await load(true);
-    };
-    return m;
+    mask.addEventListener('click', closeBoard);
+    modal.querySelector('#nbCloseBtn').addEventListener('click', closeBoard);
+    modal.querySelector('#nbWriteBtn').addEventListener('click', () => openEditor(null));
   }
 
-  function render(){
-    const m = ensureModal();
-    const adminBar = m.querySelector('#nbAdminBar');
-    const isAdm = sessionStorage.getItem('dc_admin_mode') === '1' && Boolean(sessionStorage.getItem('dc_admin_token'));
-    adminBar.style.display = isAdm ? 'flex' : 'none';
+  function closeBoard(){
+    document.getElementById('nbMask')?.style.setProperty('display','none');
+    document.getElementById('nbModal')?.classList.remove('open');
+  }
 
-    if(curIdx >= allItems.length) curIdx = Math.max(0, allItems.length - 1);
-    const view = m.querySelector('#nbView');
-    const pageInfo = m.querySelector('#nbPageInfo');
-    if(!allItems.length){
-      view.innerHTML = '<div class="muted" style="padding:20px 0;text-align:center">등록된 글이 없습니다.</div>';
-      pageInfo.textContent = '0 / 0';
-      m.querySelector('#nbEditBtn').disabled = true;
-      m.querySelector('#nbDelBtn').disabled = true;
+  async function fetchNotices(){
+    const r = await fetch('/api/notices', { cache: 'no-store' });
+    const j = await r.json();
+    boardItems = Array.isArray(j?.items) ? j.items : [];
+  }
+
+  function renderTabs(){
+    const tabsEl = document.getElementById('nbTabs');
+    if(!tabsEl) return;
+    tabsEl.innerHTML = CATS.map(cat => {
+      const cnt = cat === '전체' ? boardItems.length : boardItems.filter(x => x.category === cat).length;
+      return `<button type="button" class="nb-tab ${activeCat===cat?'active':''}" data-cat="${cat}">${cat}${cnt?` (${cnt})`:''}</button>`;
+    }).join('');
+    tabsEl.querySelectorAll('.nb-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.dataset.cat;
+        const filtered = getFiltered();
+        selectedId = filtered[0]?.id ?? null;
+        renderTabs();
+        renderList();
+        renderDetail();
+      });
+    });
+  }
+
+  function getFiltered(){
+    if(activeCat === '전체') return boardItems;
+    return boardItems.filter(x => x.category === activeCat);
+  }
+
+  function renderList(){
+    const listEl = document.getElementById('nbList');
+    const writeBtn = document.getElementById('nbWriteBtn');
+    if(writeBtn) writeBtn.style.display = isAdm() ? 'inline-flex' : 'none';
+    const items = getFiltered();
+    if(!items.length){
+      listEl.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;font-size:12.5px">등록된 글이 없습니다.</div>';
       return;
     }
-    const it = allItems[curIdx];
-    m.querySelector('#nbEditBtn').disabled = false;
-    m.querySelector('#nbDelBtn').disabled = false;
-    const dateStr = it.updatedAt ? String(it.updatedAt).slice(0, 10) : '';
-    const imgs = normalizeImages(it);
-    const imgsHtml = imgs.length
-      ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">${imgs.map(src => `<img src="${nbEsc(src)}" alt="공지 이미지" style="max-width:100%;border-radius:10px;border:1px solid #e2e8f0">`).join('')}</div>`
-      : '';
-    view.innerHTML = `
-      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
-        <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe">[${nbEsc(it.category||'공지')}]</span>
-        <b style="font-size:14.5px;color:#0f172a">${nbEsc(it.title||'')}</b>
-      </div>
-      <div style="font-size:11px;color:#64748b;margin-bottom:10px;border-bottom:1px solid #f1f5f9;padding-bottom:6px">${nbEsc(dateStr)}</div>
-      <div style="font-size:13px;line-height:1.65;color:#1e293b;white-space:pre-wrap;word-break:break-word">${nbEsc(it.body||'')}</div>
-      ${imgsHtml}
-    `;
-    pageInfo.textContent = `${curIdx + 1} / ${allItems.length}`;
-    m.querySelector('#nbPrevBtn').disabled = curIdx <= 0;
-    m.querySelector('#nbNextBtn').disabled = curIdx >= allItems.length - 1;
-  }
-
-  async function load(keepOpen){
-    try{
-      const r = await fetch('/api/notices');
-      if(r.ok){
-        const j = await r.json();
-        allItems = Array.isArray(j.items) ? j.items : [];
-      }
-    }catch{}
-    if(keepOpen) render();
-  }
-
-  window.__openNoticeBoard = async function(isAuto){
-    if(isAuto){
-      const today = new Date().toISOString().slice(0, 10);
-      if(localStorage.getItem('dc_nb_hide_date') === today) return;
-    }
-    await load(false);
-    const m = ensureModal();
-    const mask = document.getElementById('nbMask');
-    curIdx = 0;
-    render();
-    const legacyMask = document.getElementById('noticeModalMask');
-    const legacyModal = document.getElementById('noticeModal');
-    if(legacyMask) legacyMask.style.display = 'none';
-    if(legacyModal) legacyModal.style.display = 'none';
-    mask.style.cssText = 'display:block;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:29500;pointer-events:auto;';
-    m.style.cssText = 'display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(580px,92vw);max-height:86vh;overflow-y:auto;background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.28);z-index:29600;padding:20px;pointer-events:auto;';
-  };
-
-  document.addEventListener('DOMContentLoaded', () => {
-    const wrapEl = document.getElementById('wrap');
-    if(wrapEl && window.MutationObserver){
-      let shownOnce = false;
-      const obs = new MutationObserver(() => {
-        if(!shownOnce && getComputedStyle(wrapEl).display !== 'none'){
-          shownOnce = true;
-          setTimeout(() => window.__openNoticeBoard(true), 450);
-        }
+    listEl.innerHTML = items.map(it => `
+      <button type="button" class="nb-item ${Number(it.id)===Number(selectedId)?'active':''}" data-id="${it.id}">
+        <div style="margin-bottom:4px"><span class="nb-badge ${esc(it.category)}">${esc(it.category)}</span><span style="font-size:11px;color:#64748b">${esc(fmtDate(it.updatedAt))}</span></div>
+        <div style="font-size:13.5px;font-weight:700;color:#0f172a;line-height:1.35">${esc(it.title)}</div>
+      </button>
+    `).join('');
+    listEl.querySelectorAll('.nb-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedId = Number(btn.dataset.id);
+        renderList();
+        renderDetail();
       });
-      obs.observe(wrapEl, { attributes: true, attributeFilter: ['style', 'class'] });
-    }
-  });
-})();
-</script>
-
-<script>
-(function initJusoHelper(){
-  let lastQuery = '';
-  let jusoMarker = null;
-  let suppressNextJuso = false;
-  function dismissStrip(){
-    lastQuery = '';
-    document.getElementById('jusoUnifiedStrip')?.remove();
-    document.getElementById('jusoOfficialBox')?.remove();
-    const srchPanel = document.getElementById('srchPanel');
-    if(srchPanel) srchPanel.dataset.jusoActive = '0';
-  }
-  function syncEchoFromJuso(it){
-    if(!it) return;
-    const roadEl = document.getElementById('echoRoad');
-    const jibunEl = document.getElementById('echoJibun');
-    if(it.roadAddr && roadEl) roadEl.textContent = it.roadAddr;
-    if(it.jibunAddr && jibunEl) jibunEl.textContent = it.jibunAddr;
-  }
-  async function fetchJusoInfo(query){
-    const q = String(query || '').trim();
-    if(!q || q.length < 2) return null;
-    try{
-      const r = await fetch('/api/juso/search?keyword=' + encodeURIComponent(q) + '&size=8');
-      if(!r.ok) return null;
-      const j = await r.json();
-      if(!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return null;
-      return j.items;
-    }catch{ return null; }
-  }
-  async function geocodeWithBackendOrKakao(addrText, fallbackKeyword){
-    const q = String(addrText || '').trim();
-    if(!q) return null;
-    try{
-      if(window.kakao?.maps?.services?.Geocoder){
-        const g = await new Promise((resolve) => {
-          const geocoder = new window.kakao.maps.services.Geocoder();
-          geocoder.addressSearch(q, (res, status) => {
-            if(status === window.kakao.maps.services.Status.OK && res && res[0]){
-              resolve({ lat: parseFloat(res[0].y), lng: parseFloat(res[0].x), road: res[0].road_address?.address_name || q, jibun: res[0].address?.address_name || '' });
-            } else resolve(null);
-          });
-        });
-        if(g && !Number.isNaN(g.lat) && !Number.isNaN(g.lng)) return g;
-      }
-    }catch{}
-    try{
-      const r = await fetch('/api/geocode?query=' + encodeURIComponent(q));
-      if(r.ok){
-        const j = await r.json();
-        const lat = parseFloat(j.y), lng = parseFloat(j.x);
-        if(!Number.isNaN(lat) && !Number.isNaN(lng)) return { lat, lng, road: j.road_address_name || q, jibun: j.address_name || '' };
-      }
-    }catch{}
-    if(fallbackKeyword){
-      try{
-        const r = await fetch('/api/keyword?query=' + encodeURIComponent(fallbackKeyword) + '&size=5');
-        if(r.ok){
-          const arr = await r.json();
-          if(Array.isArray(arr) && arr[0]){
-            const lat = parseFloat(arr[0].y), lng = parseFloat(arr[0].x);
-            if(!Number.isNaN(lat) && !Number.isNaN(lng)) return { lat, lng, road: arr[0].road_address_name || arr[0].address_name || q, jibun: arr[0].address_name || '' };
-          }
-        }
-      }catch{}
-    }
-    return null;
-  }
-  function placeJusoPin(lat, lng, label){
-    const map = window.map;
-    if(!map || !window.kakao?.maps) return;
-    try{ if(jusoMarker) jusoMarker.setMap(null); }catch{}
-    const pos = new window.kakao.maps.LatLng(lat, lng);
-    jusoMarker = new window.kakao.maps.Marker({ map, position: pos, title: label || '검색 위치' });
-    map.setCenter(pos);
-    map.setLevel(4);
-  }
-  function renderJusoStrip(items, q){
-    document.getElementById('jusoUnifiedStrip')?.remove();
-    document.getElementById('jusoOfficialBox')?.remove();
-    const topEl = document.querySelector('.top');
-    const srchPanel = document.getElementById('srchPanel');
-    if(!topEl || !items || !items.length) return;
-    if(srchPanel){ srchPanel.style.display = 'none'; srchPanel.dataset.jusoActive = '1'; }
-    const strip = document.createElement('div');
-    strip.id = 'jusoUnifiedStrip';
-    strip.style.cssText = 'position:relative;z-index:2050;margin:0 14px 8px;padding:10px 12px;background:#fff;border:1px solid #bfdbfe;border-radius:12px;box-shadow:0 8px 24px rgba(15,23,42,.10);font-size:12.5px;color:#0f172a;';
-    const head = document.createElement('div');
-    head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;';
-    const title = document.createElement('b');
-    title.style.cssText = 'color:#1d4ed8;font-size:12px;';
-    title.textContent = `도로명주소 검색결과 (${items.length}건) — 항목을 누르면 지도 이동 및 관할센터를 조회합니다`;
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.textContent = '닫기 ×';
-    closeBtn.style.cssText = 'border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;';
-    closeBtn.onclick = dismissStrip;
-    head.appendChild(title);
-    head.appendChild(closeBtn);
-    strip.appendChild(head);
-
-    const listWrap = document.createElement('div');
-    listWrap.style.cssText = 'display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;';
-    items.forEach((it, idx) => {
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;cursor:pointer;';
-      row.onmouseenter = () => row.style.background = '#eff6ff';
-      row.onmouseleave = () => row.style.background = '#f8fafc';
-      const left = document.createElement('div');
-      left.style.cssText = 'min-width:0;flex:1;';
-      const roadLine = document.createElement('div');
-      roadLine.style.cssText = 'font-weight:700;color:#0f172a;font-size:12.5px;';
-      roadLine.textContent = `${idx + 1}. ${it.roadAddr || ''}${it.zipNo ? ' (' + it.zipNo + ')' : ''}`;
-      const jibunLine = document.createElement('div');
-      jibunLine.style.cssText = 'color:#64748b;font-size:11px;margin-top:2px;';
-      jibunLine.textContent = `지번: ${it.jibunAddr || '-'}${it.bdNm ? ' · ' + it.bdNm : ''}`;
-      left.appendChild(roadLine);
-      left.appendChild(jibunLine);
-      const right = document.createElement('div');
-      right.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
-      const pickBtn = document.createElement('button');
-      pickBtn.type = 'button';
-      pickBtn.textContent = '지도·관할센터';
-      pickBtn.style.cssText = 'border:0;background:#2563eb;color:#fff;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;';
-      const copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.textContent = '복사';
-      copyBtn.style.cssText = 'border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;';
-      copyBtn.onclick = (e) => {
-        e.stopPropagation();
-        navigator.clipboard?.writeText(it.roadAddr || it.jibunAddr || '');
-        window.toast?.('도로명주소를 복사했습니다.');
-      };
-      const selectItem = async (e) => {
-        e?.stopPropagation();
-        const inp = document.getElementById('addr');
-        if(inp) inp.value = it.roadAddr || q;
-        syncEchoFromJuso(it);
-        if(typeof window.revealMap === 'function') window.revealMap();
-        const geo = await geocodeWithBackendOrKakao(it.roadAddr || it.jibunAddr, it.bdNm || it.roadAddr);
-        if(geo){
-          placeJusoPin(geo.lat, geo.lng, it.bdNm || it.roadAddr);
-          if(typeof window.findDongAndShow === 'function'){
-            await window.findDongAndShow({ lat: geo.lat, lng: geo.lng });
-          }
-        } else {
-          window.toast?.('좌표 변환에 실패했습니다. 다른 후보를 선택해 보세요.');
-        }
-        dismissStrip();
-      };
-      pickBtn.onclick = selectItem;
-      row.onclick = selectItem;
-      right.appendChild(pickBtn);
-      right.appendChild(copyBtn);
-      row.appendChild(left);
-      row.appendChild(right);
-      listWrap.appendChild(row);
     });
-    strip.appendChild(listWrap);
-    topEl.insertAdjacentElement('afterend', strip);
-      lastQuery = clean;
-    if(openStrip){
-      renderJusoStrip(items, clean);
-      return true;
+  }
+
+  function renderDetail(){
+    const detailEl = document.getElementById('nbDetail');
+    const item = boardItems.find(x => Number(x.id) === Number(selectedId));
+    if(!item){
+      detailEl.innerHTML = '<div style="color:#64748b;font-size:13px">왼쪽에서 글을 선택하세요.</div>';
+      return;
     }
-    return false;
-  };
+    const imgs = Array.isArray(item.images) ? item.images : [];
+    detailEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+        <div>
+          <div style="margin-bottom:6px"><span class="nb-badge ${esc(item.category)}">${esc(item.category)}</span><span style="font-size:12px;color:#64748b">최종 수정: ${esc(fmtDate(item.updatedAt))}</span></div>
+          <h3 style="margin:0;font-size:19px;font-weight:800;color:#0f172a">${esc(item.title)}</h3>
+        </div>
+        ${isAdm() ? `<div style="display:flex;gap:6px">
+          <button type="button" id="nbEditBtn" class="btn sm">수정</button>
+          <button type="button" id="nbDelBtn" class="btn sm" style="color:#dc2626;border-color:#fecaca;background:#fef2f2">삭제</button>
+        </div>` : ''}
+      </div>
+      <div class="nb-detail-body">${esc(item.body)}</div>
+      ${imgs.length ? `<div class="nb-imgs">${imgs.map(u=>`<img src="${esc(u)}" alt="첨부 이미지">`).join('')}</div>` : ''}
+    `;
+    detailEl.querySelector('#nbEditBtn')?.addEventListener('click', () => openEditor(item));
+    detailEl.querySelector('#nbDelBtn')?.addEventListener('click', async () => {
+      if(!confirm('이 글을 삭제할까요?')) return;
+      const r = await fetch(`/api/notices/${item.id}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-token': admToken() }
+      });
+      if(!r.ok){ toast('삭제 실패'); return; }
+      toast('삭제되었습니다.');
+      await fetchNotices();
+      selectedId = getFiltered()[0]?.id ?? boardItems[0]?.id ?? null;
+      renderTabs(); renderList(); renderDetail();
+    });
+  }
+
+  function openEditor(existing){
+    const detailEl = document.getElementById('nbDetail');
+    formImages = existing && Array.isArray(existing.images) ? existing.images.slice() : [];
+    const curCat = existing?.category || (activeCat !== '전체' ? activeCat : '공지');
+    detailEl.innerHTML = `
+      <div class="nb-form">
+        <div style="font-size:15px;font-weight:800">${existing ? '글 수정' : '새 공지·안내 작성'}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select id="nbCatSel" style="width:150px">
+            ${CATS.filter(c=>c!=='전체').map(c=>`<option value="${c}" ${c===curCat?'selected':''}>${c}</option>`).join('')}
+          </select>
+          <input id="nbTitleInp" type="text" placeholder="제목" value="${esc(existing?.title||'')}" style="flex:1;min-width:200px">
+        </div>
+        <textarea id="nbBodyInp" placeholder="내용을 입력하세요.">${esc(existing?.body||'')}</textarea>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <input id="nbFileInp" type="file" accept="image/*" multiple style="font-size:12px">
+          <input id="nbUrlInp" type="text" placeholder="이미지 URL 추가" style="flex:1;min-width:160px">
+          <button type="button" id="nbUrlAddBtn" class="btn sm">URL 추가</button>
+        </div>
+        <div class="nb-img-thumbs" id="nbThumbs"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" id="nbCancelEditBtn" class="btn sm">취소</button>
+          <button type="button" id="nbSaveEditBtn" class="btn sm primary">저장</button>
+        </div>
+      </div>
+    `;
+    const renderThumbs = () => {
+      const box = document.getElementById('nbThumbs');
+      if(!box) return;
+      box.innerHTML = formImages.map((u,i)=>`<div class="nb-thumb"><img src="${esc(u)}" alt="미리보기"><button type="button" data-i="${i}">×</button></div>`).join('');
+      box.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ formImages.splice(Number(b.dataset.i),1); renderThumbs(); }));
+    };
+    renderThumbs();
+    detailEl.querySelector('#nbUrlAddBtn').addEventListener('click',()=>{
+      const u = document.getElementById('nbUrlInp').value.trim();
+      if(!/^https?:\/\//i.test(u)){ toast('http/https 이미지 URL만 가능합니다.'); return; }
+      formImages.push(u); document.getElementById('nbUrlInp').value=''; renderThumbs();
+    });
+    detailEl.querySelector('#nbFileInp').addEventListener('change', async e=>{
+      for(const f of Array.from(e.target.files||[])){
+        if(f.size > 1200000){ toast(`${f.name} 파일이 너무 큽니다.`); continue; }
+        const dataUrl = await new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.readAsDataURL(f); });
+        formImages.push(String(dataUrl));
+      }
+      renderThumbs();
+    });
+    detailEl.querySelector('#nbCancelEditBtn').addEventListener('click', renderDetail);
+    detailEl.querySelector('#nbSaveEditBtn').addEventListener('click', async()=>{
+      const category = document.getElementById('nbCatSel').value;
+      const title = document.getElementById('nbTitleInp').value.trim();
+      const body = document.getElementById('nbBodyInp').value.trim();
+      if(!title || !body){ toast('제목과 내용을 입력하세요.'); return; }
+      const url = existing ? `/api/notices/${existing.id}` : '/api/notices';
+      const method = existing ? 'PUT' : 'POST';
+      const r = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': admToken() },
+        body: JSON.stringify({ category, title, body, images: formImages })
+      });
+      const j = await r.json().catch(()=>({}));
+      if(!r.ok || !j.ok){ toast(j.error || '저장 실패'); return; }
+      toast('저장되었습니다.');
+      await fetchNotices();
+      selectedId = j.item?.id ?? selectedId;
+      renderTabs(); renderList(); renderDetail();
+    });
+  }
+
+  async function openBoard(){
+    ensureBoardModal();
+    await fetchNotices();
+    activeCat = '전체';
+    selectedId = boardItems[0]?.id ?? null;
+    renderTabs();
+    renderList();
+    renderDetail();
+    document.getElementById('nbMask').style.display = 'block';
+    document.getElementById('nbModal').classList.add('open');
+  }
 
   window.addEventListener('DOMContentLoaded', () => {
-    const addrInput = document.getElementById('addr');
-    const searchBtn = document.getElementById('search');
-    addrInput?.addEventListener('input', () => {
-      const v = addrInput.value.trim();
-      if(!v || v !== lastQuery) dismissStrip();
-    });
-    searchBtn?.addEventListener('click', () => {
-      const v = (addrInput?.value || '').trim();
-      if(v && v === lastQuery) dismissStrip();
-    });
+    const noticeBtn = document.getElementById('noticeBtn');
+    if(noticeBtn){
+      const cloned = noticeBtn.cloneNode(true);
+      noticeBtn.parentNode.replaceChild(cloned, noticeBtn);
+      cloned.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openBoard(); });
+    }
   });
 })();
 </script>
 </body>
-</html>}
-
-  window.__syncJusoForQuery = async function(q, openStrip){
-    if(suppressNextJuso){ suppressNextJuso = false; return false; }
-    const clean = String(q || '').trim();
-    if(!clean || clean.length < 2) return false;
-    const items = await fetchJusoInfo(clean);
-    if(!items || !items.length) return false;
+</html>
