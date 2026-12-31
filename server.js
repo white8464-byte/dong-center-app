@@ -1254,9 +1254,27 @@ app.get('/api/apartments', (req, res) => {
     const dong = String(req.query.dong || '').replace(/제(\d+)동/, '$1동').replace(/\s+/g, '');
     if (!sido) return res.status(400).json({ ok: false, error: 'sido required', items: [] });
     const fp = aptFileForSido(sido);
-    if (!fs.existsSync(fp)) return res.json({ ok: true, source: 'none', count: 0, items: [] });
-    const list = safeParseJSON(fs.readFileSync(fp, 'utf8'));
-    if (!Array.isArray(list)) return res.json({ ok: true, source: 'none', count: 0, items: [] });
+    const fallbackDaegu = path.join(DATA_DIR, 'apt_base_daegu.json');
+    let source = 'cache';
+    let sourcePath = fp;
+    if (!fs.existsSync(sourcePath)) {
+      if (sido.includes('대구') && fs.existsSync(fallbackDaegu)) {
+        sourcePath = fallbackDaegu;
+        source = 'apt_base_daegu';
+      } else {
+        return res.json({ ok: true, source: 'none', count: 0, items: [] });
+      }
+    }
+    const rawList = safeParseJSON(fs.readFileSync(sourcePath, 'utf8'));
+    if (!Array.isArray(rawList)) return res.json({ ok: true, source: 'none', count: 0, items: [] });
+    const list = rawList.map(it => ({
+      ...it,
+      place_name: it.place_name || it['단지명'] || '',
+      address_name: it.address_name || it['법정동주소'] || '',
+      road_address_name: it.road_address_name || it['도로명주소'] || '',
+      as2: it.as2 || it['시군구'] || '',
+      as3: it.as3 || it['동리'] || ''
+    }));
     const dongBase = dong.replace(/\d+동$/, '');
     const items = list.filter(it => {
       const itemAdm = String(it.verified_adm_cd || it.adm_cd || '').trim();
