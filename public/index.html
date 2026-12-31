@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>전국 관할 행정복지센터 · v1.1</title>
+<title>전국 관할 행정복지센터 · v1.2</title>
 <link rel="preconnect" href="https://dapi.kakao.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -344,7 +344,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   <div id="favModal" class="modal">
     <h3 id="favModalTitle"><span>즐겨찾기 등록</span><button id="favModalClose" class="close-x">×</button></h3>
     <div id="favSearchSection" class="field">
-      <label>1. 기관/장소 검색 (카카오)</label>
+      <label>1. 기관/장소 검색</label>
       <div style="display:flex;gap:6px">
         <input id="favSearchInput" type="text" placeholder="기관·장소 검색">
         <button id="favSearchBtn" class="mbtn primary" style="white-space:nowrap">검색</button>
@@ -608,6 +608,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const fbLink = document.getElementById('fbAdminLink'); if(fbLink) fbLink.style.display = isAdmNow ? 'inline-flex' : 'none';
     const fbView = document.getElementById('fbAdminView'); if(fbView && !isAdmNow){ fbView.style.display = 'none'; fbView.innerHTML = ''; }
     const lbl = document.getElementById('favScopeLabel'); if(lbl) lbl.textContent = currentUser ? `${currentUser} 공용/개인 계정` : '로그인 필요';
+    const aptReviewBtn = document.getElementById('aptReviewBtn');
+    if(aptReviewBtn) aptReviewBtn.style.display = isAdmNow ? 'inline-block' : 'none';
   }
   function logoutUser(){
     currentUser=''; isAdminMode=false; adminToken=''; restUnlocked=false; checkedFavIds.clear(); clearFavOverlays();
@@ -1146,9 +1148,22 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       if(mySeq!==hoverSeq) return;
       const destPt=g?{lat:g.lat,lng:g.lng}:null;
       const kUrl=kakaoRouteURL('car',lastSearch,destPt,lastSearchLabel||'출발지',centerName), nUrl=naverRouteURL('car',lastSearch,destPt,lastSearchLabel||'출발지',centerName);
-      const html=`<div style="max-width:320px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="hoverCloseBtn" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-size:11px;font-weight:700;color:#059669;margin-bottom:2px">${escHtml((area.sigungu||'')+' '+area.dong)}</div><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(centerName)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${road?`<div>도로명: ${escHtml(road)}</div>`:''}${jibun?`<div>지번: ${escHtml(jibun)}</div>`:''}${rec?.phone?`<div>전화: ${escHtml(rec.phone)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button class="iconbtn" id="hoverCopyBtn">복사</button></div></div>`;
+      const html=`<div style="max-width:320px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="hoverCloseBtn" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-size:11px;font-weight:700;color:#059669;margin-bottom:2px">${escHtml((area.sigungu||'')+' '+area.dong)}</div><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(centerName)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${road?`<div>도로명: ${escHtml(road)}</div>`:''}${jibun?`<div>지번: ${escHtml(jibun)}</div>`:''}${rec?.phone?`<div>전화: ${escHtml(rec.phone)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button class="iconbtn" id="hoverCopyBtn">복사</button><button class="iconbtn" id="hoverFavBtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button></div></div>`;
       hoverOverlay=new kakao.maps.CustomOverlay({position:anchorLatLng,content:html,yAnchor:1.05,xAnchor:0.5,zIndex:10000}); hoverOverlay.setMap(map);
-      setTimeout(()=>{ document.getElementById('hoverCloseBtn')?.addEventListener('click',closeHover); document.getElementById('hoverCopyBtn')?.addEventListener('click',()=>{ navigator.clipboard.writeText(road||jibun||rec?.addr||centerName); toast('복사했습니다.'); }); },0);
+      setTimeout(()=>{
+        document.getElementById('hoverCloseBtn')?.addEventListener('click',closeHover);
+        document.getElementById('hoverCopyBtn')?.addEventListener('click',()=>{ navigator.clipboard.writeText(road||jibun||rec?.addr||centerName); toast('복사했습니다.'); });
+        document.getElementById('hoverFavBtn')?.addEventListener('click', async ()=>{
+          if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
+          const r=await fetch('/api/favorites',{
+            method:'POST',
+            headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
+            body:JSON.stringify({ownerId:currentUser,name:centerName,category:'행정복지센터',address:jibun||rec?.addr||'',road_address:road||'',phone:rec?.phone||'',lat:destPt?.lat??anchorLatLng.getLat(),lng:destPt?.lng??anchorLatLng.getLng(),sido:area.sido||'',sigungu:area.sigungu||'',dong:area.dong||''})
+          });
+          if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
+          else toast('즐겨찾기 추가에 실패했습니다.');
+        });
+      },0);
     }catch{}
   }
 
@@ -1183,8 +1198,18 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('infoToggle').textContent='접기'; document.getElementById('infoTitle').textContent=(area.dong||'행정동')+' · 관할센터';
     const body=document.getElementById('infoBody');
     const kUrl=kakaoRouteURL('car',lastSearch,destPt,lastSearchLabel||'출발지',center.name), nUrl=naverRouteURL('car',lastSearch,destPt,lastSearchLabel||'출발지',center.name);
-    body.innerHTML=`<h3 style="margin:0 0 4px;font-size:16px;font-weight:800">${escHtml(center.name||'행정복지센터')}</h3><div class="muted">${escHtml((area.sido||'')+' '+(area.sigungu||'')+' · '+(area.dong||''))}</div><div style="margin-top:8px;font-size:13px;color:#334155;line-height:1.5">${center.road?`<div><b>도로명</b> ${escHtml(center.road)}</div>`:''}${center.jibun?`<div><b>지번</b> ${escHtml(center.jibun)}</div>`:''}${center.phone?`<div><b>전화</b> ${escHtml(center.phone)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="infoCopyBtn" class="iconbtn">복사</button></div><div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap"><button id="btnShowCar" class="iconbtn" style="font-size:11px">자동차선</button><button id="btnShowWalk" class="iconbtn" style="font-size:11px">도보선</button></div><div id="routeMetrics" class="metric" style="display:none"><span><b>예상 거리</b></span><span id="distTxt" style="margin-left:auto;font-weight:700">-</span></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:13px">내 맛집</b><div style="display:flex;gap:4px"><button id="toggleRestLockBtn" class="mini-btn">${restUnlocked?'잠금':'열기'}</button><button id="openRestAddBtn" class="iconbtn" style="height:26px;background:#2563eb;border-color:#2563eb;color:#fff;font-size:11px">+ 추가</button></div></div><div id="restList"></div></div>`;
+    body.innerHTML=`<h3 style="margin:0 0 4px;font-size:16px;font-weight:800">${escHtml(center.name||'행정복지센터')}</h3><div class="muted">${escHtml((area.sido||'')+' '+(area.sigungu||'')+' · '+(area.dong||''))}</div><div style="margin-top:8px;font-size:13px;color:#334155;line-height:1.5">${center.road?`<div><b>도로명</b> ${escHtml(center.road)}</div>`:''}${center.jibun?`<div><b>지번</b> ${escHtml(center.jibun)}</div>`:''}${center.phone?`<div><b>전화</b> ${escHtml(center.phone)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="infoCopyBtn" class="iconbtn">복사</button><button id="infoFavBtn" class="iconbtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button></div><div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap"><button id="btnShowCar" class="iconbtn" style="font-size:11px">자동차선</button><button id="btnShowWalk" class="iconbtn" style="font-size:11px">도보선</button></div><div id="routeMetrics" class="metric" style="display:none"><span><b>예상 거리</b></span><span id="distTxt" style="margin-left:auto;font-weight:700">-</span></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:13px">내 맛집</b><div style="display:flex;gap:4px"><button id="toggleRestLockBtn" class="mini-btn">${restUnlocked?'잠금':'열기'}</button><button id="openRestAddBtn" class="iconbtn" style="height:26px;background:#2563eb;border-color:#2563eb;color:#fff;font-size:11px">+ 추가</button></div></div><div id="restList"></div></div>`;
     document.getElementById('infoCopyBtn')?.addEventListener('click',()=>{ navigator.clipboard.writeText(center.road||center.jibun||center.addr||''); toast('복사했습니다.'); });
+    document.getElementById('infoFavBtn')?.addEventListener('click', async ()=>{
+      if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
+      const r=await fetch('/api/favorites',{
+        method:'POST',
+        headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
+        body:JSON.stringify({ownerId:currentUser,name:center.name||'행정복지센터',category:'행정복지센터',address:center.jibun||center.addr||'',road_address:center.road||'',phone:center.phone||'',lat:destPt?.lat??null,lng:destPt?.lng??null,sido:area.sido||'',sigungu:area.sigungu||'',dong:area.dong||''})
+      });
+      if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
+      else toast('즐겨찾기 추가에 실패했습니다.');
+    });
     document.getElementById('btnShowCar')?.addEventListener('click',()=>{ if(routeLineCar) routeLineCar.setMap(map); if(routeLineWalk) routeLineWalk.setMap(null); });
     document.getElementById('btnShowWalk')?.addEventListener('click',()=>{ if(routeLineCar) routeLineCar.setMap(null); if(routeLineWalk) routeLineWalk.setMap(map); });
     document.getElementById('toggleRestLockBtn')?.addEventListener('click',()=>{ restUnlocked=!restUnlocked; renderInfoPanel(area,center,destPt); });
@@ -1201,7 +1226,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     let aptPanel=document.getElementById('aptPanel');
     if(!aptPanel){
       aptPanel=document.createElement('div'); aptPanel.id='aptPanel'; aptPanel.className='panel'; aptPanel.style.cssText='right:auto;left:14px;top:14px';
-      aptPanel.innerHTML=`<div class="phdr" style="gap:4px"><b style="margin-right:auto"><span id="aptDongTitle">관할 아파트</span> <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptManageBtn" style="color:#047857;border-color:#a7f3d0;background:#ecfdf5">수정</button><button id="aptExcelBtn" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff">CSV</button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
+      const showAdmReview = (isAdminMode && adminToken) ? 'inline-block' : 'none';
+      aptPanel.innerHTML=`<div class="phdr" style="gap:4px"><b style="margin-right:auto"><span id="aptDongTitle">관할 아파트</span> <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptReviewBtn" style="display:${showAdmReview};color:#fff;border-color:#2563eb;background:#2563eb">전체반영</button><button id="aptManageBtn" style="color:#047857;border-color:#a7f3d0;background:#ecfdf5">수정</button><button id="aptExcelBtn" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff">CSV</button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
       document.getElementById('wrap').appendChild(aptPanel);
       document.getElementById('aptToggle').onclick=function(){ aptPanel.classList.toggle('collapsed'); this.textContent=aptPanel.classList.contains('collapsed')?'펼치기':'접기'; };
       document.getElementById('aptExcelBtn').onclick=function(){
@@ -1555,7 +1581,16 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         await window.__refreshCustomAptManageList();
       };
       document.getElementById('aptManageBtn').onclick=function(){ window.__openCustomAptManageModal(); };
+      document.getElementById('aptReviewBtn').onclick=async function(){
+        await window.__openCustomAptManageModal();
+        setTimeout(()=>{
+          const wrap = document.getElementById('caAdminAuditWrap');
+          if(wrap) wrap.scrollIntoView({behavior:'smooth', block:'start'});
+        }, 120);
+      };
     }
+    const aptReviewBtnNow = document.getElementById('aptReviewBtn');
+    if(aptReviewBtnNow) aptReviewBtnNow.style.display = (isAdminMode && adminToken) ? 'inline-block' : 'none';
     window.__currentArea=area;
     aptPanel.dataset.active='1'; aptPanel.style.display='block'; aptPanel.classList.add('collapsed');
     document.getElementById('aptToggle').textContent='펼치기'; document.getElementById('aptBody').innerHTML='목록 불러오는 중...';
@@ -1675,7 +1710,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             if(ev.target.classList.contains('ca-del-btn') || ev.target.classList.contains('ca-edit-btn')) return;
             const a=vApts[parseInt(el.dataset.idx,10)];
             if(!a) return;
-            const queryText = a.road_address_name || a.address_name || a.place_name || '';
             const addrInp = document.getElementById('addr');
             if(addrInp) addrInp.value = a.place_name || '';
             const echoRoad = document.getElementById('echoRoad');
@@ -1684,9 +1718,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             if(echoJibun) echoJibun.textContent = a.address_name || '-';
             document.getElementById('searchEcho').style.display = 'flex';
             window.__openApt(a.place_name, parseFloat(a.y), parseFloat(a.x), a.road_address_name||'', a.address_name||'', a, true);
-            if(typeof window.__openJusoFromApt === 'function'){
-              window.__openJusoFromApt(queryText || a.place_name || '');
-            }
           }));
         }
       }catch{ const aptC=document.getElementById('aptBody'); if(aptC) aptC.innerHTML='불러오기 실패'; }
@@ -1747,7 +1778,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const pos = new kakao.maps.LatLng(numLat, numLng);
     const kUrl = kakaoRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
     const nUrl = naverRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
-    const html = `<div style="max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="aptCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${dispRoad?`<div>도로명: ${escHtml(dispRoad)}</div>`:''}${dispAddr?`<div>지번: ${escHtml(dispAddr)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="aptSearchHere" class="iconbtn" style="color:#2563eb">여기로 검색</button></div></div>`;
+    const html = `<div style="max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="aptCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${dispRoad?`<div>도로명: ${escHtml(dispRoad)}</div>`:''}${dispAddr?`<div>지번: ${escHtml(dispAddr)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="aptSearchHere" class="iconbtn" style="color:#2563eb">여기로 검색</button><button id="aptFavAddBtn" class="iconbtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button></div></div>`;
     clearAptPin();
     aptMarker = new kakao.maps.Marker({position:pos, map, title:name||'', zIndex:9998});
     if(typeof makePulseMarker==='function'){ aptPulseOverlay = makePulseMarker(numLat, numLng, name||'아파트'); aptPulseOverlay.setMap(map); }
@@ -1774,6 +1805,17 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         document.getElementById('echoJibun').textContent = dispAddr||'-';
         document.getElementById('searchEcho').style.display = 'flex';
         await findDongAndShow(lastSearch);
+      });
+      document.getElementById('aptFavAddBtn')?.addEventListener('click', async ()=>{
+        if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
+        const a = window.__currentArea || {};
+        const r=await fetch('/api/favorites',{
+          method:'POST',
+          headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
+          body:JSON.stringify({ownerId:currentUser,name:name||'아파트',category:'아파트',address:dispAddr||'',road_address:dispRoad||'',lat:numLat,lng:numLng,sido:a.sido||'',sigungu:a.sigungu||'',dong:a.dong||''})
+        });
+        if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
+        else toast('즐겨찾기 추가에 실패했습니다.');
       });
     }, 0);
   };
@@ -2864,16 +2906,6 @@ window.addEventListener('click', function(ev){
       return true;
     }
     return false;
-  };
-  window.__openJusoFromApt = async function(q){
-    const clean = String(q || '').trim();
-    if(!clean) return;
-    suppressNextJuso = false;
-    lastQuery = clean;
-    const items = await fetchJusoInfo(clean);
-    if(items && items.length){
-      renderJusoCenteredPanel(items);
-    }
   };
   document.addEventListener('DOMContentLoaded', () => {
     const inp = document.getElementById('addr');
