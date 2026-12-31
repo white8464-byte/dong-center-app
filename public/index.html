@@ -1006,6 +1006,21 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     renderGuideBlocks();
     render();
   <\/script>
+<script>
+(function(){
+  function bindMemo(inpId, cntId){
+    const inp = document.getElementById(inpId), cnt = document.getElementById(cntId);
+    if(!inp || !cnt) return;
+    const upd = ()=>{ cnt.textContent = `${(inp.value||'').length}/100`; };
+    inp.addEventListener('input', upd);
+    const mo = new MutationObserver(upd);
+    mo.observe(inp, { attributes:true, attributeFilter:['value'] });
+    document.addEventListener('click', ()=>setTimeout(upd, 20));
+    upd();
+  }
+  window.addEventListener('DOMContentLoaded', ()=>{ bindMemo('favMemo','favMemoCnt'); bindMemo('restMemo','restMemoCnt'); });
+})();
+</script>
 </body></html>`);
     win.document.close();
   }
@@ -1044,7 +1059,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     box.querySelectorAll('.fav-memo-btn').forEach(btn=>btn.addEventListener('click', e=>{ e.stopPropagation(); const mb=box.querySelector(`.fav-memo-box[data-id="${btn.dataset.id}"]`); if(!mb) return; btn.textContent=mb.classList.toggle('open')?'닫기':'메모'; }));
     box.querySelectorAll('.fav-del').forEach(btn=>btn.addEventListener('click', async e=>{
       e.stopPropagation(); if(!confirm('삭제할까요?')) return;
-      const r=await fetch(`/api/favorites/${encodeURIComponent(btn.dataset.id)}?ownerId=${encodeURIComponent(currentUser)}`,{method:'DELETE'});
+      const r=await fetch(`/api/favorites/${encodeURIComponent(btn.dataset.id)}?ownerId=${encodeURIComponent(currentUser)}`,{method:'DELETE',headers:(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{})});
       if(r.ok){ checkedFavIds.delete(btn.dataset.id); if(favOverlays[btn.dataset.id]){ favOverlays[btn.dataset.id].setMap(null); delete favOverlays[btn.dataset.id]; } await loadFavorites(); toast('삭제되었습니다.'); }
     }));
   }
@@ -1327,6 +1342,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                     <input type="checkbox" id="caAuditCheckAll" style="width:14px;height:14px;min-width:14px;accent-color:#2563eb;cursor:pointer"> 전체선택
                   </label>
                   <button id="caAuditApplySelBtn" type="button" style="padding:3px 9px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-size:11px;font-weight:700;cursor:pointer">선택 전체반영</button>
+                  <button id="caAuditDelSelBtn" type="button" style="padding:3px 9px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:11px;font-weight:700;cursor:pointer">선택 영구삭제</button>
+                  <button id="caAuditClearBtn" type="button" style="padding:3px 9px;border:1px solid #fca5a5;border-radius:6px;background:#fff;color:#b91c1c;font-size:11px;font-weight:700;cursor:pointer">이력 비우기</button>
                   <button id="caAdminAuditBtn" type="button" style="padding:3px 9px;border:1px solid #93c5fd;border-radius:6px;background:#fff;color:#1d4ed8;font-size:11px;font-weight:700;cursor:pointer">새로고침</button>
                 </div>
               </div>
@@ -1469,14 +1486,62 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                     </div>
                     ${(it.road_address_name||it.address_name||meta.memo)?`<div style="font-size:10.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(it.road_address_name||it.address_name||'')}${meta.memo?' · '+escHtml(meta.memo):''}</div>`:''}
                   </div>
-                  <button type="button" class="ca-audit-apply-one" data-idx="${idx}" style="flex-shrink:0;padding:4px 8px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-size:10.5px;font-weight:700;cursor:pointer">전체반영</button>
+                  <div style="display:flex;gap:3px;flex-shrink:0">
+                    <button type="button" class="ca-audit-apply-one" data-idx="${idx}" style="padding:4px 7px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-size:10.5px;font-weight:700;cursor:pointer">전체반영</button>
+                    <button type="button" class="ca-audit-del-one" data-idx="${idx}" style="padding:4px 7px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:10.5px;font-weight:700;cursor:pointer">삭제</button>
+                  </div>
                 </div>`;
               }).join('');
+              const deleteAuditItems = async (items, clearAll) => {
+                if(!isAdminMode || !adminToken){ toast('관리자 권한이 필요합니다.'); return; }
+                if(!clearAll && !items.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
+                if(clearAll && !confirm('표시된 사용자 변경 이력을 모두 영구 삭제할까요?')) return;
+                let okCnt = 0;
+                for(const it of items){
+                  if(!it || !it.id) continue;
+                  try{
+                    const owner = encodeURIComponent(it.ownerId || 'global');
+                    const r = await fetch('/api/custom-apartments/' + encodeURIComponent(it.id) + '?ownerId=' + owner + '&force=1', {
+                      method: 'DELETE',
+                      headers: { 'x-admin-token': adminToken }
+                    });
+                    if(r.ok) okCnt++;
+                  }catch{}
+                }
+                if(okCnt > 0){
+                  toast(`${okCnt}건을 영구 삭제했습니다.`);
+                  await loadAdminAudit();
+                  if(typeof window.__reloadApartments==='function') window.__reloadApartments();
+                } else {
+                  toast('영구 삭제 요청에 실패했습니다.');
+                }
+              };
               box.querySelectorAll('.ca-audit-apply-one').forEach(btn => {
                 btn.addEventListener('click', () => {
                   const it = __auditRecords[Number(btn.dataset.idx)];
                   if(it) promoteAuditItems([it]);
                 });
+              });
+              box.querySelectorAll('.ca-audit-del-one').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                  const it = __auditRecords[Number(btn.dataset.idx)];
+                  if(!it) return;
+                  if(!confirm(`"${it.place_name || it.name || '항목'}" 변경 이력을 영구 삭제할까요?`)) return;
+                  await deleteAuditItems([it], false);
+                });
+              });
+              m.querySelector('#caAuditDelSelBtn')?.addEventListener('click', async () => {
+                const sel = [];
+                m.querySelectorAll('.ca-audit-chk:checked').forEach(c => {
+                  const it = __auditRecords[Number(c.dataset.idx)];
+                  if(it) sel.push(it);
+                });
+                if(!sel.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
+                if(!confirm(`선택한 ${sel.length}건을 영구 삭제할까요?`)) return;
+                await deleteAuditItems(sel, false);
+              });
+              m.querySelector('#caAuditClearBtn')?.addEventListener('click', async () => {
+                await deleteAuditItems(__auditRecords.slice(), true);
               });
             }catch{
               box.innerHTML = '<div style="color:#dc2626">변경 내역 조회 실패</div>';
@@ -1879,7 +1944,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         document.getElementById('restModalMask').style.display='block'; document.getElementById('restModal').style.display='block';
       }));
       box.querySelectorAll('.rest-memo-btn').forEach(btn=>btn.addEventListener('click',()=>{ const mb=box.querySelector(`.rest-memo-body[data-id="${btn.dataset.id}"]`); if(!mb) return; const open=mb.style.display==='block'; mb.style.display=open?'none':'block'; btn.textContent=open?'메모':'닫기'; }));
-      box.querySelectorAll('.rest-del').forEach(btn=>btn.addEventListener('click',async()=>{ if(!confirm('삭제할까요?')) return; await fetch(`/api/restaurants/${encodeURIComponent(btn.dataset.id)}?ownerId=${encodeURIComponent(currentUser)}`,{method:'DELETE'}); loadMyRestaurants(dong); }));
+      box.querySelectorAll('.rest-del').forEach(btn=>btn.addEventListener('click',async()=>{ if(!confirm('삭제할까요?')) return; await fetch(`/api/restaurants/${encodeURIComponent(btn.dataset.id)}?ownerId=${encodeURIComponent(currentUser)}`,{method:'DELETE',headers:(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{})}); loadMyRestaurants(dong); }));
     }catch{}
   }
 
@@ -1929,14 +1994,14 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
  normalized.forEach(obj=>{
  const matchedFav = findFavMatch(obj.name, obj.road, obj.addr);
  const row=document.createElement('div'); row.className='sitem';
- row.innerHTML=`<div style="flex:1;min-width:0"><div class="sname">${escHtml(obj.name)}</div><div class="saddr">${escHtml(obj.road||obj.addr)}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="sdist">${obj.dkm!=null?obj.dkm.toFixed(2)+' km':''}</span><button type="button" class="btn sm srch-fav-btn ${matchedFav?'is-fav':''}" style="height:26px;padding:0 8px;font-size:11px">${matchedFav?'★ 해제':'☆ 즐겨찾기'}</button></div><div class="srch-hover-pop"><div><b>${escHtml(obj.name)}</b></div>${obj.road?`<div>도로명: ${escHtml(obj.road)}</div>`:''}${obj.addr?`<div>지번: ${escHtml(obj.addr)}</div>`:''}${obj.dkm!=null?`<div>현재 위치에서 약 ${obj.dkm.toFixed(2)} km</div>`:''}</div>`;
+ row.innerHTML=`<div style="flex:1;min-width:0"><div class="sname">${escHtml(obj.name)}</div><div class="saddr">${escHtml(obj.road||obj.addr)}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="sdist">${obj.dkm!=null?obj.dkm.toFixed(2)+' km':''}</span><button type="button" class="btn sm srch-fav-btn ${matchedFav?'is-fav':''}" style="height:26px;padding:0 8px;font-size:11px">${matchedFav?'★ 해제':'☆ 즐겨찾기'}</button></div><div class="srch-hover-pop"><div style="font-weight:800;font-size:12.5px;margin-bottom:2px">${escHtml(obj.name)}</div>${obj.road?`<div>도로명: ${escHtml(obj.road)}</div>`:''}${obj.addr?`<div>지번: ${escHtml(obj.addr)}</div>`:''}${obj.dkm!=null?`<div>거리: ${obj.dkm.toFixed(2)} km</div>`:''}<div style="margin-top:3px;color:#93c5fd">클릭 시 지도 핀·길찾기 팝업 표시 · ${matchedFav?'즐겨찾기 등록됨':'즐겨찾기 미등록'}</div></div>`;
  row.querySelector('.srch-fav-btn')?.addEventListener('click', async e=>{
  e.stopPropagation();
  if(!currentUser){ toast('로그인 후 즐겨찾기를 사용할 수 있습니다.'); return; }
  const btn = e.currentTarget;
  const curFav = findFavMatch(obj.name, obj.road, obj.addr);
  if(curFav){
- const dr = await fetch(`/api/favorites/${encodeURIComponent(curFav.id)}?ownerId=${encodeURIComponent(currentUser)}`, { method:'DELETE' });
+ const dr = await fetch(`/api/favorites/${encodeURIComponent(curFav.id)}?ownerId=${encodeURIComponent(currentUser)}`, { method:'DELETE', headers:(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{}) });
  if(dr.ok){
  checkedFavIds.delete(curFav.id);
  if(favOverlays[curFav.id]){ favOverlays[curFav.id].setMap(null); delete favOverlays[curFav.id]; }
@@ -2061,29 +2126,76 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
       toast(j.isNew?`${currentUser} 계정이 생성되었습니다.`:`${currentUser}님 환영합니다.`);
     };
-    document.getElementById('secretAdminBtn')?.addEventListener('click', async ()=>{
-      const tok = prompt('관리자 토큰을 입력하세요:');
-      if(!tok) return;
-      const cleanTok = tok.trim();
-      if(!cleanTok){ toast('관리자 토큰을 입력하세요.'); return; }
-      const chk = await fetch('/api/admin/verify?token=' + encodeURIComponent(cleanTok));
-      if(chk.status === 403){
-        adminToken = '';
-        isAdminMode = false;
-        sessionStorage.removeItem('dc_admin_token');
-        sessionStorage.removeItem('dc_admin_mode');
-        toast('관리자 토큰이 일치하지 않습니다.');
-        return;
-      }
-      if(!chk.ok){ toast('서버 연결 확인 필요 (' + chk.status + ')'); return; }
-      adminToken = cleanTok;
-      sessionStorage.setItem('dc_admin_token', adminToken);
-      isAdminMode = true;
-      sessionStorage.setItem('dc_admin_mode', '1');
-      if(!currentUser){ currentUser = 'admin'; localStorage.setItem('dc_user', currentUser); }
-      updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
-      toast('관리자 모드로 접속했습니다.');
-    });
+    (()=>{
+      const mask = document.getElementById('adminLoginMask');
+      const modal = document.getElementById('adminLoginModal');
+      const closeAdm = ()=>{ if(mask) mask.style.display='none'; if(modal) modal.style.display='none'; };
+      document.getElementById('secretAdminBtn')?.addEventListener('click', ()=>{
+        if(!mask || !modal) return;
+        document.getElementById('admTabToken')?.classList.add('active');
+        document.getElementById('admTabIdPw')?.classList.remove('active');
+        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='block';
+        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='none';
+        if(document.getElementById('admTokenInput')) document.getElementById('admTokenInput').value='';
+        if(document.getElementById('admIdInput')) document.getElementById('admIdInput').value='';
+        if(document.getElementById('admPwInput')) document.getElementById('admPwInput').value='';
+        mask.style.display='block'; modal.style.display='block';
+        setTimeout(()=>document.getElementById('admTokenInput')?.focus(), 40);
+      });
+      document.getElementById('adminLoginClose')?.addEventListener('click', closeAdm);
+      document.getElementById('adminLoginCancelBtn')?.addEventListener('click', closeAdm);
+      mask?.addEventListener('click', closeAdm);
+      document.getElementById('admTabToken')?.addEventListener('click', ()=>{
+        document.getElementById('admTabToken')?.classList.add('active');
+        document.getElementById('admTabIdPw')?.classList.remove('active');
+        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='block';
+        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='none';
+      });
+      document.getElementById('admTabIdPw')?.addEventListener('click', ()=>{
+        document.getElementById('admTabIdPw')?.classList.add('active');
+        document.getElementById('admTabToken')?.classList.remove('active');
+        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='none';
+        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='block';
+      });
+      document.getElementById('adminLoginSubmitBtn')?.addEventListener('click', async ()=>{
+        const isIdPw = document.getElementById('admTabIdPw')?.classList.contains('active');
+        let r = null, cleanTok = '';
+        if(isIdPw){
+          const adminId = (document.getElementById('admIdInput')?.value || '').trim();
+          const adminPassword = (document.getElementById('admPwInput')?.value || '').trim();
+          if(!adminId || !adminPassword){ toast('관리자 아이디와 비밀번호를 입력하세요.'); return; }
+          r = await fetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminId, adminPassword })
+          });
+        } else {
+          cleanTok = (document.getElementById('admTokenInput')?.value || '').trim();
+          if(!cleanTok){ toast('관리자 토큰을 입력하세요.'); return; }
+          r = await fetch('/api/admin/verify?token=' + encodeURIComponent(cleanTok));
+        }
+        if(r.status === 401 || r.status === 403){
+          adminToken=''; isAdminMode=false;
+          sessionStorage.removeItem('dc_admin_token'); sessionStorage.removeItem('dc_admin_mode');
+          toast(isIdPw ? '관리자 아이디 또는 비밀번호가 일치하지 않습니다.' : '관리자 토큰이 일치하지 않습니다.');
+          return;
+        }
+        if(!r.ok){ toast('서버 연결 확인 필요 (' + r.status + ')'); return; }
+        let grantedToken = cleanTok;
+        if(isIdPw){
+          try{ const j = await r.json(); grantedToken = String(j.token || '').trim(); }catch{}
+        }
+        if(!grantedToken){ toast('관리자 토큰 발급에 실패했습니다.'); return; }
+        adminToken = grantedToken;
+        sessionStorage.setItem('dc_admin_token', adminToken);
+        isAdminMode = true;
+        sessionStorage.setItem('dc_admin_mode', '1');
+        if(!currentUser){ currentUser = 'admin'; localStorage.setItem('dc_user', currentUser); }
+        closeAdm();
+        updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
+        toast('관리자 모드로 접속했습니다.');
+      });
+    })();
     document.getElementById('loginStartBtn')?.addEventListener('click',()=>doAuth('login'));
     document.getElementById('registerStartBtn')?.addEventListener('click',()=>doAuth('register'));
     document.getElementById('loginPw')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doAuth('auto'); });
@@ -2199,6 +2311,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const fbMask=document.getElementById('fbModalMask'), fbModal=document.getElementById('fbModal');
     const closeFb=()=>{ fbMask.style.display='none'; fbModal.style.display='none'; };
     document.getElementById('feedbackBtn')?.addEventListener('click',()=>{
+      const fbAuthorEl = document.getElementById('fbAuthor');
+      if(fbAuthorEl) fbAuthorEl.value = currentUser || '둘러보기';
       const isAdm = Boolean(isAdminMode && adminToken);
       const fbLink = document.getElementById('fbAdminLink');
       const fbView = document.getElementById('fbAdminView');
