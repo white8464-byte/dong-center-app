@@ -515,31 +515,69 @@ app.delete('/api/restaurants/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-/* -------------------- 3-1) 계정별 개인 수동 아파트 추가 -------------------- */
+/* -------------------- 3-1) 계정별 개인 + 관리자 전역 관할 아파트 관리 -------------------- */
+const ADMIN_GLOBAL_OWNER = '__admin_global__';
+
+function tagGlobalApt(item) {
+  if (!item) return item;
+  const isGlobal = String(item.ownerId || item.owner_id || '') === ADMIN_GLOBAL_OWNER;
+  return { ...item, isGlobal };
+}
+
 app.get('/api/custom-apartments', async (req, res) => {
   try {
     const ownerId = normalizeId(req.query.ownerId);
     const admCd = String(req.query.adm_cd || '').trim();
     const dong = String(req.query.dong || '').trim();
-    if (!ownerId) return res.json([]);
+    const allowedOwners = ownerId ? [ADMIN_GLOBAL_OWNER, ownerId] : [ADMIN_GLOBAL_OWNER];
     if (HAS_SUPABASE) {
-      const params = { owner_id: 'eq.' + ownerId, order: 'created_at.asc', select: '*' };
+      const params = {
+        owner_id: `in.(${allowedOwners.join(',')})`,
+        order: 'created_at.asc',
+        select: '*'
+      };
       if (admCd) params.adm_cd = 'eq.' + admCd;
       else if (dong) params.dong = 'eq.' + dong;
       const { data } = await sb.get('/dc_custom_apartments', { params });
-      return res.json((Array.isArray(data) ? data : []).map(customAptFromDb));
+      const rows = (Array.isArray(data) ? data : []).map(r => tagGlobalApt(customAptFromDb(r)));
+      rows.sort((a, b) => (a.isGlobal === b.isGlobal ? 0 : (a.isGlobal ? -1 : 1)));
+      return res.json(rows);
     }
-    let data = readCustomAptsLocal().filter(d => d && normalizeId(d.ownerId) === ownerId);
+    let data = readCustomAptsLocal()
+      .filter(d => d && allowedOwners.includes(d.ownerId === ADMIN_GLOBAL_OWNER ? ADMIN_GLOBAL_OWNER : normalizeId(d.ownerId)))
+      .map(tagGlobalApt);
     if (admCd) data = data.filter(d => String(d.adm_cd || '') === admCd || (!d.adm_cd && d.dong === dong));
     else if (dong) data = data.filter(d => d.dong === dong);
+    data.sort((a, b) => (a.isGlobal === b.isGlobal ? 0 : (a.isGlobal ? -1 : 1)));
+    return res.json(data);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/admin/custom-apartments', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const admCd = String(req.query.adm_cd || '').trim();
+    const dong = String(req.query.dong || '').trim();
+    if (HAS_SUPABASE) {
+      const params = { order: 'created_at.desc', select: '*' };
+      if (admCd) params.adm_cd = 'eq.' + admCd;
+      else if (dong) params.dong = 'eq.' + dong;
+      const { data } = await sb.get('/dc_custom_apartments', { params });
+      return res.json((Array.isArray(data) ? data : []).map(r => tagGlobalApt(customAptFromDb(r))));
+    }
+    let data = readCustomAptsLocal().map(tagGlobalApt);
+    if (admCd) data = data.filter(d => String(d.adm_cd || '') === admCd || (!d.adm_cd && d.dong === dong));
+    else if (dong) data = data.filter(d => d.dong === dong);
+    data.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     return res.json(data);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/custom-apartments', async (req, res) => {
   try {
+    const isAdm = isAdminAuthorized(req);
     const { ownerId, adm_cd, sido, sigungu, dong, name, road_address, address, lat, lng, memo } = req.body || {};
-    const normOwner = normalizeId(ownerId);
+    const normOwner = isAdm ? ADMIN_GLOBAL_OWNER : normalizeId(ownerId);
     const cleanName = String(name || '').trim();
     const cleanDong = String(dong || '').trim();
     if (!normOwner) return res.status(401).json({ error: 'login_required' });
@@ -556,7 +594,7 @@ app.post('/api/custom-apartments', async (req, res) => {
       address_name: String(address || '').trim(),
       x: isFinite(parseFloat(lng)) ? parseFloat(lng) : null,
       y: isFinite(parseFloat(lat)) ? parseFloat(lat) : null,
-      memo: String(memo || '').trim(), isCustom: true, createdAt: now
+      memo: String(memo || '').trim(), isCustom: true, isGlobal: isAdm, createdAt: now
     };
     if (HAS_SUPABASE) {
       await sb.post('/dc_custom_apartments', {
@@ -572,8 +610,9 @@ app.post('/api/custom-apartments', async (req, res) => {
 
 app.patch('/api/custom-apartments/:id', async (req, res) => {
   try {
+    const isAdm = isAdminAuthorized(req);
     const id = String(req.params.id || ''), ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
-    if (!ownerId) return res.status(401).json({ error: 'login_required' });
+    if (!ownerId && !isAdm) return res.status(401).json({ error: 'login_required' });
     const name = req.body?.name !== undefined ? String(req.body.name).trim() : undefined;
     const road_address = req.body?.road_address !== undefined ? String(req.body.road_address).trim() : undefined;
     const address = req.body?.address !== undefined ? String(req.body.address).trim() : undefined;
@@ -584,41 +623,42 @@ app.patch('/api/custom-apartments/:id', async (req, res) => {
       const { data: rows } = await sb.get('/dc_custom_apartments', { params: { id: 'eq.' + id, select: '*' } });
       const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (!cur) return res.status(404).json({ error: 'not_found' });
-      if (normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      if (!isAdm && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
       const patch = {};
       if (name !== undefined) patch.name = name;
       if (road_address !== undefined) patch.road_address = road_address;
       if (address !== undefined) patch.address = address;
       if (memo !== undefined) patch.memo = memo;
       const { data: updated } = await sb.patch('/dc_custom_apartments', patch, { params: { id: 'eq.' + id }, headers: { Prefer: 'return=representation' } });
-      return res.json(customAptFromDb(updated[0] || { ...cur, ...patch }));
+      return res.json(tagGlobalApt(customAptFromDb(updated[0] || { ...cur, ...patch })));
     }
     const data = readCustomAptsLocal(); const idx = data.findIndex(d => d && d.id === id);
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
-    if (normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (!isAdm && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
     if (name !== undefined) { data[idx].name = name; data[idx].place_name = name; }
     if (road_address !== undefined) data[idx].road_address_name = road_address;
     if (address !== undefined) data[idx].address_name = address;
     if (memo !== undefined) data[idx].memo = memo;
-    writeCustomAptsLocal(data); return res.json(data[idx]);
+    writeCustomAptsLocal(data); return res.json(tagGlobalApt(data[idx]));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/custom-apartments/:id', async (req, res) => {
   try {
+    const isAdm = isAdminAuthorized(req);
     const id = String(req.params.id || ''), ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
-    if (!ownerId) return res.status(401).json({ error: 'login_required' });
+    if (!ownerId && !isAdm) return res.status(401).json({ error: 'login_required' });
     if (HAS_SUPABASE) {
       const { data: rows } = await sb.get('/dc_custom_apartments', { params: { id: 'eq.' + id, select: 'id,owner_id' } });
       const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (!cur) return res.status(404).json({ error: 'not_found' });
-      if (normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      if (!isAdm && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
       await sb.delete('/dc_custom_apartments', { params: { id: 'eq.' + id } });
       return res.json({ ok: true });
     }
     const data = readCustomAptsLocal(); const idx = data.findIndex(d => d && d.id === id);
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
-    if (normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (!isAdm && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
     data.splice(idx, 1); writeCustomAptsLocal(data); return res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -1219,7 +1259,8 @@ app.get('/api/apartments', (req, res) => {
     if (!Array.isArray(list)) return res.json({ ok: true, source: 'none', count: 0, items: [] });
     const dongBase = dong.replace(/\d+동$/, '');
     const items = list.filter(it => {
-      if (admCd && it.adm_cd) return String(it.adm_cd) === admCd;
+      const itemAdm = String(it.verified_adm_cd || it.adm_cd || '').trim();
+      if (admCd && itemAdm) return itemAdm === admCd;
       const addr = String((it.address_name || '') + ' ' + (it.road_address_name || '') + ' ' + (it.as2 || '') + ' ' + (it.as3 || '')).replace(/\s+/g, '');
       if (sigungu && !addr.includes(sigungu)) return false;
       if (dong) return addr.includes(dong) || (dongBase && addr.includes(dongBase));
@@ -1315,7 +1356,14 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
     }
 
     const features = sido ? loadSidoFeatures(sido) : [];
-    const targetFeat = admCd ? features.find(f => String(f.properties?.adm_cd || '').trim() === admCd) : null;
+    const normAdm = admCd.trim();
+    const targetFeat = normAdm
+      ? features.find(f => {
+          const p = f?.properties || {};
+          const code = String(p.adm_cd || p.ADM_CD || p.code || p.EMD_CD || p.SIG_CD || '').trim();
+          return code && code === normAdm;
+        })
+      : null;
 
     // 2x2 격자로 분할해 카카오 키워드 검색의 45건 제한을 회피
     const midLng = (swLng + neLng) / 2;
@@ -1341,10 +1389,8 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
           if (seen.has(id)) continue;
           seen.add(id);
           const x = parseFloat(d.x), y = parseFloat(d.y);
-          // 공식 GeoJSON 폴리곤이 있으면 폴리곤 내부 좌표만 정확히 남김
-          // 폴리곤 경계 밖이라도 후보가 너무 적으면 살릴 수 있도록 태그만 기록
+          if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
           const cat = String(d.category_name || '');
-          // 부동산/아파트 외 상가·부대시설 제외 (이름에 아파트/맨션/타운/캐슬/푸르지오/파크/자이/힐스테이트/센트리움 등 허용)
           if (cat && !cat.includes('아파트') && !cat.includes('주상복합') && !cat.includes('주택') && !cat.includes('부동산')) continue;
           collected.push({
             id: d.id || '',
@@ -1362,37 +1408,40 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
     }
 
     collected.sort((a, b) => String(a.place_name).localeCompare(String(b.place_name), 'ko'));
+
     let finalItems = collected;
-    if (targetFeat && admCd) {
-      const inPoly = [];
-      const outside = [];
+    let verificationMode = 'bounds_only';
+
+    if (normAdm) {
+      verificationMode = targetFeat ? 'polygon_and_coord_adm' : 'coord_adm';
+      const candidates = [];
       for (const it of collected) {
-        if (pointInGeoJsonGeometry(it.y, it.x, targetFeat.geometry)) {
-          inPoly.push(it);
-        } else {
-          outside.push(it);
+        const inPoly = targetFeat ? pointInGeometry(it.x, it.y, targetFeat.geometry) : false;
+        // 경계 근처·폴리곤 누락 대비 좌표 행정동 코드 교차검증 (최대 60건)
+        let coordAdm = '';
+        if (!targetFeat || candidates.length < 60) {
+          coordAdm = await lookupAdmCodeByCoord(it.x, it.y);
+        }
+        const matchedByCoord = Boolean(coordAdm && (coordAdm === normAdm || coordAdm.startsWith(normAdm.slice(0, 8))));
+        if (inPoly || matchedByCoord) {
+          candidates.push({
+            ...it,
+            verified_adm_cd: coordAdm || (inPoly ? normAdm : ''),
+            adm_match_source: inPoly && matchedByCoord ? 'polygon+coord' : (inPoly ? 'polygon' : 'coord'),
+            polygon_mismatch: targetFeat ? (!inPoly && matchedByCoord) : false
+          });
         }
       }
-      const rescued = [];
-      const normAdm = String(admCd).trim();
-      for (const it of outside.slice(0, 30)) {
-        const code = await lookupAdmCodeByCoord(it.x, it.y);
-        if (code && (code === normAdm || code.startsWith(normAdm.slice(0, 8)))) {
-          rescued.push(it);
-        }
-      }
-      const merged = [...inPoly, ...rescued];
-      if (merged.length > 0) {
-        const seenMerged = new Set();
-        finalItems = merged.filter(it => {
-          const k = it.id || `${it.place_name}|${it.x}|${it.y}`;
-          if (seenMerged.has(k)) return false;
-          seenMerged.add(k);
-          return true;
-        });
-      }
+      finalItems = candidates;
     }
-    return res.json({ ok: true, source: 'rect_polygon_adm_verified', count: finalItems.length, items: finalItems });
+
+    return res.json({
+      ok: true,
+      source: verificationMode,
+      adm_cd: normAdm || null,
+      count: finalItems.length,
+      items: finalItems
+    });
   } catch (e) {
     return res.status(e.response?.status || 500).json({ ok: false, error: e.message, items: [] });
   }

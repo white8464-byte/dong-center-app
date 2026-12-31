@@ -1229,7 +1229,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           m=document.createElement('div'); m.id='customAptModal';
           m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20000;display:flex;align-items:center;justify-content:center;padding:16px';
           m.innerHTML=`<div style="width:100%;max-width:440px;max-height:86vh;overflow-y:auto;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.3);padding:18px;color:#0f172a">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:15px">내 관할 아파트 수정 (추가·변경·숨김)</b><button id="caCloseBtn" style="border:0;background:transparent;font-size:20px;color:#64748b;cursor:pointer">×</button></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:15px">관할 아파트 수정 (추가·변경·삭제)</b><button id="caCloseBtn" style="border:0;background:transparent;font-size:20px;color:#64748b;cursor:pointer">×</button></div>
             <div id="caDongLabel" style="font-size:12px;color:#2563eb;margin-bottom:10px;font-weight:600"></div>
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:12px">
               <div id="caFormModeLabel" style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:8px">새 아파트 추가</div>
@@ -1246,10 +1246,14 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px">내가 직접 추가한 아파트</div>
             <div id="caManageList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px"></div>
             <div id="caHiddenWrap" style="display:none;margin-bottom:10px">
-              <div style="font-size:12px;font-weight:700;color:#64748b;margin-bottom:6px">숨김 처리한 아파트</div>
+              <div style="font-size:12px;font-weight:700;color:#64748b;margin-bottom:6px">삭제한 아파트 (복원 가능)</div>
               <div id="caHiddenList" style="display:flex;flex-direction:column;gap:6px"></div>
             </div>
-            <div style="font-size:11px;color:#64748b;margin-bottom:10px">※ 추가·변경·숨김 내역은 현재 로그인한 계정(<b>${escHtml(currentUser)}</b>)에만 적용됩니다.</div>
+            <div id="caScopeNotice" style="font-size:11px;color:#64748b;margin-bottom:10px">${(isAdminMode && adminToken) ? "※ <b>관리자 모드</b>: 추가·수정·삭제한 내역은 모든 사용자에게 공통 반영됩니다." : `※ 추가·수정·삭제 내역은 현재 로그인한 계정(<b>${escHtml(currentUser)}</b>)에 저장되며, 관리자도 확인할 수 있습니다.`}</div>
+            <div id="caAdminAuditWrap" style="display:${(isAdminMode && adminToken) ? "block" : "none"};margin-bottom:12px;padding:10px;border:1px solid #bfdbfe;border-radius:10px;background:#eff6ff">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:12px;color:#1d4ed8">관리자: 전체 사용자 변경 내역</b><button id="caAdminAuditBtn" type="button" style="padding:3px 9px;border:1px solid #93c5fd;border-radius:6px;background:#fff;color:#1d4ed8;font-size:11px;font-weight:700;cursor:pointer">새로고침</button></div>
+              <div id="caAdminAuditList" style="display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;font-size:11.5px;color:#334155">불러오는 중...</div>
+            </div>
             <div style="display:flex;justify-content:flex-end"><button id="caDoneBtn" type="button" style="padding:7px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;font-weight:700;cursor:pointer">닫기</button></div>
           </div>`;
           document.body.appendChild(m);
@@ -1279,7 +1283,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             if(editId && autoOrig){
               const r=await fetch('/api/custom-apartments/'+encodeURIComponent(editId),{
                 method:'PATCH',
-                headers:{'Content-Type':'application/json'},
+                headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
                 body:JSON.stringify({ ownerId:currentUser, name, road_address:address, address, memo:packAptMemoMeta('edit', autoOrig, memo) })
               });
               if(!r.ok){ toast('수정 실패'); return; }
@@ -1287,7 +1291,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             } else if(autoOrig){
               const r=await fetch('/api/custom-apartments',{
                 method:'POST',
-                headers:{'Content-Type':'application/json'},
+                headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
                 body:JSON.stringify({ idPrefix:'ce', ownerId:currentUser, adm_cd:admCd, sido:a.sido||'', sigungu:a.sigungu||'', dong:a.dong||'', name, road_address:address, address, memo:packAptMemoMeta('edit', autoOrig, memo) })
               });
               if(!r.ok){ toast('수정 저장 실패'); return; }
@@ -1295,7 +1299,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             } else if(editId){
               const r=await fetch('/api/custom-apartments/'+encodeURIComponent(editId),{
                 method:'PATCH',
-                headers:{'Content-Type':'application/json'},
+                headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
                 body:JSON.stringify({ ownerId:currentUser, name, road_address:address, address, memo })
               });
               if(!r.ok){ toast('수정 실패'); return; }
@@ -1303,7 +1307,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             } else {
               const r=await fetch('/api/custom-apartments',{
                 method:'POST',
-                headers:{'Content-Type':'application/json'},
+                headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
                 body:JSON.stringify({ idPrefix:'ca', ownerId:currentUser, adm_cd:admCd, sido:a.sido||'', sigungu:a.sigungu||'', dong:a.dong||'', name, road_address:address, address, memo })
               });
               if(!r.ok){ toast('추가 실패'); return; }
@@ -1347,7 +1351,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                 const dispAddr=ov ? (ov.road_address_name||ov.address_name||it.road_address_name||it.address_name||'') : (it.road_address_name||it.address_name||'');
                 const dispMemo=ov ? (ov._memo||'') : '';
                 const badge=ov?`<span style="margin-left:4px;font-size:10px;padding:1px 5px;border-radius:999px;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe">수정됨</span>`:'';
-                return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="min-width:0"><div style="font-weight:700;font-size:13px;color:#0f172a">${escHtml(dispName)}${badge}</div>${(dispAddr||dispMemo)?`<div style="font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(dispAddr)}${dispMemo?' · '+escHtml(dispMemo):''}</div>`:''}</div><div style="display:flex;gap:4px;flex-shrink:0"><button type="button" class="ca-a-edit" data-idx="${idx}" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:11px;cursor:pointer">수정</button><button type="button" class="ca-a-hide" data-idx="${idx}" style="padding:4px 8px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:11px;cursor:pointer">숨김</button></div></div>`;
+                return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="min-width:0"><div style="font-weight:700;font-size:13px;color:#0f172a">${escHtml(dispName)}${badge}</div>${(dispAddr||dispMemo)?`<div style="font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(dispAddr)}${dispMemo?' · '+escHtml(dispMemo):''}</div>`:''}</div><div style="display:flex;gap:4px;flex-shrink:0"><button type="button" class="ca-a-edit" data-idx="${idx}" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:11px;cursor:pointer">수정</button><button type="button" class="ca-a-hide" data-idx="${idx}" style="padding:4px 8px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:11px;cursor:pointer">삭제</button></div></div>`;
               }).join('');
               autoBox.querySelectorAll('.ca-a-edit').forEach(b=>b.addEventListener('click',()=>{
                 const it=visibleAuto[parseInt(b.dataset.idx,10)]; if(!it) return;
@@ -1365,17 +1369,17 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
               }));
               autoBox.querySelectorAll('.ca-a-hide').forEach(b=>b.addEventListener('click',async()=>{
                 const it=visibleAuto[parseInt(b.dataset.idx,10)]; if(!it) return;
-                if(!confirm(`"${it.place_name}" 아파트를 내 목록에서 숨길까요? (나중에 복원할 수 있습니다)`)) return;
+                if(!confirm(`"${it.place_name}" 아파트를 관할 목록에서 삭제할까요? (나중에 복원할 수 있습니다)`)) return;
                 const hr=await fetch('/api/custom-apartments',{
                   method:'POST',
-                  headers:{'Content-Type':'application/json'},
+                  headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
                   body:JSON.stringify({ idPrefix:'ch', ownerId:currentUser, adm_cd:admCd, sido:a.sido||'', sigungu:a.sigungu||'', dong:a.dong||'', name:it.place_name, memo:packAptMemoMeta('hide', it.place_name, '') })
                 });
                 if(hr.ok){
-                  toast('숨김 처리되었습니다.');
+                  toast('삭제되었습니다.');
                   await window.__refreshCustomAptManageList();
                   if(typeof window.__reloadApartments==='function') window.__reloadApartments();
-                } else toast('숨김 실패');
+                } else toast('삭제 실패');
               }));
             }
             if(!manualItems.length){
@@ -1396,7 +1400,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
               }));
               listBox.querySelectorAll('.ca-m-del').forEach(b=>b.addEventListener('click',async()=>{
                 if(!confirm('이 수동 추가 아파트를 삭제할까요?')) return;
-                const dr=await fetch('/api/custom-apartments/'+encodeURIComponent(b.dataset.id)+'?ownerId='+encodeURIComponent(currentUser),{method:'DELETE'});
+                const dr=await fetch('/api/custom-apartments/'+encodeURIComponent(b.dataset.id)+'?ownerId='+encodeURIComponent(currentUser),{method:'DELETE',headers:(isAdminMode && adminToken ? {'x-admin-token':adminToken} : {})});
                 if(dr.ok){
                   toast('삭제되었습니다.');
                   await window.__refreshCustomAptManageList();
@@ -1409,7 +1413,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
               hiddenWrap.style.display='block';
               hiddenBox.innerHTML=hiddenItems.map(it=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px dashed #cbd5e1;border-radius:8px;background:#f8fafc"><span style="font-size:12.5px;color:#64748b;text-decoration:line-through">${escHtml(it._orig||it.name)}</span><button type="button" class="ca-h-restore" data-id="${escHtml(it.id)}" style="padding:3px 9px;border:1px solid #a7f3d0;border-radius:6px;background:#ecfdf5;color:#047857;font-size:11px;font-weight:700;cursor:pointer">복원</button></div>`).join('');
               hiddenBox.querySelectorAll('.ca-h-restore').forEach(b=>b.addEventListener('click',async()=>{
-                const dr=await fetch('/api/custom-apartments/'+encodeURIComponent(b.dataset.id)+'?ownerId='+encodeURIComponent(currentUser),{method:'DELETE'});
+                const dr=await fetch('/api/custom-apartments/'+encodeURIComponent(b.dataset.id)+'?ownerId='+encodeURIComponent(currentUser),{method:'DELETE',headers:(isAdminMode && adminToken ? {'x-admin-token':adminToken} : {})});
                 if(dr.ok){
                   toast('복원되었습니다.');
                   await window.__refreshCustomAptManageList();
@@ -1657,7 +1661,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       row.querySelector('.srch-fav-btn')?.addEventListener('click', async e=>{
         e.stopPropagation();
         if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
-        const res = await fetch('/api/favorites',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ownerId:currentUser,name:obj.name,category:'검색결과',address:obj.addr||'',road_address:obj.road||'',lat:obj.lat,lng:obj.lng,sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
+        const res = await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:obj.name,category:'검색결과',address:obj.addr||'',road_address:obj.road||'',lat:obj.lat,lng:obj.lng,sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
         if(res.ok){ const saved=await res.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
       });
       row.addEventListener('click',async()=>{ srchPanel.style.display='none'; lastSearch={lat:obj.lat,lng:obj.lng}; lastSearchLabel=obj.name||obj.road||obj.addr||'검색위치'; revealMap(); document.getElementById('echoRoad').textContent=obj.road||'-'; document.getElementById('echoJibun').textContent=obj.addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); });
@@ -1731,7 +1735,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const list=await r.json(); box.style.display='block';
     if(!list.length){ box.innerHTML='<div class="muted">등록된 건의가 없습니다.</div>'; return; }
     box.innerHTML=list.map(it=>`<div class="fb-card" data-id="${escHtml(it.id)}"><div class="meta"><b>${escHtml(it.author||'익명')} · ${escHtml(it.status||'접수')}</b><span>${escHtml((it.date||'').slice(0,16).replace('T',' '))}</span></div><div class="body">${escHtml(it.content)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select class="fb-status" style="width:auto;height:30px;font-size:12px"><option value="접수" ${it.status==='접수'?'selected':''}>접수</option><option value="검토중" ${it.status==='검토중'?'selected':''}>검토중</option><option value="완료" ${it.status==='완료'?'selected':''}>완료</option></select><input class="fb-reply" value="${escHtml(it.reply||'')}" placeholder="답변/메모" style="flex:1;min-width:140px;height:30px;font-size:12px"><button class="mbtn primary fb-save" style="height:30px;padding:0 10px;font-size:12px">저장</button><button class="mbtn fb-del" style="height:30px;padding:0 10px;font-size:12px;color:#dc2626">삭제</button></div></div>`).join('');
-    box.querySelectorAll('.fb-save').forEach(btn=>btn.addEventListener('click',async()=>{ const card=btn.closest('.fb-card'); const res=await fetch(`/api/feedback/${encodeURIComponent(card.dataset.id)}?token=${encodeURIComponent(adminToken)}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:card.querySelector('.fb-status').value,reply:card.querySelector('.fb-reply').value.trim()})}); if(res.ok) toast('건의가 수정되었습니다.'); }));
+    box.querySelectorAll('.fb-save').forEach(btn=>btn.addEventListener('click',async()=>{ const card=btn.closest('.fb-card'); const res=await fetch(`/api/feedback/${encodeURIComponent(card.dataset.id)}?token=${encodeURIComponent(adminToken)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({status:card.querySelector('.fb-status').value,reply:card.querySelector('.fb-reply').value.trim()})}); if(res.ok) toast('건의가 수정되었습니다.'); }));
     box.querySelectorAll('.fb-del').forEach(btn=>btn.addEventListener('click',async()=>{ if(!confirm('이 건의를 삭제할까요?')) return; const card=btn.closest('.fb-card'); const res=await fetch(`/api/feedback/${encodeURIComponent(card.dataset.id)}?token=${encodeURIComponent(adminToken)}`,{method:'DELETE'}); if(res.ok){ card.remove(); toast('삭제되었습니다.'); } }));
   }
 
@@ -1749,7 +1753,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const doAuth = async (mode)=>{
       const userId=document.getElementById('loginId').value.trim(), password=document.getElementById('loginPw').value.trim();
       if(!userId||!password){ toast('아이디와 비밀번호를 입력하세요.'); return; }
-      const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId,password,mode})});
+      const r=await fetch('/api/auth',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({userId,password,mode})});
       const j=await r.json(); if(!r.ok){ toast(j.error||'접속 실패'); return; }
       currentUser=j.userId; restUnlocked=false; localStorage.setItem('dc_user',currentUser);
       if(saveIdChk?.checked) localStorage.setItem('dc_saved_id', currentUser); else localStorage.removeItem('dc_saved_id');
@@ -1797,14 +1801,14 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('acctTabDel')?.addEventListener('click',()=>{ document.getElementById('acctTabDel').classList.add('active'); document.getElementById('acctTabPw').classList.remove('active'); document.getElementById('acctPwPane').style.display='none'; document.getElementById('acctDelPane').style.display='block'; });
     document.getElementById('acctSavePwBtn')?.addEventListener('click',async()=>{
       const cur=document.getElementById('acctCurPw').value.trim(), nw=document.getElementById('acctNewPw').value.trim();
-      const r=await fetch('/api/auth/password',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:currentUser,currentPassword:cur,newPassword:nw})});
+      const r=await fetch('/api/auth/password',{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({userId:currentUser,currentPassword:cur,newPassword:nw})});
       const j=await r.json(); if(!r.ok){ toast(j.error||'변경 실패'); return; }
       closeAcct(); toast('비밀번호가 변경되었습니다.');
     });
     document.getElementById('acctDeleteBtn')?.addEventListener('click',async()=>{
       const pw=document.getElementById('acctDelPw').value.trim(), purge=document.getElementById('acctPurgeChk').checked;
       if(!confirm('정말 이 아이디를 삭제할까요?')) return;
-      const r=await fetch('/api/auth',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:currentUser,password:pw,purgeData:purge})});
+      const r=await fetch('/api/auth',{method:'DELETE',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({userId:currentUser,password:pw,purgeData:purge})});
       const j=await r.json(); if(!r.ok){ toast(j.error||'삭제 실패'); return; }
       closeAcct(); logoutUser(); toast('아이디가 삭제되었습니다.');
     });
@@ -1844,12 +1848,12 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       if(!currentUser) return;
       const nameVal=document.getElementById('favNameInput').value.trim(), catVal=document.getElementById('favCategory').value.trim()||'장소', memoVal=document.getElementById('favMemo').value.trim();
       if(editingFavId){
-        const r=await fetch(`/api/favorites/${encodeURIComponent(editingFavId)}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({ownerId:currentUser,name:nameVal,category:catVal,memo:memoVal})});
+        const r=await fetch(`/api/favorites/${encodeURIComponent(editingFavId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,category:catVal,memo:memoVal})});
         if(r.ok){ closeFav(); await loadFavorites(); toast('수정되었습니다.'); }
         return;
       }
       if(!selectedFavDraft) return;
-      const r=await fetch('/api/favorites',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ownerId:currentUser,name:nameVal||selectedFavDraft.place_name,category:catVal,address:selectedFavDraft.address_name||'',road_address:selectedFavDraft.road_address_name||'',phone:selectedFavDraft.phone||'',memo:memoVal,lat:selectedFavDraft.y,lng:selectedFavDraft.x,url:selectedFavDraft.place_url||'',sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
+      const r=await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal||selectedFavDraft.place_name,category:catVal,address:selectedFavDraft.address_name||'',road_address:selectedFavDraft.road_address_name||'',phone:selectedFavDraft.phone||'',memo:memoVal,lat:selectedFavDraft.y,lng:selectedFavDraft.x,url:selectedFavDraft.place_url||'',sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
       if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); closeFav(); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('저장되었습니다.'); }
     });
 
@@ -1868,12 +1872,12 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       if(!currentUser) return;
       const nameVal=document.getElementById('restNameInput').value.trim(), ratingVal=document.getElementById('restRating').value, memoVal=document.getElementById('restMemo').value.trim();
       if(editingRestId){
-        const r=await fetch(`/api/restaurants/${encodeURIComponent(editingRestId)}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({ownerId:currentUser,name:nameVal,rating:ratingVal,memo:memoVal})});
+        const r=await fetch(`/api/restaurants/${encodeURIComponent(editingRestId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,rating:ratingVal,memo:memoVal})});
         if(r.ok){ restUnlocked=true; closeRest(); loadMyRestaurants(window.__currentDong); toast('맛집이 수정되었습니다.'); }
         return;
       }
       if(!window.__selRest) return;
-      await fetch('/api/restaurants',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ownerId:currentUser,author:currentUser,dong:window.__currentDong,name:nameVal||window.__selRest.name,lat:window.__selRest.lat,lng:window.__selRest.lng,address:window.__selRest.addr,url:window.__selRest.url,rating:ratingVal,memo:memoVal})});
+      await fetch('/api/restaurants',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,author:currentUser,dong:window.__currentDong,name:nameVal||window.__selRest.name,lat:window.__selRest.lat,lng:window.__selRest.lng,address:window.__selRest.addr,url:window.__selRest.url,rating:ratingVal,memo:memoVal})});
       restUnlocked=true; closeRest(); loadMyRestaurants(window.__currentDong); toast('맛집이 등록되었습니다.');
     });
 
@@ -2011,7 +2015,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     neMask?.addEventListener('click',closeNE);
     document.getElementById('neSaveBtn')?.addEventListener('click',async()=>{
       const r=await fetch('/api/notice?token='+encodeURIComponent(adminToken),{
-        method:'PUT',headers:{'Content-Type':'application/json'},
+        method:'PUT',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
         body:JSON.stringify({
           title:document.getElementById('neTitle').value.trim(),
           body:packRichBody(document.getElementById('neBody').value.trim(), neImages),
@@ -2081,7 +2085,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     geMask?.addEventListener('click',closeGE);
     document.getElementById('geSaveBtn')?.addEventListener('click',async()=>{
       const r=await fetch('/api/guide?token='+encodeURIComponent(adminToken),{
-        method:'PUT',headers:{'Content-Type':'application/json'},
+        method:'PUT',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
         body:JSON.stringify({
           title:document.getElementById('geTitle').value.trim(),
           body:packRichBody(document.getElementById('geBody').value.trim(), geImages)
@@ -2093,7 +2097,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
     document.getElementById('fbSubmitBtn')?.addEventListener('click',async()=>{
       const c=document.getElementById('fbContent').value.trim(); if(c.length<5){ toast('건의 내용은 5자 이상 입력하세요.'); return; }
-      const r=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({author:document.getElementById('fbAuthor').value.trim()||currentUser||'익명',content:c})});
+      const r=await fetch('/api/feedback',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({author:document.getElementById('fbAuthor').value.trim()||currentUser||'익명',content:c})});
       const j=await r.json().catch(()=>({})); if(!r.ok){ toast(j.error||'등록에 실패했습니다.'); return; }
       document.getElementById('fbContent').value=''; closeFb(); toast(j.mailSent?'건의가 등록되고 메일이 발송되었습니다.':'건의가 등록되었습니다.');
     });
