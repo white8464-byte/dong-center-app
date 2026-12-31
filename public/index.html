@@ -2032,7 +2032,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
  }
  }
  });
- row.addEventListener('click',async()=>{ srchPanel.style.display='none'; lastSearch={lat:obj.lat,lng:obj.lng}; lastSearchLabel=obj.name||obj.road||obj.addr||'검색위치'; revealMap(); document.getElementById('echoRoad').textContent=obj.road||'-'; document.getElementById('echoJibun').textContent=obj.addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); });
+ row.addEventListener('click',async()=>{ srchPanel.style.display='none'; lastSearch={lat:obj.lat,lng:obj.lng}; lastSearchLabel=obj.name||obj.road||obj.addr||'검색위치'; revealMap(); document.getElementById('echoRoad').textContent=obj.road||'-'; document.getElementById('echoJibun').textContent=obj.addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); if(typeof window.__showSearchCardOverlay==='function'){ window.__showSearchCardOverlay(obj.lat, obj.lng, { bdNm: obj.name||'', roadAddr: obj.road||'', jibunAddr: obj.addr||'' }); } });
  srchPanel.append(row);
  });
  srchPanel.style.display='block';
@@ -2991,6 +2991,7 @@ window.addEventListener('click', function(ev){
     });
     jusoOverlay.setMap(targetMap);
   }
+  window.__showSearchCardOverlay = function(lat, lng, item){ if(window.map && window.kakao?.maps){ showJusoHoverOverlay(window.map, new window.kakao.maps.LatLng(lat, lng), item); } };
   async function fetchJusoInfo(query){
     const q = String(query || '').trim();
     if(!q || q.length < 2) return null;
@@ -3112,7 +3113,13 @@ window.addEventListener('click', function(ev){
     if(geo){
       placeMarkerOnMap(geo.lat, geo.lng, it.bdNm || targetAddr, it);
       if(typeof window.findDongAndShow === 'function'){
-        try{ await window.findDongAndShow({ lat: geo.lat, lng: geo.lng }); return; }catch{}
+        try{
+          await window.findDongAndShow({ lat: geo.lat, lng: geo.lng });
+          if(typeof window.__showSearchCardOverlay === 'function'){
+            window.__showSearchCardOverlay(geo.lat, geo.lng, it);
+          }
+          return;
+        }catch{}
       }
     }
     window.toast?.('선택한 주소의 좌표를 찾지 못했습니다.');
