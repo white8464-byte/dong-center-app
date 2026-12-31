@@ -530,6 +530,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   let favQrGenerated = false;
   const favQrMap = new Map();
 
+  // 행정동별 자동 조회 아파트 메모리 캐시 (로딩 속도 최적화)
+  window.__aptAutoCache = window.__aptAutoCache || new Map();
+
   const BASE_PALETTE = [
     {fill:'#93c5fd', stroke:'#60a5fa', family:'blue'},{fill:'#a5b4fc', stroke:'#818cf8', family:'indigo'},
     {fill:'#c4b5fd', stroke:'#a78bfa', family:'violet'},{fill:'#f9a8d4', stroke:'#f472b6', family:'pink'},
@@ -1232,7 +1235,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         if(!m){
           m=document.createElement('div'); m.id='customAptModal';
           m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:20000;display:flex;align-items:center;justify-content:center;padding:16px';
-          m.innerHTML=`<div style="width:100%;max-width:440px;max-height:86vh;overflow-y:auto;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.3);padding:18px;color:#0f172a">
+          m.innerHTML=`<div style="width:100%;max-width:480px;max-height:88vh;overflow-y:auto;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.3);padding:18px;color:#0f172a">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:15px">관할 아파트 수정 (추가·변경·삭제)</b><button id="caCloseBtn" style="border:0;background:transparent;font-size:20px;color:#64748b;cursor:pointer">×</button></div>
             <div id="caDongLabel" style="font-size:12px;color:#2563eb;margin-bottom:10px;font-weight:600"></div>
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:12px">
@@ -1255,8 +1258,17 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             </div>
             <div id="caScopeNotice" style="font-size:11px;color:#64748b;margin-bottom:10px">${(isAdminMode && adminToken) ? "※ <b>관리자 모드</b>: 추가·수정·삭제한 내역은 모든 사용자에게 공통 반영됩니다." : `※ 추가·수정·삭제 내역은 현재 로그인한 계정(<b>${escHtml(currentUser)}</b>)에 저장되며, 관리자도 확인할 수 있습니다.`}</div>
             <div id="caAdminAuditWrap" style="display:${(isAdminMode && adminToken) ? "block" : "none"};margin-bottom:12px;padding:10px;border:1px solid #bfdbfe;border-radius:10px;background:#eff6ff">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:12px;color:#1d4ed8">관리자: 전체 사용자 변경 내역</b><button id="caAdminAuditBtn" type="button" style="padding:3px 9px;border:1px solid #93c5fd;border-radius:6px;background:#fff;color:#1d4ed8;font-size:11px;font-weight:700;cursor:pointer">새로고침</button></div>
-              <div id="caAdminAuditList" style="display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;font-size:11.5px;color:#334155">불러오는 중...</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+                <b style="font-size:12px;color:#1d4ed8">관리자: 전체 사용자 변경 내역</b>
+                <div style="display:flex;gap:4px;align-items:center">
+                  <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#1e3a8a;cursor:pointer;margin-right:4px">
+                    <input type="checkbox" id="caAuditCheckAll" style="width:14px;height:14px;min-width:14px;accent-color:#2563eb;cursor:pointer"> 전체선택
+                  </label>
+                  <button id="caAuditApplySelBtn" type="button" style="padding:3px 9px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-size:11px;font-weight:700;cursor:pointer">선택 전체반영</button>
+                  <button id="caAdminAuditBtn" type="button" style="padding:3px 9px;border:1px solid #93c5fd;border-radius:6px;background:#fff;color:#1d4ed8;font-size:11px;font-weight:700;cursor:pointer">새로고침</button>
+                </div>
+              </div>
+              <div id="caAdminAuditList" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;font-size:11.5px;color:#334155">불러오는 중...</div>
             </div>
             <div style="display:flex;justify-content:flex-end"><button id="caDoneBtn" type="button" style="padding:7px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;font-weight:700;cursor:pointer">닫기</button></div>
           </div>`;
@@ -1321,6 +1333,109 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             await window.__refreshCustomAptManageList();
             if(typeof window.__reloadApartments==='function') window.__reloadApartments();
           };
+
+          // 관리자 변경 내역 전체반영 함수 (개별 및 체크 일괄)
+          const promoteAuditItems = async (items) => {
+            if(!isAdminMode || !adminToken){ toast('관리자 권한이 필요합니다.'); return; }
+            if(!items.length){ toast('반영할 변경 건을 선택하세요.'); return; }
+            let okCnt = 0;
+            for(const it of items){
+              const payload = {
+                idPrefix: it.id && String(it.id).startsWith('ch') ? 'ch' : (it.id && String(it.id).startsWith('ce') ? 'ce' : 'ca'),
+                ownerId: 'global',
+                global: true,
+                sourceId: it.id || '',
+                adm_cd: it.adm_cd || polygonMeta[window.__currentArea?.dong]?.adm_cd || '',
+                sido: it.sido || window.__currentArea?.sido || '',
+                sigungu: it.sigungu || window.__currentArea?.sigungu || '',
+                dong: it.dong || window.__currentArea?.dong || '',
+                name: it.place_name || it.name || '',
+                road_address: it.road_address_name || it.road_address || '',
+                address: it.address_name || it.address || '',
+                memo: it.memo || ''
+              };
+              try{
+                const r = await fetch('/api/custom-apartments', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+                  body: JSON.stringify(payload)
+                });
+                if(r.ok) okCnt++;
+              }catch{}
+            }
+            if(okCnt > 0){
+              toast(`${okCnt}건을 전체 사용자에게 반영했습니다.`);
+              await loadAdminAudit();
+              if(typeof window.__reloadApartments==='function') window.__reloadApartments();
+            } else {
+              toast('전체반영 요청에 실패했습니다. 서버 권한 설정을 확인하세요.');
+            }
+          };
+
+          let __auditRecords = [];
+          const loadAdminAudit = async () => {
+            const box = m.querySelector('#caAdminAuditList');
+            const chkAll = m.querySelector('#caAuditCheckAll');
+            if(chkAll) chkAll.checked = false;
+            if(!box) return;
+            if(!isAdminMode || !adminToken){ box.innerHTML = '관리자 모드에서만 조회할 수 있습니다.'; return; }
+            box.innerHTML = '불러오는 중...';
+            try{
+              const a = window.__currentArea || {};
+              const admCd = polygonMeta[a.dong]?.adm_cd || '';
+              const r = await fetch('/api/custom-apartments?all=1&ownerId=' + encodeURIComponent(currentUser) + '&adm_cd=' + encodeURIComponent(admCd) + '&dong=' + encodeURIComponent(a.dong || ''), {
+                headers: { 'x-admin-token': adminToken }
+              });
+              const rows = r.ok ? await r.json() : [];
+              __auditRecords = (Array.isArray(rows) ? rows : []).filter(it => it && it.ownerId !== 'global');
+              if(!__auditRecords.length){
+                box.innerHTML = '<div style="color:#64748b;padding:4px 0">검토할 사용자 변경 내역이 없습니다.</div>';
+                return;
+              }
+              box.innerHTML = __auditRecords.map((it, idx) => {
+                const meta = parseAptMemoMeta(it.memo);
+                const kind = meta.ov === 'hide' ? '삭제요청' : (meta.ov === 'edit' ? '수정요청' : '추가요청');
+                const badgeColor = meta.ov === 'hide' ? 'background:#fef2f2;color:#dc2626;border-color:#fecaca' : (meta.ov === 'edit' ? 'background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe' : 'background:#ecfdf5;color:#047857;border-color:#a7f3d0');
+                const dispName = it.place_name || it.name || meta.orig || '(이름없음)';
+                const dispOwner = it.ownerId || '알수없음';
+                return `<div style="display:flex;align-items:center;gap:7px;padding:6px 8px;background:#fff;border:1px solid #cbd5e1;border-radius:8px">
+                  <input type="checkbox" class="ca-audit-chk" data-idx="${idx}" style="width:14px;height:14px;min-width:14px;accent-color:#2563eb;cursor:pointer">
+                  <div style="flex:1;min-width:0">
+                    <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                      <span style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:999px;border:1px solid;${badgeColor}">${kind}</span>
+                      <b style="color:#0f172a">${escHtml(dispName)}</b>
+                      <span style="font-size:10px;color:#64748b">(${escHtml(dispOwner)})</span>
+                    </div>
+                    ${(it.road_address_name||it.address_name||meta.memo)?`<div style="font-size:10.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(it.road_address_name||it.address_name||'')}${meta.memo?' · '+escHtml(meta.memo):''}</div>`:''}
+                  </div>
+                  <button type="button" class="ca-audit-apply-one" data-idx="${idx}" style="flex-shrink:0;padding:4px 8px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-size:10.5px;font-weight:700;cursor:pointer">전체반영</button>
+                </div>`;
+              }).join('');
+              box.querySelectorAll('.ca-audit-apply-one').forEach(btn => {
+                btn.addEventListener('click', () => {
+                  const it = __auditRecords[Number(btn.dataset.idx)];
+                  if(it) promoteAuditItems([it]);
+                });
+              });
+            }catch{
+              box.innerHTML = '<div style="color:#dc2626">변경 내역 조회 실패</div>';
+            }
+          };
+
+          m.querySelector('#caAdminAuditBtn')?.addEventListener('click', loadAdminAudit);
+          m.querySelector('#caAuditCheckAll')?.addEventListener('change', (e) => {
+            const checked = Boolean(e.target.checked);
+            m.querySelectorAll('.ca-audit-chk').forEach(c => { c.checked = checked; });
+          });
+          m.querySelector('#caAuditApplySelBtn')?.addEventListener('click', () => {
+            const sel = [];
+            m.querySelectorAll('.ca-audit-chk:checked').forEach(c => {
+              const it = __auditRecords[Number(c.dataset.idx)];
+              if(it) sel.push(it);
+            });
+            promoteAuditItems(sel);
+          });
+          window.__loadAdminAudit = loadAdminAudit;
         }
         window.__refreshCustomAptManageList = async function(){
           const a=window.__currentArea||{};
@@ -1329,6 +1444,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           const listBox=m.querySelector('#caManageList');
           const hiddenWrap=m.querySelector('#caHiddenWrap');
           const hiddenBox=m.querySelector('#caHiddenList');
+          const auditWrap=m.querySelector('#caAdminAuditWrap');
+          if(auditWrap) auditWrap.style.display = (isAdminMode && adminToken) ? 'block' : 'none';
           autoBox.innerHTML='<div style="font-size:12px;color:#64748b">불러오는 중...</div>';
           listBox.innerHTML='<div style="font-size:12px;color:#64748b">불러오는 중...</div>';
           try{
@@ -1428,6 +1545,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
               hiddenWrap.style.display='none';
               hiddenBox.innerHTML='';
             }
+            if(isAdminMode && adminToken && typeof window.__loadAdminAudit === 'function'){
+              window.__loadAdminAudit();
+            }
           }catch{
             autoBox.innerHTML='<div style="font-size:12px;color:#dc2626">목록 조회 실패</div>';
             listBox.innerHTML='<div style="font-size:12px;color:#dc2626">목록 조회 실패</div>';
@@ -1445,67 +1565,77 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('aptToggle').textContent='펼치기'; document.getElementById('aptBody').innerHTML='목록 불러오는 중...';
     panelsEverOpened=true; syncMobilePanels();
 
+    // 병렬 조회 및 캐시 적용으로 로딩 속도 대폭 개선
     const __loadAptsNow = async ()=>{
       try{
         const aptC=document.getElementById('aptBody'); if(!aptC) return;
-        let list=[];
-        let usedCache=false;
-        try{
-          const admCd=polygonMeta[area.dong]?.adm_cd||'';
-          const ar=await fetch('/api/apartments?sido='+encodeURIComponent(area.sido||'')+'&sigungu='+encodeURIComponent(area.sigungu||'')+'&dong='+encodeURIComponent(area.dong||'')+'&adm_cd='+encodeURIComponent(admCd));
-          if(ar.ok){
-            const aj=await ar.json();
-            if(aj&&aj.source==='cache'&&Array.isArray(aj.items)&&aj.items.length){
-              list=aj.items;
-              usedCache=true;
-            }
+        const admCd = polygonMeta[area.dong]?.adm_cd || '';
+        const cacheKey = `${area.sido||''}|${area.sigungu||''}|${area.dong||''}|${admCd}`;
+
+        const fetchAutoPromise = (async () => {
+          if(window.__aptAutoCache.has(cacheKey)){
+            return window.__aptAutoCache.get(cacheKey);
           }
-        }catch{}
-        if(!usedCache){
-          const meta=polygonMeta[area.dong];
-          if(meta&&meta.bounds){
-            const sw=meta.bounds.getSouthWest(), ne=meta.bounds.getNorthEast();
-            const admCd=meta.adm_cd||'';
-            const br=await fetch('/api/apartments-in-bounds?sido='+encodeURIComponent(area.sido||'')+'&adm_cd='+encodeURIComponent(admCd)+'&swLng='+sw.getLng()+'&swLat='+sw.getLat()+'&neLng='+ne.getLng()+'&neLat='+ne.getLat());
-            if(br.ok){
-              const bj=await br.json();
-              if(bj&&Array.isArray(bj.items)&&bj.items.length){
-                list=bj.items;
+          let list = [];
+          let usedCache = false;
+          try{
+            const ar=await fetch('/api/apartments?sido='+encodeURIComponent(area.sido||'')+'&sigungu='+encodeURIComponent(area.sigungu||'')+'&dong='+encodeURIComponent(area.dong||'')+'&adm_cd='+encodeURIComponent(admCd));
+            if(ar.ok){
+              const aj=await ar.json();
+              if(aj&&aj.source==='cache'&&Array.isArray(aj.items)&&aj.items.length){
+                list=aj.items;
                 usedCache=true;
               }
             }
-          }
-        }
-        if(!usedCache){
-          const q=(area.sigungu||area.sido)+' '+area.dong+' 아파트';
-          const r=await fetch('/api/keyword?query='+encodeURIComponent(q)+'&size=15&all=true');
-          list=await r.json();
-        }
-        const dongNorm = String(area.dong||'').replace(/제(\d+)동/,'$1동').replace(/\s+/g,'');
-        const dongBase = dongNorm.replace(/\d+동$/,'');
-        const sgNorm = String(area.sigungu||'').replace(/\s+/g,'');
-        const seenApt = new Set();
-        let vApts = usedCache ? list : list.filter(a => {
-          const name = String(a.place_name||'').trim();
-          const addr = String((a.address_name||'') + ' ' + (a.road_address_name||'')).replace(/\s+/g,'');
-          if(!name) return false;
-          if(sgNorm && !addr.includes(sgNorm)) return false;
-          const matchDong = dongNorm && (addr.includes(dongNorm) || (dongBase && addr.includes(dongBase)));
-          if(dongNorm && !matchDong) return false;
-          const key = name + '|' + (a.road_address_name||a.address_name||'');
-          if(seenApt.has(key)) return false;
-          seenApt.add(key);
-          return true;
-        });
-        window.__rawAutoApts = vApts.slice();
-        let customList=[];
-        if(currentUser){
-          try{
-            const admCdC=polygonMeta[area.dong]?.adm_cd||'';
-            const cr=await fetch('/api/custom-apartments?ownerId='+encodeURIComponent(currentUser)+'&adm_cd='+encodeURIComponent(admCdC)+'&dong='+encodeURIComponent(area.dong||''));
-            if(cr.ok){ const cj=await cr.json(); if(Array.isArray(cj)) customList=cj; }
           }catch{}
-        }
+          if(!usedCache){
+            const meta=polygonMeta[area.dong];
+            if(meta&&meta.bounds){
+              const sw=meta.bounds.getSouthWest(), ne=meta.bounds.getNorthEast();
+              const br=await fetch('/api/apartments-in-bounds?sido='+encodeURIComponent(area.sido||'')+'&adm_cd='+encodeURIComponent(admCd)+'&swLng='+sw.getLng()+'&swLat='+sw.getLat()+'&neLng='+ne.getLng()+'&neLat='+ne.getLat());
+              if(br.ok){
+                const bj=await br.json();
+                if(bj&&Array.isArray(bj.items)&&bj.items.length){
+                  list=bj.items;
+                  usedCache=true;
+                }
+              }
+            }
+          }
+          if(!usedCache){
+            const q=(area.sigungu||area.sido)+' '+area.dong+' 아파트';
+            const r=await fetch('/api/keyword?query='+encodeURIComponent(q)+'&size=15&all=true');
+            list=await r.json();
+          }
+          const dongNorm = String(area.dong||'').replace(/제(\d+)동/,'$1동').replace(/\s+/g,'');
+          const dongBase = dongNorm.replace(/\d+동$/,'');
+          const sgNorm = String(area.sigungu||'').replace(/\s+/g,'');
+          const seenApt = new Set();
+          const filtered = usedCache ? list : list.filter(a => {
+            const name = String(a.place_name||'').trim();
+            const addr = String((a.address_name||'') + ' ' + (a.road_address_name||'')).replace(/\s+/g,'');
+            if(!name) return false;
+            if(sgNorm && !addr.includes(sgNorm)) return false;
+            const matchDong = dongNorm && (addr.includes(dongNorm) || (dongBase && addr.includes(dongBase)));
+            if(dongNorm && !matchDong) return false;
+            const key = name + '|' + (a.road_address_name||a.address_name||'');
+            if(seenApt.has(key)) return false;
+            seenApt.add(key);
+            return true;
+          });
+          window.__aptAutoCache.set(cacheKey, filtered);
+          return filtered;
+        })();
+
+        const fetchCustomPromise = currentUser
+          ? fetch('/api/custom-apartments?ownerId='+encodeURIComponent(currentUser)+'&adm_cd='+encodeURIComponent(admCd)+'&dong='+encodeURIComponent(area.dong||'')).then(r=>r.ok?r.json():[]).catch(()=>[])
+          : Promise.resolve([]);
+
+        const [autoRes, customRes] = await Promise.all([fetchAutoPromise, fetchCustomPromise]);
+        let vApts = autoRes.slice();
+        window.__rawAutoApts = autoRes.slice();
+        const customList = Array.isArray(customRes) ? customRes : [];
+
         const _nKey = (s) => String(s||'').replace(/\s+/g,'').toLowerCase();
         const _pMeta = (raw) => {
           const str=String(raw||'');
@@ -1550,13 +1680,21 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             if(ev.target.classList.contains('ca-del-btn') || ev.target.classList.contains('ca-edit-btn')) return;
             const a=vApts[parseInt(el.dataset.idx,10)];
             if(!a) return;
-            window.__openApt(a.place_name, parseFloat(a.y), parseFloat(a.x), a.road_address_name||'', a.address_name||'', a);
+            // 아파트명 클릭 시 검색창과 상단 배지를 갱신하고 자동 검색/지도 반영
+            const addrInp = document.getElementById('addr');
+            if(addrInp) addrInp.value = a.place_name || '';
+            const echoRoad = document.getElementById('echoRoad');
+            const echoJibun = document.getElementById('echoJibun');
+            if(echoRoad) echoRoad.textContent = a.road_address_name || a.place_name || '-';
+            if(echoJibun) echoJibun.textContent = a.address_name || '-';
+            document.getElementById('searchEcho').style.display = 'flex';
+            window.__openApt(a.place_name, parseFloat(a.y), parseFloat(a.x), a.road_address_name||'', a.address_name||'', a, true);
           }));
         }
       }catch{ const aptC=document.getElementById('aptBody'); if(aptC) aptC.innerHTML='불러오기 실패'; }
     };
     window.__reloadApartments = __loadAptsNow;
-    setTimeout(__loadAptsNow, 300);
+    __loadAptsNow();
   }
 
   let aptMarker=null, aptPulseOverlay=null;
@@ -1569,7 +1707,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     origCloseHover();
     clearAptPin();
   };
-  window.__openApt = async function(name, lat, lng, road, addr, rawItem){
+  window.__openApt = async function(name, lat, lng, road, addr, rawItem, autoSearch){
     if(!map) return; closeHover();
     let numLat = parseFloat(lat), numLng = parseFloat(lng);
     let dispRoad = road || '', dispAddr = addr || '';
@@ -1621,6 +1759,15 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     try{ map.relayout(); }catch{}
     map.setCenter(pos); map.setLevel(4);
     setTimeout(()=>{ try{ map.relayout(); map.panTo(pos); }catch{} }, 120);
+
+    if(autoSearch){
+      lastSearch = {lat:numLat, lng:numLng}; lastSearchLabel = name;
+      document.getElementById('echoRoad').textContent = dispRoad||'-';
+      document.getElementById('echoJibun').textContent = dispAddr||'-';
+      document.getElementById('searchEcho').style.display = 'flex';
+      await findDongAndShow(lastSearch);
+    }
+
     setTimeout(()=>{
       document.getElementById('aptCardClose')?.addEventListener('click', closeHover);
       document.getElementById('aptSearchHere')?.addEventListener('click', async()=>{
@@ -2504,6 +2651,7 @@ window.addEventListener('click', function(ev){
 (function initJusoHelper(){
   let lastQuery = '';
   let jusoMarker = null;
+  let suppressNextJuso = false;
   function dismissStrip(){
     lastQuery = '';
     document.getElementById('jusoUnifiedStrip')?.remove();
@@ -2620,6 +2768,8 @@ window.addEventListener('click', function(ev){
       inp.value = targetAddr;
       inp.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    // 결과 선택 후 검색 결과 창이 다시 뜨지 않도록 방지
+    suppressNextJuso = true;
     dismissStrip();
     const srchPanel = document.getElementById('srchPanel');
     if(srchPanel) srchPanel.style.display = 'none';
@@ -2631,9 +2781,13 @@ window.addEventListener('click', function(ev){
         try{ await window.findDongAndShow({ lat: geo.lat, lng: geo.lng }); return; }catch{}
       }
     }
-    document.getElementById('search')?.click();
+    window.toast?.('선택한 주소의 좌표를 찾지 못했습니다.');
   }
   function renderJusoCenteredPanel(items){
+    if(suppressNextJuso){
+      suppressNextJuso = false;
+      return;
+    }
     dismissStrip();
     const top = items[0];
     syncEchoFromJuso(top);
@@ -2695,6 +2849,10 @@ window.addEventListener('click', function(ev){
     });
   }
   window.__syncJusoForQuery = async function(q, force){
+    if(suppressNextJuso){
+      suppressNextJuso = false;
+      return;
+    }
     const clean = String(q || '').trim();
     if(!clean) return;
     if(!force && clean === lastQuery && document.getElementById('srchPanel')?.style.display === 'block') return;
@@ -2707,6 +2865,7 @@ window.addEventListener('click', function(ev){
     const btn = document.getElementById('search');
     if(btn && inp){
       const triggerSync = () => {
+        if(suppressNextJuso){ suppressNextJuso = false; return; }
         lastQuery = '';
         setTimeout(() => window.__syncJusoForQuery(inp.value, true), 220);
       };
@@ -2715,6 +2874,7 @@ window.addEventListener('click', function(ev){
         if(e.key === 'Enter') triggerSync();
       }, true);
       inp.addEventListener('input', () => {
+        suppressNextJuso = false;
         if(!inp.value.trim()){ dismissStrip(); const p = document.getElementById('srchPanel'); if(p) p.style.display = 'none'; }
       });
     }
