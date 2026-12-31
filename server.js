@@ -326,10 +326,13 @@ app.delete('/api/auth', async (req, res) => {
       if (!found) return res.status(404).json({ error: '아이디를 찾을 수 없습니다.' });
       if (!verifyPw(password, found.pw_hash)) return res.status(403).json({ error: '비밀번호가 일치하지 않습니다.' });
       await sb.delete('/dc_users', { params: { user_id: 'eq.' + normId } });
+      // 아이디 삭제 시 해당 아이디 전용 가이드 데이터(매뉴얼/수수료 변경본)도 삭제
+      try { await sb.delete('/dc_guide_user_data', { params: { user_id: 'eq.' + normId } }); } catch (ge) { console.warn('[dc_guide_user_data delete]', ge.message); }
       if (purgeData) {
         await sb.delete('/dc_favorites', { params: { owner_id: 'eq.' + normId } });
         await sb.delete('/dc_restaurants', { params: { owner_id: 'eq.' + normId } });
         await sb.delete('/dc_custom_apartments', { params: { owner_id: 'eq.' + normId } });
+        try { await sb.delete('/dc_guide_history', { params: { user_id: 'eq.' + normId } }); } catch (ghe) { console.warn('[dc_guide_history delete]', ghe.message); }
       }
       return res.json({ ok: true, deletedUserId: normId, purged: purgeData });
     }
@@ -339,6 +342,14 @@ app.delete('/api/auth', async (req, res) => {
       if (!found.entry) return { status: 404, body: { error: '아이디를 찾을 수 없습니다.' } };
       if (!verifyPw(password, found.entry.pw)) return { status: 403, body: { error: '비밀번호가 일치하지 않습니다.' } };
       delete users[found.key]; saveUsersLocal(users);
+      try {
+        const gAll = readLocalGuideUsers();
+        if (gAll && gAll[normId]) { delete gAll[normId]; writeLocalGuideUsers(gAll); }
+        if (purgeData) {
+          const gHist = readLocalGuideHistory().filter(it => normalizeId(it.user_id) !== normId);
+          writeLocalGuideHistory(gHist);
+        }
+      } catch (gle) {}
       if (purgeData) {
         writeFavoritesLocal(readFavoritesLocal().filter(it => it && normalizeId(it.ownerId) !== found.key));
         writeRestaurantsLocal(readRestaurantsLocal().filter(it => it && normalizeId(it.ownerId || it.author) !== found.key));
@@ -1747,12 +1758,26 @@ app.get('/api/guide/user', async (req, res) => {
     if (!caller.ok) return res.json({ ok: true, exists: false, data: null, user_id: null });
 
     if (HAS_SUPABASE) {
-      const r = await sb.get('/dc_guide_user_data', {
-        params: { select: 'user_id,data,updated_at', user_id: 'eq.' + caller.userId, limit: 1 }
-      });
-      const row = Array.isArray(r.data) ? r.data[0] : null;
-      if (!row) return res.json({ ok: true, mode: 'supabase', exists: false, user_id: caller.userId, data: null, updated_at: null });
-      return res.json({ ok: true, mode: 'supabase', exists: true, user_id: row.user_id, data: row.data, updated_at: row.updated_at });
+      try {
+        const r = await sb.get('/dc_guide_user_data', {
+          params: { select: 'user_id,data,updated_at', user_id: 'eq.' + caller.userId, limit: 1 }
+        });
+        const row = Array.isArray(r.data) ? r.data[0] : null;
+        if (!row) return res.json({ ok: true, mode: 'supabase', exists: false, user_id: caller.userId, data: null, updated_at: null });
+        return res.json({ ok: true, mode: 'supabase', exists: true, user_id: row.user_id, data: row.data, updated_at: row.updated_at });
+      } catch (sbe) {
+        console.warn('[dc_guide_user_data get fallback]', sbe.response?.status, sbe.message);
+        const all = readLocalGuideUsers();
+        const row = all[caller.userId];
+        return res.json({
+          ok: true,
+          mode: 'local_fallback',
+          exists: Boolean(row),
+          user_id: caller.userId,
+          data: row ? row.data : null,
+          updated_at: row ? row.updated_at : null
+        });
+      }
     } else {
       const all = readLocalGuideUsers();
       const row = all[caller.userId];
@@ -1780,7 +1805,18 @@ app.put('/api/guide/user', async (req, res) => {
     const nowIso = new Date().toISOString();
     const histId = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
 
+    // 덮어쓰기 전 이전 데이터 자동 스냅샷 백업 (복구용)
+    try {
+      const luPrev = readLocalGuideUsers()[caller.userId];
+      if (luPrev && luPrev.data) saveUserGuideSnapshot(caller.userId, luPrev.data, '저장 전 자동 백업');
+    } catch {}
+
     if (HAS_SUPABASE) {
+      try {
+        const prevR = await sb.get('/dc_guide_user_data', { params: { select: 'data', user_id: 'eq.' + caller.userId, limit: 1 } });
+        const prevRow = Array.isArray(prevR.data) ? prevR.data[0] : null;
+        if (prevRow && prevRow.data) saveUserGuideSnapshot(caller.userId, prevRow.data, '저장 전 자동 백업');
+      } catch {}
       await sb.post('/dc_guide_user_data', {
         user_id: caller.userId,
         data,
@@ -1824,14 +1860,27 @@ app.get('/api/guide/history', async (req, res) => {
     }
 
     if (HAS_SUPABASE) {
-      const params = {
-        select: 'id,user_id,action,summary,created_at',
-        order: 'created_at.desc',
-        limit: isAdmin ? 200 : 100
-      };
-      if (filterUser) params.user_id = 'eq.' + filterUser;
-      const r = await sb.get('/dc_guide_history', { params });
-      return res.json({ ok: true, mode: 'supabase', isAdmin, items: Array.isArray(r.data) ? r.data : [] });
+      try {
+        const params = {
+          select: 'id,user_id,action,summary,created_at',
+          order: 'created_at.desc',
+          limit: isAdmin ? 200 : 100
+        };
+        if (filterUser) params.user_id = 'eq.' + filterUser;
+        const r = await sb.get('/dc_guide_history', { params });
+        return res.json({ ok: true, mode: 'supabase', isAdmin, items: Array.isArray(r.data) ? r.data : [] });
+      } catch (sbe) {
+        console.warn('[dc_guide_history supabase fallback]', sbe.response?.status, sbe.message);
+        let items = readLocalGuideHistory();
+        if (filterUser) items = items.filter(it => normalizeId(it.user_id) === filterUser);
+        return res.json({
+          ok: true,
+          mode: 'local_fallback',
+          isAdmin,
+          warning: 'Supabase 조회 오류(HTTP ' + (sbe.response?.status || 'ERR') + ')로 로컬 이력을 표시합니다. SUPABASE_SERVICE_ROLE_KEY 및 RLS/테이블을 확인하세요.',
+          items: items.slice(0, isAdmin ? 200 : 100)
+        });
+      }
     } else {
       let items = readLocalGuideHistory();
       if (filterUser) items = items.filter(it => normalizeId(it.user_id) === filterUser);
@@ -1871,6 +1920,106 @@ app.get('/api/admin/guide/overview', async (req, res) => {
         history: readLocalGuideHistory().slice(0, 200)
       });
     }
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+
+/* -------------------- 아이디별 가이드 스냅샷 백업 & 복구 API -------------------- */
+const GUIDE_BACKUP_JSON = path.join(DATA_DIR, 'guide_backups.json');
+
+function readLocalGuideBackups() {
+  try {
+    if (!fs.existsSync(GUIDE_BACKUP_JSON)) return {};
+    return JSON.parse(fs.readFileSync(GUIDE_BACKUP_JSON, 'utf8')) || {};
+  } catch { return {}; }
+}
+function writeLocalGuideBackups(obj) {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    writeFileAtomic(GUIDE_BACKUP_JSON, JSON.stringify(obj, null, 2));
+  } catch (e) { console.error('[guide_backups write]', e.message); }
+}
+function saveUserGuideSnapshot(userId, prevData, label) {
+  if (!userId || !prevData || typeof prevData !== 'object') return;
+  const all = readLocalGuideBackups();
+  const list = Array.isArray(all[userId]) ? all[userId] : [];
+  list.unshift({
+    id: 'bk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    label: String(label || '자동 백업').slice(0, 60),
+    created_at: new Date().toISOString(),
+    data: prevData
+  });
+  all[userId] = list.slice(0, 15); // 아이디당 최근 15개 스냅샷 유지
+  writeLocalGuideBackups(all);
+}
+
+// 내 아이디 백업 목록 조회
+app.get('/api/guide/backups', async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    if (!caller.ok) return res.status(401).json({ ok: false, error: '로그인이 필요합니다.', items: [] });
+    const all = readLocalGuideBackups();
+    const list = (Array.isArray(all[caller.userId]) ? all[caller.userId] : []).map(it => ({
+      id: it.id,
+      label: it.label,
+      created_at: it.created_at
+    }));
+    return res.json({ ok: true, user_id: caller.userId, items: list });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message, items: [] });
+  }
+});
+
+// 선택한 백업으로 복구
+app.post('/api/guide/restore', async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    if (!caller.ok) return res.status(401).json({ ok: false, error: '로그인이 필요합니다.' });
+    const backupId = String(req.body?.backup_id || '').trim();
+    if (!backupId) return res.status(400).json({ ok: false, error: '복구할 백업 ID가 없습니다.' });
+
+    const all = readLocalGuideBackups();
+    const list = Array.isArray(all[caller.userId]) ? all[caller.userId] : [];
+    const target = list.find(it => it.id === backupId);
+    if (!target) return res.status(404).json({ ok: false, error: '해당 백업을 찾을 수 없습니다.' });
+
+    const nowIso = new Date().toISOString();
+    const histId = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+
+    if (HAS_SUPABASE) {
+      try {
+        await sb.post('/dc_guide_user_data', {
+          user_id: caller.userId,
+          data: target.data,
+          updated_at: nowIso
+        }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+      } catch (sbe) {
+        const lu = readLocalGuideUsers();
+        lu[caller.userId] = { data: target.data, updated_at: nowIso };
+        writeLocalGuideUsers(lu);
+      }
+      try {
+        await sb.post('/dc_guide_history', {
+          id: histId,
+          user_id: caller.userId,
+          action: '복구',
+          summary: '백업에서 복구 (' + target.label + ')',
+          created_at: nowIso
+        });
+      } catch {}
+    } else {
+      const lu = readLocalGuideUsers();
+      lu[caller.userId] = { data: target.data, updated_at: nowIso };
+      writeLocalGuideUsers(lu);
+    }
+
+    const hist = readLocalGuideHistory();
+    hist.unshift({ id: histId, user_id: caller.userId, action: '복구', summary: '백업에서 복구 (' + target.label + ')', created_at: nowIso });
+    writeLocalGuideHistory(hist);
+
+    return res.json({ ok: true, user_id: caller.userId, updated_at: nowIso, data: target.data });
   } catch (e) {
     return res.status(500).json({ ok: false, error: e.message });
   }

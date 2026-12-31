@@ -124,6 +124,48 @@
       cursor: not-allowed !important;
     }
   </style>
+
+  <style id="dg-login-wall-style">
+    body.dg-locked {
+      overflow: hidden !important;
+      background: #f8fafc !important;
+    }
+    body.dg-locked > *:not(#dgLoginWall) {
+      display: none !important;
+    }
+    #dgLoginWall {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .dg-wall-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 28px 24px;
+      width: min(420px, 100%);
+      text-align: center;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, .08);
+    }
+    .dg-wall-btn {
+      display: inline-block;
+      margin-top: 16px;
+      background: #0f766e;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 10px 20px;
+      border-radius: 10px;
+    }
+  </style>
+
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -280,7 +322,7 @@
       <div class="bg-white rounded-xl border border-borderc shadow-sm overflow-hidden">
         <div class="px-4 py-2.5 bg-slate-50 border-b border-borderc flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
           <span>총 <strong id="masterFilteredCount" class="text-navy tabular-nums">0</strong>건 표시 · 수수료나 기간·옵션을 <strong>클릭하면 즉시 인라인 수정</strong>됩니다.</span>
-          <span class="text-slate-400">무인발급기 수수료 기준: 대구 동구청 (지자체별 상이)</span>
+          <span class="text-slate-400">무인발급기 발급 서류·수수료는 기기·지자체별 상이 (정부24 확인)</span>
         </div>
         <div class="overflow-x-auto custom-scroll">
           <table class="w-full text-left border-collapse min-w-[1060px]">
@@ -570,10 +612,9 @@
           <div>• 인터넷등기소: <strong>iros.go.kr</strong></div>
           <div>• 국가법령정보센터: <strong>www.law.go.kr</strong></div>
           <div>• 행정안전부: <strong>www.mois.go.kr</strong></div>
-          <div>• 대구 동구청 무인발급기 안내: <strong>www.dong.daegu.kr</strong></div>
         </div>
         <p class="mt-2.5 text-[11px] text-slate-500">
-          ※ 무인민원발급기 발급 종수·수수료·관외 제한 기준은 <strong>대구 동구청 공식 기준</strong>이며, 타 지자체는 조례에 따라 무료화 또는 차등 적용될 수 있습니다.
+          ※ 무인민원발급기 설치 위치·발급 가능 서류·운영시간·수수료는 <strong>기기별 및 지자체 조례별로 상이</strong>하므로, 정부24(www.gov.kr)에서 설치 장소별 발급 가능 서류를 확인해 주세요.
         </p>
       </div>
     </section>
@@ -1206,19 +1247,19 @@
 
         // 7. 지방세 (2) — m_seed_2 연동: d22
         { id: 'd21', category: '지방세', name: '지방세 납세증명서 (완납)', channels: ['창구', '무인', '온라인'], feeCounter: 0, feeKiosk: 0, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '체납 0원 확인 (유효기간 통상 30일)', selfReq: '본인 신분증', proxyReq: '대리인 위임장, 신분증 (법인은 법인인감증명서 등)', notes: '창구·무인·정부24 모두 무료', tip: '지원사업·입찰·대출용은 발급일 기준 1~3개월 내 요구', source: '지방세징수법 / 정부24' },
-        { id: 'd22', category: '지방세', name: '지방세 세목별 과세증명서', channels: ['창구', '무인', '온라인'], feeCounter: 800, feeKiosk: 800, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '최근 3년', defaultOptions: '전국 기준 / 재산세·자동차세 등 선택', selfReq: '본인 신분증', proxyReq: '대리인 위임장, 신분증 (법인은 법인인감증명서 등)', notes: '대구 동구 무인기 800원 (관외 발급 불가)', tip: '정부24 이용 시 전국 조회 및 수수료 무료', source: '대구 동구청 / 지방세기본법' },
+        { id: 'd22', category: '지방세', name: '지방세 세목별 과세증명서', channels: ['창구', '무인', '온라인'], feeCounter: 800, feeKiosk: 800, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '최근 3년', defaultOptions: '전국 기준 / 재산세·자동차세 등 선택', selfReq: '본인 신분증', proxyReq: '대리인 위임장, 신분증 (법인은 법인인감증명서 등)', notes: '대구 동구 무인기 800원 (관외 발급 불가)', tip: '정부24 이용 시 전국 조회 및 수수료 무료', source: '지방세기본법' },
 
         // 8. 지적·건축 (5) — m_seed_2 연동: d24
         { id: 'd23', category: '지적·건축', name: '토지(임야)대장', channels: ['창구', '무인', '온라인'], feeCounter: 500, feeKiosk: 500, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '주소지(지번·도로명)만으로 발급', selfReq: '신분증 불필요', proxyReq: '위임장 불필요 (누구나 발급)', notes: '20장 초과 시 추가 수수료', tip: '2027.3 지적통합증명부 신설 예정 (방문 1,200→500원)', source: '공간정보관리법 / 국토부' },
         { id: 'd24', category: '지적·건축', name: '건축물대장', channels: ['창구', '무인', '온라인'], feeCounter: 500, feeKiosk: 500, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '일반·집합건축물 / 표제부·전유부', selfReq: '신분증 불필요', proxyReq: '위임장 불필요 (누구나 발급)', notes: '정부24 무료 열람·발급', tip: '전세 계약 전 위반건축물 여부 확인 필수', source: '건축법 / 정부24' },
         { id: 'd25', category: '지적·건축', name: '지적도(임야도) 등본', channels: ['창구', '무인', '온라인'], feeCounter: 700, feeKiosk: 700, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '경계·도면 확인용', selfReq: '신분증 불필요', proxyReq: '위임장 불필요 (누구나 발급)', notes: '창구·무인 700원 / 정부24 무료', tip: '2027.3 토지대장과 통합 예정', source: '공간정보관리법' },
         { id: 'd26', category: '지적·건축', name: '개별공시지가 확인서', channels: ['창구', '무인', '온라인'], feeCounter: 800, feeKiosk: 800, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '최근 1년', defaultOptions: '기준년도 선택', selfReq: '신분증 불필요', proxyReq: '위임장 불필요 (누구나 발급)', notes: '창구·무인 800원 / 정부24 무료', tip: '상속·증여 재산 가액 참고용', source: '부동산가격공시법' },
-        { id: 'd27', category: '지적·건축', name: '토지이용계획확인서', channels: ['창구', '무인', '온라인'], feeCounter: 1000, feeKiosk: 1000, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '용도지역·행위제한 확인', selfReq: '신분증 불필요', proxyReq: '위임장 불필요 (누구나 발급)', notes: '무인기 관외 발급 불가 / 토지이음·정부24 무료', tip: '창구 방문 전 토지이음 열람으로 대체 가능', source: '대구 동구청 / 토지이용규제법' },
+        { id: 'd27', category: '지적·건축', name: '토지이용계획확인서', channels: ['창구', '무인', '온라인'], feeCounter: 1000, feeKiosk: 1000, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '용도지역·행위제한 확인', selfReq: '신분증 불필요', proxyReq: '위임장 불필요 (누구나 발급)', notes: '무인기 관외 발급 불가 / 토지이음·정부24 무료', tip: '창구 방문 전 토지이음 열람으로 대체 가능', source: '토지이용규제법' },
 
         // 9. 차량·농지 (4)
         { id: 'd28', category: '차량·농지', name: '자동차 등록원부 (갑·을)', channels: ['창구', '무인', '온라인'], feeCounter: 300, feeKiosk: 300, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '갑부(압류·소유권) / 을부(저당)', selfReq: '신분증 (차량번호 확인)', proxyReq: '대리인 위임장', notes: '창구·무인 300원 / 정부24·자동차365 무료', tip: '중고차 거래 전 압류·저당권 확인 필수', source: '자동차관리법' },
         { id: 'd29', category: '차량·농지', name: '건설기계 등록원부 (갑·을)', channels: ['창구', '무인', '온라인'], feeCounter: 500, feeKiosk: 500, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '갑·을부 선택', selfReq: '신분증', proxyReq: '대리인 위임장', notes: '관내 500원 / 관외 1,500원 / 온라인 무료', tip: '관외 무인기 발급 시 추가 수수료 주의', source: '건설기계관리법' },
-        { id: 'd30', category: '차량·농지', name: '농지대장', channels: ['창구', '무인', '온라인'], feeCounter: 500, feeKiosk: 500, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '구 농지원부 개편', selfReq: '본인 신분증', proxyReq: '대리인 위임장', notes: '무인기 관외 발급 불가 / 정부24 무료', tip: '농지 직불금·취득 감면 증빙용', source: '농지법 / 대구 동구청' },
+        { id: 'd30', category: '차량·농지', name: '농지대장', channels: ['창구', '무인', '온라인'], feeCounter: 500, feeKiosk: 500, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '구 농지원부 개편', selfReq: '본인 신분증', proxyReq: '대리인 위임장', notes: '무인기 관외 발급 불가 / 정부24 무료', tip: '농지 직불금·취득 감면 증빙용', source: '농지법' },
         { id: 'd31', category: '차량·농지', name: '농업경영체 등록·말소확인서', channels: ['무인', '온라인'], feeCounter: null, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '해당없음', defaultOptions: '본인 지문 인식 발급', selfReq: '무인기 지문 확인 / 정부24 인증', proxyReq: '무인기·온라인 본인만 가능', notes: '2026.11.30 말소확인서 무인발급기 추가', tip: '창구 방문보다 무인발급기·정부24 안내', source: '행정안전부 (2026.11.30)' },
 
         // 10. 복지 (3)
@@ -1227,20 +1268,20 @@
         { id: 'd34', category: '복지', name: '한부모가족 증명서', channels: ['창구', '무인', '온라인'], feeCounter: 0, feeKiosk: 0, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '보호대상 확인용', selfReq: '본인 신분증', proxyReq: '법정·임의대리인 위임장, 신분증', notes: '창구·무인·정부24 모두 무료', tip: '취학·바우처·감면 증빙용', source: '한부모가족지원법' },
 
         // 11. 국세청 (4)
-        { id: 'd35', category: '국세청', name: '국세 납세증명서 (완납)', channels: ['어디서나', '무인', '온라인'], feeCounter: 0, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '해당없음', defaultOptions: '체납 0원 확인 (유효기간 30일)', selfReq: '무인기 지문 / 홈택스·정부24 인증', proxyReq: '어디서나 민원 대리 신청 가능(3시간 내)', notes: '국세청 무인발급 13종 포함, 무료', tip: '정부 지원사업·입찰·대출 필수 서류', source: '국세징수법 / 대구 동구청' },
-        { id: 'd36', category: '국세청', name: '소득금액증명원', channels: ['어디서나', '무인', '온라인'], feeCounter: 0, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '최근 1년', defaultOptions: '최근 귀속연도 확정분 (근로·종합소득)', selfReq: '무인기 지문 / 홈택스·정부24 인증', proxyReq: '어디서나 민원 대리 신청 가능', notes: '종소세 신고 후(7월~) 직전연도 조회 가능', tip: '은행 대출 시 최근 2년치 요구하는 경우 많음', source: '국세청 / 대구 동구청' },
+        { id: 'd35', category: '국세청', name: '국세 납세증명서 (완납)', channels: ['어디서나', '무인', '온라인'], feeCounter: 0, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '해당없음', defaultOptions: '체납 0원 확인 (유효기간 30일)', selfReq: '무인기 지문 / 홈택스·정부24 인증', proxyReq: '어디서나 민원 대리 신청 가능(3시간 내)', notes: '국세청 무인발급 13종 포함, 무료', tip: '정부 지원사업·입찰·대출 필수 서류', source: '국세징수법' },
+        { id: 'd36', category: '국세청', name: '소득금액증명원', channels: ['어디서나', '무인', '온라인'], feeCounter: 0, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '최근 1년', defaultOptions: '최근 귀속연도 확정분 (근로·종합소득)', selfReq: '무인기 지문 / 홈택스·정부24 인증', proxyReq: '어디서나 민원 대리 신청 가능', notes: '종소세 신고 후(7월~) 직전연도 조회 가능', tip: '은행 대출 시 최근 2년치 요구하는 경우 많음', source: '국세청' },
         { id: 'd37', category: '국세청', name: '사업자등록증명 / 휴·폐업사실증명', channels: ['어디서나', '무인', '온라인'], feeCounter: 0, feeKiosk: 0, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '해당없음', defaultOptions: '주민번호 뒷자리 공개 여부 선택', selfReq: '무인기 지문 / 홈택스 인증', proxyReq: '어디서나 민원 가능', notes: '국세청 무인발급 무료', tip: '지원사업·금융거래 제출용', source: '국세청' },
-        { id: 'd38', category: '국세청', name: '부가가치세 과세표준증명 / 면세 수입금액', channels: ['무인', '온라인'], feeCounter: null, feeKiosk: 0, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '최근 1년', defaultOptions: '반기·연도별 매출 증빙', selfReq: '무인기 지문 / 홈택스 인증', proxyReq: '본인 인증 전용', notes: '국세청 무인발급 13종 포함, 무료', tip: '사업자 대출·입찰 매출액 확인용', source: '국세청 / 대구 동구청' },
+        { id: 'd38', category: '국세청', name: '부가가치세 과세표준증명 / 면세 수입금액', channels: ['무인', '온라인'], feeCounter: null, feeKiosk: 0, feeOnline: 0, defaultChannel: '온라인', defaultPeriod: '최근 1년', defaultOptions: '반기·연도별 매출 증빙', selfReq: '무인기 지문 / 홈택스 인증', proxyReq: '본인 인증 전용', notes: '국세청 무인발급 13종 포함, 무료', tip: '사업자 대출·입찰 매출액 확인용', source: '국세청' },
 
         // 12. 건보·연금 (2)
-        { id: 'd39', category: '건보·연금', name: '건강보험 자격득실·납부확인서', channels: ['무인', '온라인'], feeCounter: null, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '최근 1년', defaultOptions: '직장·지역, 장기요양보험 포함', selfReq: '무인기 지문 / 건보공단·정부24 인증', proxyReq: '본인 전용 (사업장용은 공단 EDI)', notes: '건보·연금 무인발급 13종 포함, 무료', tip: '대출 재직 확인 및 취업 경력 증빙 단골 서류', source: '국민건강보험공단 / 대구 동구청' },
+        { id: 'd39', category: '건보·연금', name: '건강보험 자격득실·납부확인서', channels: ['무인', '온라인'], feeCounter: null, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '최근 1년', defaultOptions: '직장·지역, 장기요양보험 포함', selfReq: '무인기 지문 / 건보공단·정부24 인증', proxyReq: '본인 전용 (사업장용은 공단 EDI)', notes: '건보·연금 무인발급 13종 포함, 무료', tip: '대출 재직 확인 및 취업 경력 증빙 단골 서류', source: '국민건강보험공단' },
         { id: 'd40', category: '건보·연금', name: '국민연금 가입증명·납부확인서', channels: ['무인', '온라인'], feeCounter: null, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '전체 기간', defaultOptions: '연금산정용 가입내역·소득공제 포함', selfReq: '무인기 지문 / 국민연금공단·정부24 인증', proxyReq: '본인 전용', notes: '무인발급기 무료 (수급증명·원천징수 포함)', tip: '경력 증빙·연금 수령액 확인용', source: '국민연금공단' },
 
         // 13. 고용·산재 (1) — m_seed_2 연동: d41
-        { id: 'd41', category: '고용·산재', name: '고용·산재보험 자격이력·가입·완납증명원', channels: ['무인', '온라인'], feeCounter: null, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '전체 기간', defaultOptions: '근로자 이력 / 법인·개인 완납증명', selfReq: '무인기 지문 / 고용산재 토탈서비스', proxyReq: '본인 전용 (법인 사업장 확인서 포함)', notes: '근로복지공단 무인발급 16종 포함, 무료', tip: '입찰·지원사업 4대보험 완납 증빙 시 무인기 활용', source: '근로복지공단 / 대구 동구청' },
+        { id: 'd41', category: '고용·산재', name: '고용·산재보험 자격이력·가입·완납증명원', channels: ['무인', '온라인'], feeCounter: null, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '전체 기간', defaultOptions: '근로자 이력 / 법인·개인 완납증명', selfReq: '무인기 지문 / 고용산재 토탈서비스', proxyReq: '본인 전용 (법인 사업장 확인서 포함)', notes: '근로복지공단 무인발급 16종 포함, 무료', tip: '입찰·지원사업 4대보험 완납 증빙 시 무인기 활용', source: '근로복지공단' },
 
         // 14. 교육 (2) — m_seed_2 연동: d43
-        { id: 'd42', category: '교육', name: '초·중·고 졸업·성적·생기부 (16종)', channels: ['어디서나', '무인', '온라인'], feeCounter: 0, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '해당없음', defaultOptions: '국/영문 졸업·검정고시 포함', selfReq: '무인기 지문 / 정부24·나이스 인증', proxyReq: '어디서나 민원 대리 가능', notes: '고교 성적은 2003년 이후(지역별 상이) 온라인 가능', tip: '창구 대기 없이 무인기 무료 발급 권장', source: '교육부 / 대구 동구청' },
+        { id: 'd42', category: '교육', name: '초·중·고 졸업·성적·생기부 (16종)', channels: ['어디서나', '무인', '온라인'], feeCounter: 0, feeKiosk: 0, feeOnline: 0, defaultChannel: '무인', defaultPeriod: '해당없음', defaultOptions: '국/영문 졸업·검정고시 포함', selfReq: '무인기 지문 / 정부24·나이스 인증', proxyReq: '어디서나 민원 대리 가능', notes: '고교 성적은 2003년 이후(지역별 상이) 온라인 가능', tip: '창구 대기 없이 무인기 무료 발급 권장', source: '교육부' },
         { id: 'd43', category: '교육', name: '대학 졸업·재학·성적증명서', channels: ['어디서나', '온라인'], feeCounter: 0, feeKiosk: null, feeOnline: 0, defaultChannel: '어디서나', defaultPeriod: '해당없음', defaultOptions: '국공립대 무료 / 사립대 별도 수수료', selfReq: '본인 신분증', proxyReq: '어디서나 민원 위임장, 신분증', notes: '무인발급기 불가 · 어디서나 민원 접수 후 3시간 이내', tip: '사립대 수수료는 수령 시 현금/카드 별도 안내', source: '교육부 / 어디서나 민원' },
 
         // 15. 병무·외교·경찰·보훈 (2)
@@ -3463,7 +3504,7 @@
         ...purpose.items.filter(it => it.channel === '타기관').map(fmtItem),
         '',
         `예상 수수료: 권장 경로 ${costs.recommendedTotal.toLocaleString('ko-KR')}원 (창구 일괄 ${costs.counterTotal.toLocaleString('ko-KR')}원 대비 ${costs.savings.toLocaleString('ko-KR')}원 절약)`,
-        '※ 방문 시 신분증 원본 지참 (무인발급기 수수료 기준: 대구 동구청)'
+        '※ 방문 시 신분증 원본 지참 (무인발급기 수수료 기준: 지자체 기준)'
       ];
       copyRawText(lines.filter(l => l !== '').join('\n'), '현재 목적 안내문이 복사되었습니다.');
     }
@@ -3481,7 +3522,7 @@
         showSignBox: true,
         centerName: '행정복지센터 (민원여권과)',
         centerPhone: '',
-        footerNote: '※ 무인발급기 수수료 기준: 대구 동구청 (지자체별 상이) · 방문 전 신분증 원본 지참'
+        footerNote: '※ 무인발급기 수수료 기준: 지자체 기준 (지자체별 상이) · 방문 전 신분증 원본 지참'
       };
       if (!state.settings) state.settings = { autoSyncFees: true };
       if (!state.settings.printConfig) state.settings.printConfig = { ...defaults };
@@ -3711,6 +3752,43 @@
     <button onclick="window.print()">인쇄 / PDF 저장</button>
   </div>
   <div class="wrap">${bodyHtml}</div>
+
+  <script id="dg-login-wall-js">
+    (function () {
+      function checkWall() {
+        var userId = '';
+        var isAdmin = false;
+        try {
+          userId = (localStorage.getItem('dc_user') || '').trim();
+          isAdmin = sessionStorage.getItem('dc_admin_mode') === '1' && !!sessionStorage.getItem('dc_admin_token');
+        } catch (e) {}
+        var ok = Boolean(userId || isAdmin);
+        var wall = document.getElementById('dgLoginWall');
+        if (!ok) {
+          document.body.classList.add('dg-locked');
+          if (!wall) {
+            wall = document.createElement('div');
+            wall.id = 'dgLoginWall';
+            wall.innerHTML =
+              '<div class="dg-wall-card">' +
+                '<div style="font-size:18px;font-weight:800;color:#0f172a;margin-bottom:8px;">로그인이 필요합니다</div>' +
+                '<div style="font-size:13px;color:#475569;line-height:1.5;">민원서류 안내 보드는 로그인한 사용자만 열람·편집할 수 있습니다.<br>메인 지도 화면에서 먼저 로그인해 주세요.</div>' +
+                '<a class="dg-wall-btn" href="/">메인 화면에서 로그인하기</a>' +
+              '</div>';
+            document.body.appendChild(wall);
+          }
+          wall.style.display = 'flex';
+        } else {
+          document.body.classList.remove('dg-locked');
+          if (wall) wall.style.display = 'none';
+        }
+      }
+      checkWall();
+      window.addEventListener('storage', checkWall);
+      window.addEventListener('focus', checkWall);
+    })();
+  </script>
+
 </body>
 </html>`;
     }
@@ -4302,7 +4380,7 @@
         var pill = document.getElementById('dgDbMeta');
         if (!pill) return;
         if (!userId) {
-          pill.textContent = '열람 전용 (기본값)';
+          pill.textContent = '로그인 필요';
           return;
         }
         if (!updatedAt) {
@@ -4314,7 +4392,13 @@
         pill.textContent = '내 DB · ' + userId + ' (' + ts + ')';
       }
 
-      function ensureHistoryUi() {
+      function safeText(v) {
+        return String(v == null ? '' : v).replace(/[<>&"']/g, function (c) {
+          return ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      function ensureTopUi() {
         var badge = document.getElementById('dgAuthBadge');
         if (!badge || !badge.parentNode) return;
 
@@ -4333,20 +4417,22 @@
           btn.type = 'button';
           btn.className = 'no-print';
           btn.style.cssText = 'font-size:12px;font-weight:700;color:#0f172a;background:#fff;border:1px solid #cbd5e1;padding:4px 10px;border-radius:9999px;cursor:pointer;white-space:nowrap;';
-          btn.textContent = '수정 이력';
-          btn.addEventListener('click', openHistoryModal);
+          btn.textContent = '내 이력 · 복구';
+          btn.addEventListener('click', openBackupModal);
           var metaEl = document.getElementById('dgDbMeta');
           badge.parentNode.insertBefore(btn, metaEl ? metaEl.nextSibling : badge.nextSibling);
         }
+
+        if (!document.getElementById('dgKioskLinkBtn')) {
+          var wrap = document.createElement('span');
+          wrap.innerHTML = '<a id="dgKioskLinkBtn" href="https://www.gov.kr/mw/EgovPageLink.do?link=confirm/AA040_main_index" target="_blank" rel="noopener noreferrer" class="no-print" style="font-size:12px;font-weight:700;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;padding:4px 10px;border-radius:9999px;text-decoration:none;white-space:nowrap;" title="정부24 무인민원발급기 설치 위치 및 기기별 발급 서류 조회">무인발급기 위치조회 ↗</a>';
+          var anchor = wrap.firstChild;
+          var histEl = document.getElementById('dgHistBtn');
+          badge.parentNode.insertBefore(anchor, histEl ? histEl.nextSibling : badge.nextSibling);
+        }
       }
 
-      function safeText(v) {
-        return String(v == null ? '' : v).replace(/[<>&"']/g, function (c) {
-          return ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[c];
-        });
-      }
-
-      function openHistoryModal() {
+      function openBackupModal() {
         var creds = getCreds();
         var modal = document.getElementById('dgHistModal');
         if (!modal) {
@@ -4355,9 +4441,9 @@
           modal.className = 'no-print';
           modal.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;';
           modal.innerHTML =
-            '<div style="background:#fff;border-radius:14px;width:min(760px,100%);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(15,23,42,.25);overflow:hidden;">' +
+            '<div style="background:#fff;border-radius:14px;width:min(680px,100%);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(15,23,42,.25);overflow:hidden;">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">' +
-                '<b id="dgHistTitle" style="font-size:15px;color:#0f172a;">가이드 DB 수정 이력</b>' +
+                '<b id="dgHistTitle" style="font-size:15px;color:#0f172a;">내 변경 이력 · 백업 복구</b>' +
                 '<button id="dgHistClose" type="button" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">닫기</button>' +
               '</div>' +
               '<div id="dgHistBody" style="padding:14px 18px;overflow-y:auto;font-size:13px;color:#334155;">불러오는 중...</div>' +
@@ -4369,68 +4455,83 @@
         modal.style.display = 'flex';
         var titleEl = document.getElementById('dgHistTitle');
         var body = document.getElementById('dgHistBody');
-        titleEl.textContent = creds.isAdmin ? '가이드 DB 전체 현황 & 수정 이력 (관리자)' : ('내 가이드 수정 이력 · ' + (creds.userId || '비로그인'));
+        titleEl.textContent = '내 변경 이력 · 백업 복구 (' + (creds.userId || '비로그인') + ')';
         body.innerHTML = '불러오는 중...';
 
         if (!creds.isLoggedIn) {
-          body.innerHTML = '<div style="color:#64748b;padding:18px 0;text-align:center;">로그인한 사용자만 본인의 수정 이력을 볼 수 있습니다.</div>';
+          body.innerHTML = '<div style="color:#64748b;padding:18px 0;text-align:center;">로그인한 사용자만 본인 이력과 복구 기능을 이용할 수 있습니다.</div>';
           return;
         }
 
-        var url = creds.isAdmin ? '/api/admin/guide/overview' : ('/api/guide/history?user_id=' + encodeURIComponent(creds.userId));
-        fetch(url, { headers: buildHeaders(creds) })
-          .then(function (r) {
-            return r.text().then(function (txt) {
-              try { return { ok: r.ok, json: JSON.parse(txt) }; }
-              catch (e) { return { ok: false, json: { error: '서버 응답이 JSON이 아닙니다 (HTTP ' + r.status + ')' } }; }
-            });
-          })
-          .then(function (res) {
-            if (!res.ok || !res.json.ok) {
-              body.innerHTML = '<div style="color:#dc2626;">이력 조회 실패: ' + safeText(res.json.error || '오류') + '</div>';
-              return;
-            }
-            var html = '';
-            if (creds.isAdmin && Array.isArray(res.json.users)) {
-              html += '<div style="margin-bottom:14px;"><b style="display:block;margin-bottom:6px;color:#0f172a;">저장된 아이디 목록 (' + res.json.users.length + '개)</b>';
-              if (!res.json.users.length) {
-                html += '<div style="color:#64748b;font-size:12px;">아직 저장된 아이디가 없습니다.</div>';
-              } else {
-                html += '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
-                res.json.users.forEach(function (u) {
-                  var d = new Date(u.updated_at);
-                  var ts = isNaN(d.getTime()) ? '' : ((d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
-                  html += '<span style="font-size:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;padding:3px 9px;border-radius:9999px;font-weight:700;">' + safeText(u.user_id) + (ts ? ' · ' + ts : '') + '</span>';
-                });
-                html += '</div>';
-              }
-              html += '</div>';
-            }
+        Promise.all([
+          fetch('/api/guide/backups?user_id=' + encodeURIComponent(creds.userId), { headers: buildHeaders(creds) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, items: [] }; }),
+          fetch('/api/guide/history?user_id=' + encodeURIComponent(creds.userId), { headers: buildHeaders(creds) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, items: [] }; })
+        ]).then(function (results) {
+          var backups = (results[0] && results[0].items) || [];
+          var history = (results[1] && results[1].items) || [];
 
-            var items = creds.isAdmin ? (res.json.history || []) : (res.json.items || []);
-            html += '<b style="display:block;margin-bottom:6px;color:#0f172a;">변경 이력 (' + items.length + '건)</b>';
-            if (!items.length) {
-              html += '<div style="color:#64748b;padding:12px 0;text-align:center;">아직 DB에 기록된 수정 이력이 없습니다.</div>';
-            } else {
-              html += '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
-                '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;border-bottom:1px solid #cbd5e1;">일시</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">아이디</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">구분</th><th style="padding:8px;border-bottom:1px solid #cbd5e1;">내용</th></tr></thead><tbody>';
-              items.forEach(function (it) {
-                var d = new Date(it.created_at);
-                var ts = isNaN(d.getTime()) ? safeText(it.created_at) : d.toLocaleString('ko-KR');
-                html += '<tr>' +
-                  '<td style="padding:8px;border-bottom:1px solid #e2e8f0;white-space:nowrap;">' + ts + '</td>' +
-                  '<td style="padding:8px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#0f766e;">' + safeText(it.user_id) + '</td>' +
-                  '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + safeText(it.action) + '</td>' +
-                  '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + safeText(it.summary) + '</td>' +
-                '</tr>';
-              });
-              html += '</tbody></table>';
-            }
-            body.innerHTML = html;
-          })
-          .catch(function (err) {
-            body.innerHTML = '<div style="color:#dc2626;">이력 조회 오류: ' + safeText(err.message) + '</div>';
+          var html = '<div style="margin-bottom:16px;">' +
+            '<b style="display:block;margin-bottom:6px;color:#0f172a;">이전 상태로 복구 (최근 15개 자동 백업)</b>';
+          if (!backups.length) {
+            html += '<div style="color:#64748b;font-size:12px;padding:8px 0;">아직 자동 백업된 이전 상태가 없습니다. 한 번 이상 수정·저장하면 자동 생성됩니다.</div>';
+          } else {
+            html += '<div style="display:flex;flex-direction:column;gap:6px;">';
+            backups.forEach(function (bk) {
+              var d = new Date(bk.created_at);
+              var ts = isNaN(d.getTime()) ? safeText(bk.created_at) : d.toLocaleString('ko-KR');
+              html += '<div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;background:#f8fafc;">' +
+                '<span style="font-size:12px;color:#334155;"><b>' + ts + '</b> · ' + safeText(bk.label) + '</span>' +
+                '<button type="button" data-restore-id="' + safeText(bk.id) + '" style="font-size:12px;font-weight:700;color:#fff;background:#0f766e;border:none;border-radius:6px;padding:4px 10px;cursor:pointer;">복구</button>' +
+              '</div>';
+            });
+            html += '</div>';
+          }
+          html += '</div>';
+
+          html += '<b style="display:block;margin-bottom:6px;color:#0f172a;">내 변경 이력 (' + history.length + '건)</b>';
+          if (!history.length) {
+            html += '<div style="color:#64748b;padding:12px 0;text-align:center;">아직 기록된 변경 이력이 없습니다.</div>';
+          } else {
+            html += '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+              '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:7px;border-bottom:1px solid #cbd5e1;">일시</th><th style="padding:7px;border-bottom:1px solid #cbd5e1;">구분</th><th style="padding:7px;border-bottom:1px solid #cbd5e1;">내용</th></tr></thead><tbody>';
+            history.forEach(function (it) {
+              var d = new Date(it.created_at);
+              var ts = isNaN(d.getTime()) ? safeText(it.created_at) : d.toLocaleString('ko-KR');
+              html += '<tr>' +
+                '<td style="padding:7px;border-bottom:1px solid #e2e8f0;white-space:nowrap;">' + ts + '</td>' +
+                '<td style="padding:7px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#0f766e;">' + safeText(it.action) + '</td>' +
+                '<td style="padding:7px;border-bottom:1px solid #e2e8f0;">' + safeText(it.summary) + '</td>' +
+              '</tr>';
+            });
+            html += '</tbody></table>';
+          }
+          body.innerHTML = html;
+
+          body.querySelectorAll('[data-restore-id]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var bid = b.getAttribute('data-restore-id');
+              if (!confirm('선택한 시점의 가이드 데이터로 복구하시겠습니까?')) return;
+              fetch('/api/guide/restore', {
+                method: 'POST',
+                headers: buildHeaders(creds),
+                body: JSON.stringify({ user_id: creds.userId, backup_id: bid })
+              })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                  if (!res.ok) {
+                    alert('복구 실패: ' + (res.error || '오류'));
+                    return;
+                  }
+                  suppressSync = true;
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
+                  suppressSync = false;
+                  showToast('복구 완료! 화면을 새로고침합니다.', false);
+                  setTimeout(function () { location.reload(); }, 600);
+                })
+                .catch(function (err) { alert('복구 오류: ' + err.message); });
+            });
           });
+        });
       }
 
       function pushToDb(rawJson) {
@@ -4445,7 +4546,7 @@
           body: JSON.stringify({
             user_id: creds.userId,
             action: '수정',
-            summary: '가이드 데이터 저장 (아이디 전용)',
+            summary: '가이드 데이터 저장',
             data: parsed
           })
         })
@@ -4468,7 +4569,6 @@
           });
       }
 
-      // localStorage.setItem 후킹: STORAGE_KEY 변경 시 내 아이디 DB로 자동 저장
       var origSetItem = localStorage.setItem.bind(localStorage);
       localStorage.setItem = function (key, val) {
         origSetItem(key, val);
@@ -4481,7 +4581,7 @@
       };
 
       function loadFromDb() {
-        ensureHistoryUi();
+        ensureTopUi();
         var creds = getCreds();
         if (!creds.isLoggedIn) {
           updateMetaPill(null, null);
