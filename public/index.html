@@ -310,8 +310,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   <div id="wrap">
     <div id="map"></div>
-    <div class="panel" id="info" style="display:none">
-      <div class="phdr"><b id="infoTitle">정보</b><button id="infoToggle">접기</button></div>
+    <div class="panel collapsed" id="info" style="display:none">
+      <div class="phdr"><b id="infoTitle">정보</b><button id="infoToggle">펼치기</button></div>
       <div class="pbody" id="infoBody"></div>
     </div>
     <div id="panelTabs">
@@ -1152,7 +1152,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       labelOverlays[name]=label;
       kakao.maps.event.addListener(poly,'mouseover',()=>{ if(selectedDong!==name) poly.setOptions({strokeWeight:4,fillOpacity:0.5}); });
       kakao.maps.event.addListener(poly,'mouseout',()=>{ if(selectedDong!==name) poly.setOptions({strokeWeight:3,fillOpacity:0.42}); });
-      kakao.maps.event.addListener(poly,'click',ev=>showHoverCard({sido,sigungu,dong:name},ev?.latLng||center));
+      /* disabled polygon click hover card */
     }
     assignColors(names); polygonMeta.__sido=sido; polygonMeta.__sigungu=sigungu; return true;
   }
@@ -1233,8 +1233,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   }
 
   function renderInfoPanel(area,center,destPt){
-    const panel=document.getElementById('info'); panel.dataset.active='1'; panel.style.display='block'; panel.classList.remove('collapsed');
-    document.getElementById('infoToggle').textContent='접기'; document.getElementById('infoTitle').textContent=(area.dong||'행정동')+' · 관할센터';
+    const panel=document.getElementById('info'); panel.dataset.active='1'; panel.style.display='block'; panel.classList.add('collapsed');
+    document.getElementById('infoToggle').textContent='펼치기'; document.getElementById('infoTitle').textContent=(area.dong||'행정동')+' · 관할센터';
     const body=document.getElementById('infoBody');
     const kUrl=kakaoRouteURL('car',lastSearch,destPt,lastSearchLabel||'출발지',center.name), nUrl=naverRouteURL('car',lastSearch,destPt,lastSearchLabel||'출발지',center.name);
     body.innerHTML=`<h3 style="margin:0 0 4px;font-size:16px;font-weight:800">${escHtml(center.name||'행정복지센터')}</h3><div class="muted">${escHtml((area.sido||'')+' '+(area.sigungu||'')+' · '+(area.dong||''))}</div><div style="margin-top:8px;font-size:13px;color:#334155;line-height:1.5">${center.road?`<div><b>도로명</b> ${escHtml(center.road)}</div>`:''}${center.jibun?`<div><b>지번</b> ${escHtml(center.jibun)}</div>`:''}${center.phone?`<div><b>전화</b> ${escHtml(center.phone)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="infoCopyBtn" class="iconbtn">복사</button><button id="infoFavBtn" class="iconbtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button></div><div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap"><button id="btnShowCar" class="iconbtn" style="font-size:11px">자동차선</button><button id="btnShowWalk" class="iconbtn" style="font-size:11px">도보선</button></div><div id="routeMetrics" class="metric" style="display:none"><span><b>예상 거리</b></span><span id="distTxt" style="margin-left:auto;font-weight:700">-</span></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:13px">내 맛집</b><div style="display:flex;gap:4px"><button id="toggleRestLockBtn" class="mini-btn">${restUnlocked?'잠금':'열기'}</button><button id="openRestAddBtn" class="iconbtn" style="height:26px;background:#2563eb;border-color:#2563eb;color:#fff;font-size:11px">+ 추가</button></div></div><div id="restList"></div></div>`;
@@ -1479,26 +1479,24 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
               }).join('');
               const deleteAuditItems = async (items, clearAll) => {
                 if(!isAdminMode || !adminToken){ toast('관리자 권한이 필요합니다.'); return; }
-                if(!clearAll && !items.length){ toast('삭제할 변경 건을 선택하세요.'); return; }
-                if(clearAll && !confirm('표시된 사용자 변경 이력을 모두 영구 삭제할까요?')) return;
-                let okCnt = 0;
-                for(const it of items){
-                  if(!it || !it.id) continue;
-                  try{
-                    const owner = encodeURIComponent(it.ownerId || 'global');
-                    const r = await fetch('/api/custom-apartments/' + encodeURIComponent(it.id) + '?ownerId=' + owner + '&force=1', {
-                      method: 'DELETE',
-                      headers: { 'x-admin-token': adminToken }
-                    });
-                    if(r.ok) okCnt++;
-                  }catch{}
-                }
-                if(okCnt > 0){
-                  toast(`${okCnt}건을 영구 삭제했습니다.`);
-                  await loadAdminAudit();
-                  if(typeof window.__reloadApartments==='function') window.__reloadApartments();
-                } else {
-                  toast('영구 삭제 요청에 실패했습니다.');
+                if(!clearAll && !items.length){ toast('이력에서 제외할 변경 건을 선택하세요.'); return; }
+                if(clearAll && !confirm('표시된 사용자 변경 이력을 관리자 목록에서 모두 지울까요? (개인 계정에 저장된 데이터는 유지됩니다)')) return;
+                const ids = items.map(it => it && it.id).filter(Boolean);
+                if(!ids.length){ toast('대상 항목이 없습니다.'); return; }
+                try{
+                  const r = await fetch('/api/admin/custom-apartments/audit-dismiss', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+                    body: JSON.stringify({ ids })
+                  });
+                  if(r.ok){
+                    toast(`${ids.length}건을 관리자 이력에서 제거했습니다. (개인 데이터 유지)`);
+                    await loadAdminAudit();
+                  } else {
+                    toast('이력 제거 요청에 실패했습니다.');
+                  }
+                }catch{
+                  toast('이력 제거 요청에 실패했습니다.');
                 }
               };
               box.querySelectorAll('.ca-audit-apply-one').forEach(btn => {
@@ -1511,7 +1509,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                 btn.addEventListener('click', async () => {
                   const it = __auditRecords[Number(btn.dataset.idx)];
                   if(!it) return;
-                  if(!confirm(`"${it.place_name || it.name || '항목'}" 변경 이력을 영구 삭제할까요?`)) return;
+                  if(!confirm(`"${it.place_name || it.name || '항목'}" 변경 이력을 관리자 목록에서만 제거할까요? (개인 계정에 저장된 데이터는 유지됩니다)`)) return;
                   await deleteAuditItems([it], false);
                 });
               });
@@ -2184,7 +2182,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('loginStartBtn')?.addEventListener('click',()=>doAuth('login'));
     document.getElementById('registerStartBtn')?.addEventListener('click',()=>doAuth('register'));
     document.getElementById('loginPw')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doAuth('auto'); });
-    document.getElementById('guestStartBtn')?.addEventListener('click',()=>{ revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); });
+    document.getElementById('guestStartBtn')?.addEventListener('click',()=>{ revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); if(typeof window.__openNoticeBoard==='function') setTimeout(()=>window.__openNoticeBoard(true), 350); });
     document.getElementById('userBtn')?.addEventListener('click',()=>{
       if(currentUser){
         document.getElementById('acctModalMask').style.display='block';
@@ -2886,14 +2884,16 @@ window.addEventListener('click', function(ev){
 
   document.addEventListener('DOMContentLoaded', () => {
     const wrapEl = document.getElementById('wrap');
+    let shownOnce = false;
+    const tryShowNotice = () => {
+      if(!shownOnce && wrapEl && getComputedStyle(wrapEl).display !== 'none'){
+        shownOnce = true;
+        setTimeout(() => window.__openNoticeBoard(true), 350);
+      }
+    };
+    tryShowNotice();
     if(wrapEl && window.MutationObserver){
-      let shownOnce = false;
-      const obs = new MutationObserver(() => {
-        if(!shownOnce && getComputedStyle(wrapEl).display !== 'none'){
-          shownOnce = true;
-          setTimeout(() => window.__openNoticeBoard(true), 450);
-        }
-      });
+      const obs = new MutationObserver(tryShowNotice);
       obs.observe(wrapEl, { attributes: true, attributeFilter: ['style', 'class'] });
     }
   });

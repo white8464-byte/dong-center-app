@@ -528,6 +528,21 @@ function tagGlobalApt(item) {
   return { ...item, isGlobal };
 }
 
+
+const ADMIN_HIDDEN_AUDIT_FILE = path.join(DATA_DIR, 'admin_hidden_audit.json');
+function readHiddenAuditIds() {
+  try {
+    if (!fs.existsSync(ADMIN_HIDDEN_AUDIT_FILE)) return new Set();
+    const arr = JSON.parse(fs.readFileSync(ADMIN_HIDDEN_AUDIT_FILE, 'utf8'));
+    return new Set(Array.isArray(arr) ? arr.map(v => String(v || '').trim()).filter(Boolean) : []);
+  } catch { return new Set(); }
+}
+function writeHiddenAuditIds(idSet) {
+  try {
+    writeFileAtomic(ADMIN_HIDDEN_AUDIT_FILE, JSON.stringify(Array.from(idSet), null, 2));
+  } catch {}
+}
+
 app.get('/api/custom-apartments', async (req, res) => {
   try {
     const isAll = String(req.query.all || '') === '1';
@@ -548,9 +563,12 @@ app.get('/api/custom-apartments', async (req, res) => {
       else if (dong) params.dong = 'eq.' + dong;
       const { data } = await sb.get('/dc_custom_apartments', { params });
       const rows = (Array.isArray(data) ? data : []).map(r => tagGlobalApt(customAptFromDb(r)));
-      if (!isAdm) {
-        rows.sort((a, b) => (a.isGlobal === b.isGlobal ? 0 : (a.isGlobal ? -1 : 1)));
+      if (isAdm) {
+        const hiddenAudit = readHiddenAuditIds();
+        const filtered = hiddenAudit.size ? rows.filter(r => !hiddenAudit.has(String(r.id || ''))) : rows;
+        return res.json(filtered);
       }
+      rows.sort((a, b) => (a.isGlobal === b.isGlobal ? 0 : (a.isGlobal ? -1 : 1)));
       return res.json(rows);
     }
     let data = readCustomAptsLocal()
@@ -559,12 +577,28 @@ app.get('/api/custom-apartments', async (req, res) => {
     if (admCd) data = data.filter(d => String(d.adm_cd || '') === admCd || (!d.adm_cd && d.dong === dong));
     else if (dong) data = data.filter(d => d.dong === dong);
     if (isAdm) {
+      const hiddenAudit = readHiddenAuditIds();
+      if (hiddenAudit.size) data = data.filter(d => !hiddenAudit.has(String(d.id || '')));
       data.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     } else {
       data.sort((a, b) => (a.isGlobal === b.isGlobal ? 0 : (a.isGlobal ? -1 : 1)));
     }
     return res.json(data);
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/admin/custom-apartments/audit-dismiss', (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const ids = Array.isArray(req.body?.ids)
+      ? req.body.ids.map(v => String(v || '').trim()).filter(Boolean)
+      : [];
+    if (!ids.length) return res.status(400).json({ ok: false, error: 'ids_required' });
+    const hidden = readHiddenAuditIds();
+    ids.forEach(id => hidden.add(id));
+    writeHiddenAuditIds(hidden);
+    return res.json({ ok: true, dismissedCount: ids.length });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 app.delete('/api/admin/custom-apartments/records', async (req, res) => {
