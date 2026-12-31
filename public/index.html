@@ -1248,8 +1248,14 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const box=document.getElementById('routeMetrics'), distTxt=document.getElementById('distTxt');
     if(box&&distTxt){ box.style.display='flex'; distTxt.textContent=km+' km'; }
     const kUrl=kakaoRouteURL('car',start,dest,sNm,dNm), nUrl=naverRouteURL('car',start,dest,sNm,dNm);
-    const html=`<div style="background:rgba(255,255,255,.95);border:1px solid #cbd5e1;padding:6px 10px;border-radius:10px;box-shadow:0 6px 18px rgba(15,23,42,.15);font-size:12px;display:flex;gap:6px;align-items:center;color:#0f172a"><span><b>${km} km</b></span><a href="${kUrl}" target="_blank" style="background:#FEE500;color:#191919;text-decoration:none;font-weight:700;padding:3px 7px;border-radius:6px;font-size:11px">카카오</a><a href="${nUrl}" target="_blank" style="background:#03C75A;color:#fff;text-decoration:none;font-weight:700;padding:3px 7px;border-radius:6px;font-size:11px">네이버</a></div>`;
-    routeOverlay=new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng((start.lat+dest.lat)/2,(start.lng+dest.lng)/2),content:html,yAnchor:1.2,xAnchor:0.5,zIndex:6}); routeOverlay.setMap(map);
+    window.__lastRouteInfo = { km, kUrl, nUrl };
+    document.querySelectorAll('[data-route-dist]').forEach(el => {
+      el.textContent = `관할센터 거리: ${km} km`;
+      el.style.display = 'block';
+    });
+    document.querySelectorAll('[data-route-kakao]').forEach(a => { a.href = kUrl; });
+    document.querySelectorAll('[data-route-naver]').forEach(a => { a.href = nUrl; });
+    routeOverlay = null;
     bounds.extend(new kakao.maps.LatLng(start.lat,start.lng)); bounds.extend(new kakao.maps.LatLng(dest.lat,dest.lng)); map.setBounds(bounds);
   }
 
@@ -1886,7 +1892,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const pos = new kakao.maps.LatLng(numLat, numLng);
     const kUrl = kakaoRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
     const nUrl = naverRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
-    const html = `<div style="max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="aptCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${dispRoad?`<div>도로명: ${escHtml(dispRoad)}</div>`:''}${dispAddr?`<div>지번: ${escHtml(dispAddr)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="aptSearchHere" class="iconbtn" style="color:#2563eb">여기로 검색</button><button id="aptFavAddBtn" class="iconbtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button></div></div>`;
+    const html = `<div style="max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="aptCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${dispRoad?`<div>도로명: ${escHtml(dispRoad)}</div>`:''}${dispAddr?`<div>지번: ${escHtml(dispAddr)}</div>`:''}<div data-route-dist style="display:${window.__lastRouteInfo?.km?'block':'none'};margin-top:3px;font-weight:700;color:#2563eb">${window.__lastRouteInfo?.km?`관할센터 거리: ${window.__lastRouteInfo.km} km`:''}</div></div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" data-route-kakao href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" data-route-naver href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="aptSearchHere" class="iconbtn" style="color:#2563eb">여기로 검색</button><button id="aptFavAddBtn" class="iconbtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button></div></div>`;
     clearAptPin();
     aptMarker = new kakao.maps.Marker({position:pos, map, title:name||'', zIndex:9998});
     if(typeof makePulseMarker==='function'){ aptPulseOverlay = makePulseMarker(numLat, numLng, name||'아파트'); aptPulseOverlay.setMap(map); }
@@ -2947,44 +2953,43 @@ window.addEventListener('click', function(ev){
     const title = String(it.bdNm || it.roadAddr || it.jibunAddr || '선택 주소');
     const road = String(it.roadAddr || '');
     const jibun = String(it.jibunAddr || '');
-    const zip = String(it.zipNo || '');
+    const lat = ll.getLat(), lng = ll.getLng();
     const esc = (s) => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const kUrl = `https://map.kakao.com/link/to/${encodeURIComponent(title)},${lat},${lng}`;
+    const nUrl = `https://map.naver.com/p/search/${encodeURIComponent(road || jibun || title)}`;
+    const km = window.__lastRouteInfo?.km || '';
     const box = document.createElement('div');
-    box.style.cssText = 'position:relative;max-width:290px;min-width:210px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 28px rgba(15,23,42,.22);padding:10px 12px;font-size:12px;color:#0f172a;line-height:1.45;pointer-events:auto;';
+    box.style.cssText = 'max-width:300px;min-width:240px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a;pointer-events:auto;';
     box.innerHTML =
-      `<button type="button" data-juso-ov-close style="position:absolute;right:6px;top:4px;border:0;background:transparent;color:#64748b;font-size:17px;cursor:pointer;line-height:1">×</button>` +
-      `<div style="font-size:10.5px;font-weight:700;color:#2563eb;margin-bottom:2px">검색 결과</div>` +
-      `<div style="font-weight:800;font-size:13.5px;margin-right:18px;word-break:break-word">${esc(title)}</div>` +
-      (road && road !== title ? `<div style="margin-top:3px;color:#334155">도로명: ${esc(road)}</div>` : '') +
-      (jibun ? `<div style="color:#475569">지번: ${esc(jibun)}</div>` : '') +
-      (zip ? `<div style="color:#64748b;font-size:11px">우편번호: ${esc(zip)}</div>` : '') +
-      `<div style="margin-top:7px;display:flex;gap:6px">` +
-      `<button type="button" data-juso-ov-fav style="flex:1;padding:5px 8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer">★ 즐겨찾기 추가</button>` +
+      `<button type="button" data-juso-ov-close style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button>` +
+      `<div style="font-weight:800;font-size:15px;margin-right:24px">${esc(title)}</div>` +
+      `<div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">` +
+      (road ? `<div>도로명: ${esc(road)}</div>` : '') +
+      (jibun ? `<div>지번: ${esc(jibun)}</div>` : '') +
+      `<div data-route-dist style="display:${km?'block':'none'};margin-top:3px;font-weight:700;color:#2563eb">${km?`관할센터 거리: ${km} km`:''}</div>` +
+      `</div>` +
+      `<div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap">` +
+      `<a target="_blank" data-route-kakao href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a>` +
+      `<a target="_blank" data-route-naver href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a>` +
+      `<button type="button" data-juso-ov-search class="iconbtn" style="color:#2563eb">여기로 검색</button>` +
+      `<button type="button" data-juso-ov-fav class="iconbtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button>` +
       `</div>`;
     box.querySelector('[data-juso-ov-close]')?.addEventListener('click', (e) => { e.stopPropagation(); closeJusoOverlay(); });
     box.querySelector('[data-juso-ov-fav]')?.addEventListener('click', (e) => { e.stopPropagation(); addJusoToFavorites(it); });
+    box.querySelector('[data-juso-ov-search]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const inp = document.getElementById('addr');
+      if(inp){ inp.value = road || jibun || title; }
+      if(typeof window.findDongAndShow === 'function') window.findDongAndShow({ lat, lng });
+    });
     jusoOverlay = new window.kakao.maps.CustomOverlay({
       position: ll,
       content: box,
-      yAnchor: 1.28,
+      yAnchor: 1.24,
       xAnchor: 0.5,
       zIndex: 1200
     });
     jusoOverlay.setMap(targetMap);
-  }
-  function dismissStrip(){
-    lastQuery = '';
-    document.getElementById('jusoUnifiedStrip')?.remove();
-    document.getElementById('jusoOfficialBox')?.remove();
-    const srchPanel = document.getElementById('srchPanel');
-    if(srchPanel) srchPanel.dataset.jusoActive = '0';
-  }
-  function syncEchoFromJuso(it){
-    if(!it) return;
-    const roadEl = document.getElementById('echoRoad');
-    const jibunEl = document.getElementById('echoJibun');
-    if(it.roadAddr && roadEl) roadEl.textContent = it.roadAddr;
-    if(it.jibunAddr && jibunEl) jibunEl.textContent = it.jibunAddr;
   }
   async function fetchJusoInfo(query){
     const q = String(query || '').trim();
