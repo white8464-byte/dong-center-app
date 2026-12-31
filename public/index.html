@@ -123,7 +123,16 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   display:none;max-height:58vh;overflow:auto;color:var(--text);
 }
 .sitem{display:flex;gap:10px;padding:11px 13px;border-bottom:1px solid #f1f5f9;cursor:pointer}
+.sitem{position:relative}
 .sitem:hover{background:#f8fafc}
+.srch-hover-pop{
+ display:none;position:absolute;left:10px;right:10px;top:100%;z-index:2200;
+ background:#0f172a;color:#f8fafc;padding:8px 10px;border-radius:9px;
+ font-size:11.5px;line-height:1.45;box-shadow:0 10px 24px rgba(15,23,42,.25);
+ pointer-events:none;
+}
+.sitem:hover .srch-hover-pop{display:block}
+.srch-fav-btn.is-fav{background:#eff6ff;border-color:#2563eb;color:#1d4ed8;font-weight:700}
 .sname{font-weight:700;font-size:14px;color:var(--text)}
 .saddr{font-size:12px;color:var(--muted);margin-top:2px}
 .sdist{margin-left:auto;font-size:12px;font-weight:600;color:#475569;white-space:nowrap}
@@ -355,7 +364,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       <div id="favSelectedSummary" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:700;margin-bottom:10px"></div>
       <div class="field"><label>명칭</label><input id="favNameInput" type="text"></div>
       <div class="field"><label>분류 (선택)</label><input id="favCategory" type="text" placeholder="분류 입력"></div>
-      <div class="field"><label>메모 (선택)</label><input id="favMemo" type="text" placeholder="메모 입력"></div>
+      <div class="field"><label style="display:flex;justify-content:space-between;align-items:center"><span>메모 (선택 · 최대 100자)</span><span id="favMemoCnt" style="font-size:11px;color:#64748b">0/100</span></label><input id="favMemo" type="text" maxlength="100" placeholder="메모 입력 (최대 100자)"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
         <button id="favCancelBtn" class="mbtn">취소</button>
         <button id="favSaveBtn" class="mbtn primary">저장</button>
@@ -383,7 +392,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           <option value="3">3점 · 보통</option><option value="2">2점 · 별로</option><option value="1">1점 · 최악</option>
         </select>
       </div>
-      <div class="field"><input id="restMemo" placeholder="메모 입력"></div>
+      <div class="field"><label style="display:flex;justify-content:space-between;align-items:center"><span>메모 (선택 · 최대 100자)</span><span id="restMemoCnt" style="font-size:11px;color:#64748b">0/100</span></label><input id="restMemo" type="text" maxlength="100" placeholder="메모 입력 (최대 100자)"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
         <button id="restCancelBtn" class="mbtn">다시 검색</button>
         <button id="restSubmitBtn" class="mbtn primary">등록 완료</button>
@@ -395,7 +404,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   <div id="fbModalMask" class="modal-mask"></div>
   <div id="fbModal" class="modal wide">
     <h3><span>건의 및 제보</span><button id="fbCloseBtn" class="close-x">×</button></h3>
-    <div class="field"><input id="fbAuthor" placeholder="작성자 (선택)"></div>
+    <div class="field"><label>작성자 (자동 입력)</label><input id="fbAuthor" type="text" readonly style="background:#e2e8f0;color:#475569;cursor:not-allowed"></div>
     <div class="field"><textarea id="fbContent" placeholder="개선 사항이나 오류를 5자 이상 적어주세요."></textarea></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <button id="fbAdminLink" type="button" class="mbtn" style="height:32px;font-size:12px;padding:0 10px;color:#2563eb;border-color:#bfdbfe;background:#eff6ff;display:none">관리자 건의함 조회·새로고침</button>
@@ -490,6 +499,36 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       <button id="neSaveBtn" class="mbtn primary">공지 저장</button>
     </div>
   </div>
+
+ <!-- 관리자 로그인 모달 -->
+ <div id="adminLoginMask" class="modal-mask"></div>
+ <div id="adminLoginModal" class="modal">
+ <h3><span>관리자 로그인</span><button id="adminLoginClose" class="close-x">×</button></h3>
+ <div class="tab-mini">
+ <button type="button" id="admTabToken" class="active">토큰 로그인</button>
+ <button type="button" id="admTabIdPw">ID + PW 로그인</button>
+ </div>
+ <div id="admPaneToken">
+ <div class="field">
+ <label>관리자 토큰</label>
+ <input id="admTokenInput" type="password" placeholder="ADMIN_TOKEN 입력" autocomplete="off">
+ </div>
+ </div>
+ <div id="admPaneIdPw" style="display:none">
+ <div class="field">
+ <label>관리자 아이디</label>
+ <input id="admIdInput" type="text" placeholder="ADMIN_ID 입력" autocomplete="username">
+ </div>
+ <div class="field">
+ <label>관리자 비밀번호</label>
+ <input id="admPwInput" type="password" placeholder="ADMIN_PASSWORD 입력" autocomplete="current-password">
+ </div>
+ </div>
+ <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+ <button type="button" id="adminLoginCancelBtn" class="mbtn">취소</button>
+ <button type="button" id="adminLoginSubmitBtn" class="mbtn primary">접속</button>
+ </div>
+ </div>
 
 <script>
 (function(){
@@ -1405,11 +1444,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             try{
               const a = window.__currentArea || {};
               const admCd = polygonMeta[a.dong]?.adm_cd || '';
-              const r = await fetch('/api/admin/custom-apartments?adm_cd=' + encodeURIComponent(admCd) + '&dong=' + encodeURIComponent(a.dong || ''), {
+              const r = await fetch('/api/custom-apartments?all=1&ownerId=' + encodeURIComponent(currentUser) + '&adm_cd=' + encodeURIComponent(admCd) + '&dong=' + encodeURIComponent(a.dong || ''), {
                 headers: { 'x-admin-token': adminToken }
               });
               const rows = r.ok ? await r.json() : [];
-              __auditRecords = (Array.isArray(rows) ? rows : []).filter(it => it && !it.isGlobal && it.ownerId !== '__admin_global__' && it.ownerId !== 'global');
+              __auditRecords = (Array.isArray(rows) ? rows : []).filter(it => it && it.ownerId !== 'global');
               if(!__auditRecords.length){
                 box.innerHTML = '<div style="color:#64748b;padding:4px 0">검토할 사용자 변경 내역이 없습니다.</div>';
                 return;
@@ -1870,26 +1909,60 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   window.findDongAndShow = findDongAndShow;
 
   const srchPanel=document.getElementById('srchPanel');
-  function showCandidates(items,userLoc){
-    if(srchPanel && srchPanel.dataset.jusoActive === '1') return;
-    if(!items?.length){ srchPanel.style.display='none'; return; }
-    const normalized=items.map(x=>({lat:parseFloat(x.y),lng:parseFloat(x.x),name:x.place_name||x.road_address_name||x.address_name||'(후보)',road:x.road_address_name||'',addr:x.address_name||'',dkm:userLoc?kmDist({lat:parseFloat(x.y),lng:parseFloat(x.x)},userLoc):null})).sort((a,b)=>(a.dkm??9e9)-(b.dkm??9e9));
-    srchPanel.innerHTML='';
-    normalized.forEach(obj=>{
-      const row=document.createElement('div'); row.className='sitem';
-      row.innerHTML=`<div style="flex:1;min-width:0"><div class="sname">${escHtml(obj.name)}</div><div class="saddr">${escHtml(obj.road||obj.addr)}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="sdist">${obj.dkm!=null?obj.dkm.toFixed(2)+' km':''}</span><button type="button" class="btn sm srch-fav-btn" style="height:26px;padding:0 8px;font-size:11px">★ 즐겨찾기</button></div>`;
-      row.querySelector('.srch-fav-btn')?.addEventListener('click', async e=>{
-        e.stopPropagation();
-        if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
-        const res = await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:obj.name,category:'검색결과',address:obj.addr||'',road_address:obj.road||'',lat:obj.lat,lng:obj.lng,sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
-        if(res.ok){ const saved=await res.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
-      });
-      row.addEventListener('click',async()=>{ srchPanel.style.display='none'; lastSearch={lat:obj.lat,lng:obj.lng}; lastSearchLabel=obj.name||obj.road||obj.addr||'검색위치'; revealMap(); document.getElementById('echoRoad').textContent=obj.road||'-'; document.getElementById('echoJibun').textContent=obj.addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); });
-      srchPanel.append(row);
-    });
-    srchPanel.style.display='block';
-  }
-  async function startSearch(keyword){
+  function findFavMatch(name, road, addr){
+ const n = String(name || '').trim().toLowerCase();
+ const r = String(road || '').trim().toLowerCase();
+ const a = String(addr || '').trim().toLowerCase();
+ return favItems.find(f => {
+ const fn = String(f.name || '').trim().toLowerCase();
+ const fr = String(f.road_address || '').trim().toLowerCase();
+ const fa = String(f.address || '').trim().toLowerCase();
+ return (n && fn === n) || (r && fr === r) || (a && fa === a);
+ }) || null;
+ }
+
+ function showCandidates(items,userLoc){
+ if(srchPanel && srchPanel.dataset.jusoActive === '1') return;
+ if(!items?.length){ srchPanel.style.display='none'; return; }
+ const normalized=items.map(x=>({lat:parseFloat(x.y),lng:parseFloat(x.x),name:x.place_name||x.road_address_name||x.address_name||'(후보)',road:x.road_address_name||'',addr:x.address_name||'',dkm:userLoc?kmDist({lat:parseFloat(x.y),lng:parseFloat(x.x)},userLoc):null})).sort((a,b)=>(a.dkm??9e9)-(b.dkm??9e9));
+ srchPanel.innerHTML='';
+ normalized.forEach(obj=>{
+ const matchedFav = findFavMatch(obj.name, obj.road, obj.addr);
+ const row=document.createElement('div'); row.className='sitem';
+ row.innerHTML=`<div style="flex:1;min-width:0"><div class="sname">${escHtml(obj.name)}</div><div class="saddr">${escHtml(obj.road||obj.addr)}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="sdist">${obj.dkm!=null?obj.dkm.toFixed(2)+' km':''}</span><button type="button" class="btn sm srch-fav-btn ${matchedFav?'is-fav':''}" style="height:26px;padding:0 8px;font-size:11px">${matchedFav?'★ 해제':'☆ 즐겨찾기'}</button></div><div class="srch-hover-pop"><div><b>${escHtml(obj.name)}</b></div>${obj.road?`<div>도로명: ${escHtml(obj.road)}</div>`:''}${obj.addr?`<div>지번: ${escHtml(obj.addr)}</div>`:''}${obj.dkm!=null?`<div>현재 위치에서 약 ${obj.dkm.toFixed(2)} km</div>`:''}</div>`;
+ row.querySelector('.srch-fav-btn')?.addEventListener('click', async e=>{
+ e.stopPropagation();
+ if(!currentUser){ toast('로그인 후 즐겨찾기를 사용할 수 있습니다.'); return; }
+ const btn = e.currentTarget;
+ const curFav = findFavMatch(obj.name, obj.road, obj.addr);
+ if(curFav){
+ const dr = await fetch(`/api/favorites/${encodeURIComponent(curFav.id)}?ownerId=${encodeURIComponent(currentUser)}`, { method:'DELETE' });
+ if(dr.ok){
+ checkedFavIds.delete(curFav.id);
+ if(favOverlays[curFav.id]){ favOverlays[curFav.id].setMap(null); delete favOverlays[curFav.id]; }
+ await loadFavorites();
+ btn.classList.remove('is-fav');
+ btn.textContent = '☆ 즐겨찾기';
+ toast('즐겨찾기에서 해제했습니다.');
+ }
+ } else {
+ const res = await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:obj.name,category:'검색결과',address:obj.addr||'',road_address:obj.road||'',lat:obj.lat,lng:obj.lng,sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
+ if(res.ok){
+ const saved=await res.json();
+ checkedFavIds.add(saved.id);
+ await loadFavorites(); revealMap(); showFavOverlay(saved);
+ btn.classList.add('is-fav');
+ btn.textContent = '★ 해제';
+ toast('즐겨찾기에 추가했습니다.');
+ }
+ }
+ });
+ row.addEventListener('click',async()=>{ srchPanel.style.display='none'; lastSearch={lat:obj.lat,lng:obj.lng}; lastSearchLabel=obj.name||obj.road||obj.addr||'검색위치'; revealMap(); document.getElementById('echoRoad').textContent=obj.road||'-'; document.getElementById('echoJibun').textContent=obj.addr||'-'; document.getElementById('searchEcho').style.display='flex'; await findDongAndShow(lastSearch); });
+ srchPanel.append(row);
+ });
+ srchPanel.style.display='block';
+ }
+ async function startSearch(keyword){
     if(!keyword){ toast('주소 또는 건물명을 입력하세요.'); return; }
     clearRoutes(true); closeHover();
     const q = normalizeRoad(keyword);
@@ -2084,7 +2157,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('favSearchInput')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doFavSearch(); });
     document.getElementById('favSaveBtn')?.addEventListener('click',async()=>{
       if(!currentUser) return;
-      const nameVal=document.getElementById('favNameInput').value.trim(), catVal=document.getElementById('favCategory').value.trim()||'장소', memoVal=document.getElementById('favMemo').value.trim();
+      const nameVal=document.getElementById('favNameInput').value.trim(), catVal=document.getElementById('favCategory').value.trim()||'장소', memoVal=document.getElementById('favMemo').value.trim().slice(0,100);
       if(editingFavId){
         const r=await fetch(`/api/favorites/${encodeURIComponent(editingFavId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,category:catVal,memo:memoVal})});
         if(r.ok){ closeFav(); await loadFavorites(); toast('수정되었습니다.'); }
@@ -2108,7 +2181,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('restCancelBtn')?.addEventListener('click',()=>{ document.getElementById('restStep1').style.display='block'; document.getElementById('restStep2').style.display='none'; });
     document.getElementById('restSubmitBtn')?.addEventListener('click',async()=>{
       if(!currentUser) return;
-      const nameVal=document.getElementById('restNameInput').value.trim(), ratingVal=document.getElementById('restRating').value, memoVal=document.getElementById('restMemo').value.trim();
+      const nameVal=document.getElementById('restNameInput').value.trim(), ratingVal=document.getElementById('restRating').value, memoVal=document.getElementById('restMemo').value.trim().slice(0,100);
       if(editingRestId){
         const r=await fetch(`/api/restaurants/${encodeURIComponent(editingRestId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,rating:ratingVal,memo:memoVal})});
         if(r.ok){ restUnlocked=true; closeRest(); loadMyRestaurants(window.__currentDong); toast('맛집이 수정되었습니다.'); }
