@@ -269,7 +269,7 @@
           <span id="navManualCountBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-navy-light text-navy tabular-nums">0</span>
         </button>
         <button data-tab="guide" class="tab-btn whitespace-nowrap px-4 py-2.5 text-sm font-semibold border-b-2 transition">
-          4. 신규직원 교육 · 변경사항 · 이력
+          4. 주의할 점 · 변경사항
         </button>
       </nav>
     </div>
@@ -614,7 +614,7 @@
           <div>• 행정안전부: <strong>www.mois.go.kr</strong></div>
         </div>
         <p class="mt-2.5 text-[11px] text-slate-500">
-          ※ 무인민원발급기 설치 위치·발급 가능 서류·운영시간·수수료는 <strong>기기별 및 지자체 조례별로 상이</strong>하므로, 정부24(www.gov.kr)에서 설치 장소별 발급 가능 서류를 확인해 주세요.
+          ※ 무인민원발급기 설치 위치·발급 가능 서류·운영시간·수수료는 <strong>기기별 및 지자체 조례별로 상이</strong>하므로, 지도에서 <strong>지역명 + 무인발급</strong>으로 검색해 즐겨찾기해 두면 편리하게 위치를 확인할 수 있습니다.
         </p>
       </div>
     </section>
@@ -4380,18 +4380,10 @@
           btn.type = 'button';
           btn.className = 'no-print';
           btn.style.cssText = 'font-size:12px;font-weight:700;color:#0f172a;background:#fff;border:1px solid #cbd5e1;padding:4px 10px;border-radius:9999px;cursor:pointer;white-space:nowrap;';
-          btn.textContent = '내 이력 · 복구';
+          btn.textContent = getCreds().isAdmin ? '변경 이력 · 복구 (관리자)' : '내 백업 · 복구';
           btn.addEventListener('click', openBackupModal);
           var metaEl = document.getElementById('dgDbMeta');
           badge.parentNode.insertBefore(btn, metaEl ? metaEl.nextSibling : badge.nextSibling);
-        }
-
-        if (!document.getElementById('dgKioskLinkBtn')) {
-          var wrap = document.createElement('span');
-          wrap.innerHTML = '<a id="dgKioskLinkBtn" href="https://www.gov.kr/mw/EgovPageLink.do?link=confirm/AA040_main_index" target="_blank" rel="noopener noreferrer" class="no-print" style="font-size:12px;font-weight:700;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;padding:4px 10px;border-radius:9999px;text-decoration:none;white-space:nowrap;" title="정부24 무인민원발급기 설치 위치 및 기기별 발급 서류 조회">무인발급기 위치조회 ↗</a>';
-          var anchor = wrap.firstChild;
-          var histEl = document.getElementById('dgHistBtn');
-          badge.parentNode.insertBefore(anchor, histEl ? histEl.nextSibling : badge.nextSibling);
         }
       }
 
@@ -4418,7 +4410,7 @@
         modal.style.display = 'flex';
         var titleEl = document.getElementById('dgHistTitle');
         var body = document.getElementById('dgHistBody');
-        titleEl.textContent = '내 변경 이력 · 백업 복구 (' + (creds.userId || '비로그인') + ')';
+        titleEl.textContent = creds.isAdmin ? '변경 이력 · 백업 복구 (관리자)' : ('내 백업 · 복구 (' + (creds.userId || '비로그인') + ')');
         body.innerHTML = '불러오는 중...';
 
         if (!creds.isLoggedIn) {
@@ -4451,10 +4443,11 @@
           }
           html += '</div>';
 
-          html += '<b style="display:block;margin-bottom:6px;color:#0f172a;">내 변경 이력 (' + history.length + '건)</b>';
-          if (!history.length) {
-            html += '<div style="color:#64748b;padding:12px 0;text-align:center;">아직 기록된 변경 이력이 없습니다.</div>';
-          } else {
+          if (creds.isAdmin) {
+            html += '<b style="display:block;margin-bottom:6px;color:#0f172a;">변경 이력 (' + history.length + '건 · 관리자 전용)</b>';
+            if (!history.length) {
+              html += '<div style="color:#64748b;padding:12px 0;text-align:center;">아직 기록된 변경 이력이 없습니다.</div>';
+            } else {
             html += '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
               '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:7px;border-bottom:1px solid #cbd5e1;">일시</th><th style="padding:7px;border-bottom:1px solid #cbd5e1;">구분</th><th style="padding:7px;border-bottom:1px solid #cbd5e1;">내용</th></tr></thead><tbody>';
             history.forEach(function (it) {
@@ -4467,6 +4460,7 @@
               '</tr>';
             });
             html += '</tbody></table>';
+            }
           }
           body.innerHTML = html;
 
