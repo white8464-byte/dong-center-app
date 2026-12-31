@@ -700,6 +700,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(mapShown) return;
     document.getElementById('wrap').style.display='block'; document.getElementById('welcome').style.display='none'; mapShown=true;
     setTimeout(()=>{ try{ map && map.relayout(); }catch{} }, 60);
+    setTimeout(()=>{ try{ if(typeof window.__openNoticeBoard==='function') window.__openNoticeBoard(true); }catch{} }, 350);
   }
   window.revealMap = revealMap;
 
@@ -2889,11 +2890,14 @@ window.addEventListener('click', function(ev){
   window.__openNoticeBoard = async function(isAuto){
     if(window.__nbOpenedThisLoad && isAuto) return;
     if(isAuto){
-      const d = new Date();
-      const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-      if(localStorage.getItem('dc_nb_hide_date') === today){
-        try{ console.info('[공지] 오늘 하루 보지 않기 설정으로 자동 팝업이 생략되었습니다:', today); }catch{}
-        return;
+      const loggedUser = (localStorage.getItem('dc_user') || '').trim();
+      if(loggedUser){
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        if(localStorage.getItem('dc_nb_hide_date') === today){
+          try{ console.info('[공지] 오늘 하루 보지 않기 설정으로 자동 팝업이 생략되었습니다:', today); }catch{}
+          return;
+        }
       }
     }
     await load(false);
@@ -2932,7 +2936,42 @@ window.addEventListener('click', function(ev){
 (function initJusoHelper(){
   let lastQuery = '';
   let jusoMarker = null;
+  let jusoOverlay = null;
   let suppressNextJuso = false;
+  function closeJusoOverlay(){
+    if(jusoOverlay){ try{ jusoOverlay.setMap(null); }catch{} jusoOverlay = null; }
+  }
+  function showJusoHoverOverlay(targetMap, ll, it){
+    closeJusoOverlay();
+    if(!targetMap || !window.kakao?.maps || !it) return;
+    const title = String(it.bdNm || it.roadAddr || it.jibunAddr || '선택 주소');
+    const road = String(it.roadAddr || '');
+    const jibun = String(it.jibunAddr || '');
+    const zip = String(it.zipNo || '');
+    const esc = (s) => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const box = document.createElement('div');
+    box.style.cssText = 'position:relative;max-width:290px;min-width:210px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 28px rgba(15,23,42,.22);padding:10px 12px;font-size:12px;color:#0f172a;line-height:1.45;pointer-events:auto;';
+    box.innerHTML =
+      `<button type="button" data-juso-ov-close style="position:absolute;right:6px;top:4px;border:0;background:transparent;color:#64748b;font-size:17px;cursor:pointer;line-height:1">×</button>` +
+      `<div style="font-size:10.5px;font-weight:700;color:#2563eb;margin-bottom:2px">검색 결과</div>` +
+      `<div style="font-weight:800;font-size:13.5px;margin-right:18px;word-break:break-word">${esc(title)}</div>` +
+      (road && road !== title ? `<div style="margin-top:3px;color:#334155">도로명: ${esc(road)}</div>` : '') +
+      (jibun ? `<div style="color:#475569">지번: ${esc(jibun)}</div>` : '') +
+      (zip ? `<div style="color:#64748b;font-size:11px">우편번호: ${esc(zip)}</div>` : '') +
+      `<div style="margin-top:7px;display:flex;gap:6px">` +
+      `<button type="button" data-juso-ov-fav style="flex:1;padding:5px 8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer">★ 즐겨찾기 추가</button>` +
+      `</div>`;
+    box.querySelector('[data-juso-ov-close]')?.addEventListener('click', (e) => { e.stopPropagation(); closeJusoOverlay(); });
+    box.querySelector('[data-juso-ov-fav]')?.addEventListener('click', (e) => { e.stopPropagation(); addJusoToFavorites(it); });
+    jusoOverlay = new window.kakao.maps.CustomOverlay({
+      position: ll,
+      content: box,
+      yAnchor: 1.28,
+      xAnchor: 0.5,
+      zIndex: 1200
+    });
+    jusoOverlay.setMap(targetMap);
+  }
   function dismissStrip(){
     lastQuery = '';
     document.getElementById('jusoUnifiedStrip')?.remove();
@@ -2999,7 +3038,7 @@ window.addEventListener('click', function(ev){
     }
     return null;
   }
-  function placeMarkerOnMap(lat, lng, title){
+  function placeMarkerOnMap(lat, lng, title, jusoItem){
     const targetMap = (window.map && typeof window.map.setCenter === 'function') ? window.map : null;
     if(!targetMap || !window.kakao?.maps) return;
     const ll = new window.kakao.maps.LatLng(lat, lng);
@@ -3007,7 +3046,15 @@ window.addEventListener('click', function(ev){
     try{ targetMap.relayout && targetMap.relayout(); }catch{}
     if(typeof targetMap.setLevel === 'function') targetMap.setLevel(4);
     if(jusoMarker){ jusoMarker.setMap(null); jusoMarker = null; }
+    closeJusoOverlay();
     jusoMarker = new window.kakao.maps.Marker({ position: ll, map: targetMap, title: title || '' });
+    if(jusoItem){
+      showJusoHoverOverlay(targetMap, ll, jusoItem);
+      window.kakao.maps.event.addListener(jusoMarker, 'click', () => {
+        if(jusoOverlay) closeJusoOverlay();
+        else showJusoHoverOverlay(targetMap, ll, jusoItem);
+      });
+    }
     if(typeof window.revealMap === 'function') window.revealMap();
   }
   async function addJusoToFavorites(it){
@@ -3058,7 +3105,7 @@ window.addEventListener('click', function(ev){
 
     const geo = await geocodeWithBackendOrKakao(targetAddr, it.bdNm || '');
     if(geo){
-      placeMarkerOnMap(geo.lat, geo.lng, it.bdNm || targetAddr);
+      placeMarkerOnMap(geo.lat, geo.lng, it.bdNm || targetAddr, it);
       if(typeof window.findDongAndShow === 'function'){
         try{ await window.findDongAndShow({ lat: geo.lat, lng: geo.lng }); return; }catch{}
       }
