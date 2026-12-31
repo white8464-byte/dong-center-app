@@ -1516,7 +1516,11 @@ const isAdm = isAdminAuthorized(req);
 
 const id = String(req.params.id || ''), ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
 
+const isForce = String(req.query.force || req.body?.force || '') === '1';
+
 if (!ownerId && !isAdm) return res.status(401).json({ error: 'login_required' });
+
+if (isForce && !isAdm) return res.status(403).json({ error: 'forbidden' });
 
 if (HAS_SUPABASE) {
 
@@ -1530,7 +1534,7 @@ if (!isAdm && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json
 
 await sb.delete('/dc_custom_apartments', { params: { id: 'eq.' + id } });
 
-return res.json({ ok: true });
+return res.json({ ok: true, deletedId: id, forced: Boolean(isAdm && isForce) });
 
 }
 
@@ -1540,7 +1544,7 @@ if (idx === -1) return res.status(404).json({ error: 'not_found' });
 
 if (!isAdm && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
 
-data.splice(idx, 1); writeCustomAptsLocal(data); return res.json({ ok: true });
+data.splice(idx, 1); writeCustomAptsLocal(data); return res.json({ ok: true, deletedId: id, forced: Boolean(isAdm && isForce) });
 
 } catch (e) { res.status(500).json({ error: e.message }); }
 
@@ -3369,4 +3373,3 @@ app.listen(PORT, '0.0.0.0', () => {
 console.log('[OK] v1.1.2 on http://localhost:' + PORT);
 
 });
-
