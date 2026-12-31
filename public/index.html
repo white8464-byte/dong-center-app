@@ -794,6 +794,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const win = window.open('', '_blank', 'width=1080,height=1180');
     if(!win){ toast('팝업 차단을 해제해 주세요.'); return; }
 
+    const closeScript = '</' + 'script>';
     win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>즐겨찾기 QR 시트 편집·인쇄</title>
 <style>
   @page{size:A4 portrait;margin:8mm}
@@ -1005,22 +1006,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     });
     renderGuideBlocks();
     render();
-  <\/script>
-<script>
-(function(){
-  function bindMemo(inpId, cntId){
-    const inp = document.getElementById(inpId), cnt = document.getElementById(cntId);
-    if(!inp || !cnt) return;
-    const upd = ()=>{ cnt.textContent = `${(inp.value||'').length}/100`; };
-    inp.addEventListener('input', upd);
-    const mo = new MutationObserver(upd);
-    mo.observe(inp, { attributes:true, attributeFilter:['value'] });
-    document.addEventListener('click', ()=>setTimeout(upd, 20));
-    upd();
-  }
-  window.addEventListener('DOMContentLoaded', ()=>{ bindMemo('favMemo','favMemoCnt'); bindMemo('restMemo','restMemoCnt'); });
-})();
-</script>
+  ${closeScript}
 </body></html>`);
     win.document.close();
   }
@@ -1092,7 +1078,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const nUrl=naverRouteURL('car',lastSearch,{lat:item.lat,lng:item.lng},lastSearchLabel||'출발지',item.name);
     const addrLine=item.road_address||item.address||'';
     const html=`<div style="max-width:320px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="favCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-size:11px;font-weight:700;color:#2563eb;margin-bottom:3px">★ 즐겨찾기 · ${escHtml(item.category||'장소')}</div><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(item.name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${addrLine?`<div>${escHtml(addrLine)}</div>`:''}${item.phone?`<div>전화: ${escHtml(item.phone)}</div>`:''}${item.memo?`<div style="margin-top:5px;background:#f1f5f9;padding:6px 8px;border-radius:7px"><b>메모:</b> ${escHtml(item.memo)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="favCardCopy" class="iconbtn">복사</button></div></div>`;
-    hoverOverlay=new kakao.maps.CustomOverlay({ position:new kakao.maps.LatLng(item.lat,item.lng), content:html, yAnchor:1.08, xAnchor:0.5, zIndex:10000 });
+    hoverOverlay=new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(item.lat,item.lng),content:html,yAnchor:1.08,xAnchor:0.5,zIndex:10000});
     hoverOverlay.setMap(map);
     setTimeout(()=>{ document.getElementById('favCardClose')?.addEventListener('click',closeHover); document.getElementById('favCardCopy')?.addEventListener('click',()=>{ navigator.clipboard.writeText(addrLine||item.name); toast('복사했습니다.'); }); },0);
   }
@@ -2547,6 +2533,19 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(currentUser){ revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); }
   }
 
+  (function(){
+  function bindMemo(inpId, cntId){
+    const inp = document.getElementById(inpId), cnt = document.getElementById(cntId);
+    if(!inp || !cnt) return;
+    const upd = ()=>{ cnt.textContent = `${(inp.value||'').length}/100`; };
+    inp.addEventListener('input', upd);
+    const mo = new MutationObserver(upd);
+    mo.observe(inp, { attributes:true, attributeFilter:['value'] });
+    document.addEventListener('click', ()=>setTimeout(upd, 20));
+    upd();
+  }
+  window.addEventListener('DOMContentLoaded', ()=>{ bindMemo('favMemo','favMemoCnt'); bindMemo('restMemo','restMemoCnt'); });
+})();
   window.addEventListener('DOMContentLoaded',()=>{
     wireBasicUI();
     if(typeof kakao==='undefined'||!kakao.maps){ toast('카카오 SDK 로드 실패'); return; }
@@ -2926,182 +2925,146 @@ window.addEventListener('click', function(ev){
       }
     }catch{}
     try{
-      const r = await fetch('/api/addr?query=' + encodeURIComponent(q));
+      const r = await fetch('/api/geocode?query=' + encodeURIComponent(q));
       if(r.ok){
         const j = await r.json();
-        const doc = j?.documents?.[0] || j?.items?.[0];
-        if(doc && doc.y && doc.x){
-          return { lat: parseFloat(doc.y), lng: parseFloat(doc.x), road: doc.road_address?.address_name || q, jibun: doc.address?.address_name || '' };
-        }
+        const lat = parseFloat(j.y), lng = parseFloat(j.x);
+        if(!Number.isNaN(lat) && !Number.isNaN(lng)) return { lat, lng, road: j.road_address_name || q, jibun: j.address_name || '' };
       }
     }catch{}
-    const kw = String(fallbackKeyword || q).trim();
-    if(kw){
+    if(fallbackKeyword){
       try{
-        const r = await fetch('/api/keyword?query=' + encodeURIComponent(kw) + '&size=1');
+        const r = await fetch('/api/keyword?query=' + encodeURIComponent(fallbackKeyword) + '&size=5');
         if(r.ok){
-          const j = await r.json();
-          const doc = j?.documents?.[0] || j?.items?.[0];
-          if(doc && doc.y && doc.x){
-            return { lat: parseFloat(doc.y), lng: parseFloat(doc.x), road: doc.road_address_name || doc.address_name || kw, jibun: doc.address_name || '' };
+          const arr = await r.json();
+          if(Array.isArray(arr) && arr[0]){
+            const lat = parseFloat(arr[0].y), lng = parseFloat(arr[0].x);
+            if(!Number.isNaN(lat) && !Number.isNaN(lng)) return { lat, lng, road: arr[0].road_address_name || arr[0].address_name || q, jibun: arr[0].address_name || '' };
           }
         }
       }catch{}
     }
     return null;
   }
-  function placeMarkerOnMap(lat, lng, title){
-    const targetMap = (window.map && typeof window.map.setCenter === 'function') ? window.map : null;
-    if(!targetMap || !window.kakao?.maps) return;
-    const ll = new window.kakao.maps.LatLng(lat, lng);
-    targetMap.setCenter(ll);
-    try{ targetMap.relayout && targetMap.relayout(); }catch{}
-    if(typeof targetMap.setLevel === 'function') targetMap.setLevel(4);
-    if(jusoMarker){ jusoMarker.setMap(null); jusoMarker = null; }
-    jusoMarker = new window.kakao.maps.Marker({ position: ll, map: targetMap, title: title || '' });
-    if(typeof window.revealMap === 'function') window.revealMap();
+  function placeJusoPin(lat, lng, label){
+    const map = window.map;
+    if(!map || !window.kakao?.maps) return;
+    try{ if(jusoMarker) jusoMarker.setMap(null); }catch{}
+    const pos = new window.kakao.maps.LatLng(lat, lng);
+    jusoMarker = new window.kakao.maps.Marker({ map, position: pos, title: label || '검색 위치' });
+    map.setCenter(pos);
+    map.setLevel(4);
   }
-  async function addJusoToFavorites(it){
-    const owner = (localStorage.getItem('dc_user') || '').trim().toLowerCase();
-    if(!owner){
-      window.toast?.('로그인 후 즐겨찾기에 추가할 수 있습니다.');
-      return;
-    }
-    const name = it.bdNm || it.roadAddr || it.jibunAddr || '선택 주소';
-    const addr = it.roadAddr || it.jibunAddr || '';
-    const geo = await geocodeWithBackendOrKakao(addr, name);
-    try{
-      const res = await fetch('/api/favorites', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ownerId: owner,
-          name,
-          address: addr,
-          jibunAddress: it.jibunAddr || '',
-          zipNo: it.zipNo || '',
-          lat: geo?.lat ?? null,
-          lng: geo?.lng ?? null
-        })
-      });
-      if(res.ok){
-        window.toast?.('즐겨찾기에 추가했습니다.');
-        window.loadFavorites?.();
-      } else {
-        window.toast?.('즐겨찾기 추가에 실패했습니다.');
-      }
-    }catch{
-      window.toast?.('즐겨찾기 요청 중 오류가 발생했습니다.');
-    }
-  }
-  async function applyJusoItemToMap(it){
-    syncEchoFromJuso(it);
-    const targetAddr = it.roadAddr || it.jibunAddr || '';
-    const inp = document.getElementById('addr');
-    if(inp){
-      inp.value = targetAddr;
-      inp.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    suppressNextJuso = true;
-    dismissStrip();
+  function renderJusoStrip(items, q){
+    document.getElementById('jusoUnifiedStrip')?.remove();
+    document.getElementById('jusoOfficialBox')?.remove();
+    const topEl = document.querySelector('.top');
     const srchPanel = document.getElementById('srchPanel');
-    if(srchPanel) srchPanel.style.display = 'none';
+    if(!topEl || !items || !items.length) return;
+    if(srchPanel){ srchPanel.style.display = 'none'; srchPanel.dataset.jusoActive = '1'; }
+    const strip = document.createElement('div');
+    strip.id = 'jusoUnifiedStrip';
+    strip.style.cssText = 'position:relative;z-index:2050;margin:0 14px 8px;padding:10px 12px;background:#fff;border:1px solid #bfdbfe;border-radius:12px;box-shadow:0 8px 24px rgba(15,23,42,.10);font-size:12.5px;color:#0f172a;';
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;';
+    const title = document.createElement('b');
+    title.style.cssText = 'color:#1d4ed8;font-size:12px;';
+    title.textContent = `도로명주소 검색결과 (${items.length}건) — 항목을 누르면 지도 이동 및 관할센터를 조회합니다`;
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '닫기 ×';
+    closeBtn.style.cssText = 'border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;';
+    closeBtn.onclick = dismissStrip;
+    head.appendChild(title);
+    head.appendChild(closeBtn);
+    strip.appendChild(head);
 
-    const geo = await geocodeWithBackendOrKakao(targetAddr, it.bdNm || '');
-    if(geo){
-      placeMarkerOnMap(geo.lat, geo.lng, it.bdNm || targetAddr);
-      if(typeof window.findDongAndShow === 'function'){
-        try{ await window.findDongAndShow({ lat: geo.lat, lng: geo.lng }); return; }catch{}
-      }
-    }
-    window.toast?.('선택한 주소의 좌표를 찾지 못했습니다.');
-  }
-  function renderJusoCenteredPanel(items){
-    dismissStrip();
-    const top = items[0];
-    syncEchoFromJuso(top);
-
-    const srchPanel = document.getElementById('srchPanel');
-    if(!srchPanel) return;
-
-    const seen = new Set();
-    const uniq = [];
-    for(const it of items){
-      const key = `${it.roadAddr||''}|${it.jibunAddr||''}|${it.bdNm||''}`;
-      if(seen.has(key)) continue;
-      seen.add(key);
-      uniq.push(it);
-      if(uniq.length >= 6) break;
-    }
-
-    const listHtml = uniq.map((it, idx) => {
-      const road = it.roadAddr || it.jibunAddr || '';
-      const jibun = it.jibunAddr || '';
-      const bldg = it.bdNm ? `<span style="color:#1d4ed8;font-weight:700;margin-left:6px">${it.bdNm}</span>` : '';
-      const zip = it.zipNo ? `<span style="font-size:11px;color:#64748b">우편 ${it.zipNo}</span>` : '';
-      return `
-        <div style="display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid #f1f5f9;background:${idx===0?'#eff6ff':'#fff'}">
-          <button type="button" data-juso-pick="${idx}" style="flex:1;min-width:0;text-align:left;border:0;background:transparent;cursor:pointer;padding:0">
-            <div style="font-size:12.5px;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${road}${bldg}</div>
-            <div style="font-size:11px;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${jibun ? '지번 ' + jibun + ' · ' : ''}${zip}</div>
-          </button>
-          <button type="button" data-juso-fav="${idx}" style="flex-shrink:0;padding:4px 8px;border:1px solid #bfdbfe;background:#fff;color:#1d4ed8;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer">★ 추가</button>
-        </div>
-      `;
-    }).join('');
-
-    srchPanel.dataset.jusoActive = '1';
-    srchPanel.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #e2e8f0;background:#f8fafc">
-        <span style="font-size:12px;font-weight:700;color:#1d4ed8">juso.go.kr 검색 결과 (${uniq.length}건)</span>
-        <button type="button" id="jusoPanelClose" style="border:0;background:none;color:#475569;cursor:pointer;font-size:13px" title="닫기">✕</button>
-      </div>
-      <div style="max-height:300px;overflow-y:auto">${listHtml}</div>
-    `;
-    srchPanel.style.display = 'block';
-
-    srchPanel.querySelector('#jusoPanelClose')?.addEventListener('click', () => {
-      dismissStrip();
-      srchPanel.style.display = 'none';
-    });
-    srchPanel.querySelectorAll('[data-juso-pick]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const it = uniq[Number(btn.dataset.jusoPick)];
-        if(it) applyJusoItemToMap(it);
-      });
-    });
-    srchPanel.querySelectorAll('[data-juso-fav]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+    const listWrap = document.createElement('div');
+    listWrap.style.cssText = 'display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;';
+    items.forEach((it, idx) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;cursor:pointer;';
+      row.onmouseenter = () => row.style.background = '#eff6ff';
+      row.onmouseleave = () => row.style.background = '#f8fafc';
+      const left = document.createElement('div');
+      left.style.cssText = 'min-width:0;flex:1;';
+      const roadLine = document.createElement('div');
+      roadLine.style.cssText = 'font-weight:700;color:#0f172a;font-size:12.5px;';
+      roadLine.textContent = `${idx + 1}. ${it.roadAddr || ''}${it.zipNo ? ' (' + it.zipNo + ')' : ''}`;
+      const jibunLine = document.createElement('div');
+      jibunLine.style.cssText = 'color:#64748b;font-size:11px;margin-top:2px;';
+      jibunLine.textContent = `지번: ${it.jibunAddr || '-'}${it.bdNm ? ' · ' + it.bdNm : ''}`;
+      left.appendChild(roadLine);
+      left.appendChild(jibunLine);
+      const right = document.createElement('div');
+      right.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
+      const pickBtn = document.createElement('button');
+      pickBtn.type = 'button';
+      pickBtn.textContent = '지도·관할센터';
+      pickBtn.style.cssText = 'border:0;background:#2563eb;color:#fff;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;';
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.textContent = '복사';
+      copyBtn.style.cssText = 'border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;';
+      copyBtn.onclick = (e) => {
         e.stopPropagation();
-        const it = uniq[Number(btn.dataset.jusoFav)];
-        if(it) addJusoToFavorites(it);
-      });
+        navigator.clipboard?.writeText(it.roadAddr || it.jibunAddr || '');
+        window.toast?.('도로명주소를 복사했습니다.');
+      };
+      const selectItem = async (e) => {
+        e?.stopPropagation();
+        const inp = document.getElementById('addr');
+        if(inp) inp.value = it.roadAddr || q;
+        syncEchoFromJuso(it);
+        if(typeof window.revealMap === 'function') window.revealMap();
+        const geo = await geocodeWithBackendOrKakao(it.roadAddr || it.jibunAddr, it.bdNm || it.roadAddr);
+        if(geo){
+          placeJusoPin(geo.lat, geo.lng, it.bdNm || it.roadAddr);
+          if(typeof window.findDongAndShow === 'function'){
+            await window.findDongAndShow({ lat: geo.lat, lng: geo.lng });
+          }
+        } else {
+          window.toast?.('좌표 변환에 실패했습니다. 다른 후보를 선택해 보세요.');
+        }
+        dismissStrip();
+      };
+      pickBtn.onclick = selectItem;
+      row.onclick = selectItem;
+      right.appendChild(pickBtn);
+      right.appendChild(copyBtn);
+      row.appendChild(left);
+      row.appendChild(right);
+      listWrap.appendChild(row);
     });
+    strip.appendChild(listWrap);
+    topEl.insertAdjacentElement('afterend', strip);
   }
-  window.__syncJusoForQuery = async function(q, force){
-    if(suppressNextJuso){
-      suppressNextJuso = false;
-      return false;
-    }
+
+  window.__syncJusoForQuery = async function(q, openStrip){
+    if(suppressNextJuso){ suppressNextJuso = false; return false; }
     const clean = String(q || '').trim();
-    if(!clean) return false;
-    if(!force && clean === lastQuery && document.getElementById('srchPanel')?.style.display === 'block') return true;
-    lastQuery = clean;
+    if(!clean || clean.length < 2) return false;
     const items = await fetchJusoInfo(clean);
-    if(items && items.length){
-      renderJusoCenteredPanel(items);
+    if(!items || !items.length) return false;
+    lastQuery = clean;
+    if(openStrip){
+      renderJusoStrip(items, clean);
       return true;
     }
     return false;
   };
-  document.addEventListener('DOMContentLoaded', () => {
-    const inp = document.getElementById('addr');
-    if(inp){
-      inp.addEventListener('input', () => {
-        suppressNextJuso = false;
-        if(!inp.value.trim()){ dismissStrip(); const p = document.getElementById('srchPanel'); if(p) p.style.display = 'none'; }
-      });
-    }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const addrInput = document.getElementById('addr');
+    const searchBtn = document.getElementById('search');
+    addrInput?.addEventListener('input', () => {
+      const v = addrInput.value.trim();
+      if(!v || v !== lastQuery) dismissStrip();
+    });
+    searchBtn?.addEventListener('click', () => {
+      const v = (addrInput?.value || '').trim();
+      if(v && v === lastQuery) dismissStrip();
+    });
   });
 })();
 </script>
