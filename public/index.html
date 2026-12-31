@@ -313,7 +313,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   <div class="toast" id="toast"></div>
 
-  <!-- 계정관리 모달 (비밀번호 변경 / 계정 삭제) -->
+  <!-- 계정관리 모달 -->
   <div id="acctModalMask" class="modal-mask"></div>
   <div id="acctModal" class="modal">
     <h3><span>계정 관리</span><button id="acctModalClose" class="close-x">×</button></h3>
@@ -398,7 +398,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     <div class="field"><input id="fbAuthor" placeholder="작성자 (선택)"></div>
     <div class="field"><textarea id="fbContent" placeholder="개선 사항이나 오류를 5자 이상 적어주세요."></textarea></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <button id="fbAdminLink" type="button" class="mbtn" style="height:32px;font-size:12px;padding:0 10px;color:#2563eb;border-color:#bfdbfe;background:#eff6ff">관리자 건의함 조회·새로고침</button>
+      <button id="fbAdminLink" type="button" class="mbtn" style="height:32px;font-size:12px;padding:0 10px;color:#2563eb;border-color:#bfdbfe;background:#eff6ff;display:none">관리자 건의함 조회·새로고침</button>
       <button id="fbSubmitBtn" class="mbtn primary">보내기</button>
     </div>
     <div id="fbAdminView" style="display:none;max-height:320px;overflow-y:auto;border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px"></div>
@@ -413,8 +413,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 3. A4 인쇄: ★ 즐겨찾기 → QR 만들기 → A4 인쇄에서 이미지 삽입, QR 추가·삭제, 안내문 편집 후 인쇄할 수 있습니다.
 
 [데이터 출처]
-• 주소·좌표·관할 아파트: 카카오 로컬 API (실시간 조회 · DB 반영 시차 가능)
-• 행정동 경계: 브이월드·공공데이터포털 (센서스경계) 행정동경계 (확인 수정일: 2026-12-31)</div>
+- 주소·좌표·관할 아파트: 카카오 로컬 API (실시간 조회 · DB 반영 시차 가능)
+- 행정동 경계: 브이월드·공공데이터포털 (센서스경계) 행정동경계 (확인 수정일: 2026-12-31)</div>
     <div id="aboutModalImages" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
       <button id="guideOpenAdminBtn" class="mbtn" style="display:none;color:#2563eb;border-color:#bfdbfe;background:#eff6ff">안내 수정 (관리자)</button>
@@ -449,8 +449,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     </div>
   </div>
 
-
-  <!-- 공지 보기 모달 -->
+  <!-- 공지 보기 모달 (레거시 호환용) -->
   <div id="noticeModalMask" class="modal-mask"></div>
   <div id="noticeModal" class="modal wide">
     <h3><span id="noticeModalTitle">공지사항</span><button id="noticeModalClose" class="close-x">×</button></h3>
@@ -499,9 +498,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     toastEl.textContent = msg; toastEl.className = 'toast show';
     setTimeout(()=>{ toastEl.className = 'toast'; }, (sec || 2.3) * 1000);
   }
+  window.toast = toast;
+
   function escHtml(s){
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
+  window.escHtml = escHtml;
+
   function normalizeRoad(s){
     if(!s) return s;
     return s.replace(/(로)\s+(\d+)(\s*길)/g, '$1$2$3').replace(/(로)\s+(\d+)\s*$/g, '$1$2').replace(/\s+/g, ' ').trim();
@@ -601,7 +604,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const goa = document.getElementById('guideOpenAdminBtn'); if(goa) goa.style.display = isAdminMode ? 'inline-flex' : 'none';
     const isAdmNow = Boolean(isAdminMode && adminToken);
     const fbLink = document.getElementById('fbAdminLink'); if(fbLink) fbLink.style.display = isAdmNow ? 'inline-flex' : 'none';
-    const fbBox = document.getElementById('fbAdminBox'); if(fbBox && !isAdmNow){ fbBox.style.display = 'none'; fbBox.innerHTML = ''; }
+    const fbView = document.getElementById('fbAdminView'); if(fbView && !isAdmNow){ fbView.style.display = 'none'; fbView.innerHTML = ''; }
     const lbl = document.getElementById('favScopeLabel'); if(lbl) lbl.textContent = currentUser ? `${currentUser} 공용/개인 계정` : '로그인 필요';
   }
   function logoutUser(){
@@ -655,6 +658,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('wrap').style.display='block'; document.getElementById('welcome').style.display='none'; mapShown=true;
     setTimeout(()=>{ try{ map && map.relayout(); }catch{} }, 60);
   }
+  window.revealMap = revealMap;
+
   async function resolveNearestFallbackCenter(){
     try{
       const c=map?.getCenter();
@@ -691,8 +696,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       renderFavList(); syncFavOverlays();
     }catch{}
   }
+  window.loadFavorites = loadFavorites;
 
-  // 앱이 없어도 모바일 웹에서 바로 열리는 네이버지도 웹 검색 URL
   function buildQrDestUrl(item){
     const q = item.road_address || item.address || item.name || '';
     return `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
@@ -804,7 +809,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   .cell-tools button{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:10px;padding:2px 6px;border-radius:5px;cursor:pointer}
   .cell-tools button.del:hover{background:#fef2f2;color:#dc2626;border-color:#fecaca}
   @media print{
-    .toolbar,.cell-tools{display:none !important}
+    .toolbar,.cell-tools,.guide-block-tools{display:none !important}
     body{background:#fff}
     .sheet{margin:0;box-shadow:none;width:100%;min-height:auto;padding:0}
   }
@@ -959,7 +964,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     renderGuideBlocks();
     render();
   <\/script>
-
 </body></html>`);
     win.document.close();
   }
@@ -1477,7 +1481,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           const r=await fetch('/api/keyword?query='+encodeURIComponent(q)+'&size=15&all=true');
           list=await r.json();
         }
-        // 경계선(폴리곤)과 분리: 주소 문자열(시군구·동) 기준 필터링 + 중복 제거
         const dongNorm = String(area.dong||'').replace(/제(\d+)동/,'$1동').replace(/\s+/g,'');
         const dongBase = dongNorm.replace(/\d+동$/,'');
         const sgNorm = String(area.sigungu||'').replace(/\s+/g,'');
@@ -1494,9 +1497,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           seenApt.add(key);
           return true;
         });
-        // 자동 조회 원본 보관 (수정 모달에서 사용)
         window.__rawAutoApts = vApts.slice();
-        // 현재 로그인 계정의 개인 숨김·수정·수동 추가 아파트 적용
         let customList=[];
         if(currentUser){
           try{
@@ -1546,22 +1547,10 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
             return `<div class="apt-item" data-idx="${i}" style="display:flex;align-items:center;gap:2px;cursor:pointer;color:#2563eb;font-weight:600;padding:5px 0;border-bottom:1px solid #f1f5f9"><span>• ${escHtml(a.place_name)}</span>${badge}</div>`;
           }).join('');
           aptC.querySelectorAll('.apt-item').forEach(el=>el.addEventListener('click',(ev)=>{
-  if(ev.target.classList.contains('ca-del-btn') || ev.target.classList.contains('ca-edit-btn')) return;
-  const a=vApts[parseInt(el.dataset.idx,10)];
-  if(!a) return;
-  window.__openApt(a.place_name, parseFloat(a.y), parseFloat(a.x), a.road_address_name||'', a.address_name||'', a);
-}));
-          aptC.querySelectorAll('.ca-edit-btn').forEach(btn=>btn.addEventListener('click',(ev)=>{
-            ev.stopPropagation();
-            const target=vApts.find(x=>x.isCustom && x.id===btn.dataset.id);
-            if(target && typeof window.__openCustomAptModal==='function') window.__openCustomAptModal(target);
-          }));
-          aptC.querySelectorAll('.ca-del-btn').forEach(btn=>btn.addEventListener('click',async(ev)=>{
-            ev.stopPropagation();
-            if(!confirm('이 수동 추가 아파트를 삭제할까요?')) return;
-            const dr=await fetch('/api/custom-apartments/'+encodeURIComponent(btn.dataset.id)+'?ownerId='+encodeURIComponent(currentUser),{method:'DELETE'});
-            if(dr.ok){ toast('삭제되었습니다.'); if(typeof window.__reloadApartments==='function') window.__reloadApartments(); }
-            else toast('삭제 실패');
+            if(ev.target.classList.contains('ca-del-btn') || ev.target.classList.contains('ca-edit-btn')) return;
+            const a=vApts[parseInt(el.dataset.idx,10)];
+            if(!a) return;
+            window.__openApt(a.place_name, parseFloat(a.y), parseFloat(a.x), a.road_address_name||'', a.address_name||'', a);
           }));
         }
       }catch{ const aptC=document.getElementById('aptBody'); if(aptC) aptC.innerHTML='불러오기 실패'; }
@@ -1580,69 +1569,69 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     origCloseHover();
     clearAptPin();
   };
-window.__openApt = async function(name, lat, lng, road, addr, rawItem){
-  if(!map) return; closeHover();
-  let numLat = parseFloat(lat), numLng = parseFloat(lng);
-  let dispRoad = road || '', dispAddr = addr || '';
+  window.__openApt = async function(name, lat, lng, road, addr, rawItem){
+    if(!map) return; closeHover();
+    let numLat = parseFloat(lat), numLng = parseFloat(lng);
+    let dispRoad = road || '', dispAddr = addr || '';
 
-  if(!isFinite(numLat) || !isFinite(numLng)){
-    toast('좌표를 찾는 중입니다...');
-    try{
-      const a = window.__currentArea || {};
-      const qs = new URLSearchParams({
-        name: name || '',
-        sido: a.sido || '',
-        sigungu: a.sigungu || '',
-        dong: a.dong || '',
-        addr: dispRoad || dispAddr || ''
-      });
-      const r = await fetch('/api/apt-coord?' + qs.toString());
-      if(r.ok){
-        const j = await r.json();
-        if(isFinite(parseFloat(j.y)) && isFinite(parseFloat(j.x))){
-          numLat = parseFloat(j.y);
-          numLng = parseFloat(j.x);
-          dispRoad = dispRoad || j.road_address_name || '';
-          dispAddr = dispAddr || j.address_name || '';
-          if(rawItem){
-            rawItem.y = numLat; rawItem.x = numLng;
-            if(!rawItem.road_address_name && dispRoad) rawItem.road_address_name = dispRoad;
-            if(!rawItem.address_name && dispAddr) rawItem.address_name = dispAddr;
+    if(!isFinite(numLat) || !isFinite(numLng)){
+      toast('좌표를 찾는 중입니다...');
+      try{
+        const a = window.__currentArea || {};
+        const qs = new URLSearchParams({
+          name: name || '',
+          sido: a.sido || '',
+          sigungu: a.sigungu || '',
+          dong: a.dong || '',
+          addr: dispRoad || dispAddr || ''
+        });
+        const r = await fetch('/api/apt-coord?' + qs.toString());
+        if(r.ok){
+          const j = await r.json();
+          if(isFinite(parseFloat(j.y)) && isFinite(parseFloat(j.x))){
+            numLat = parseFloat(j.y);
+            numLng = parseFloat(j.x);
+            dispRoad = dispRoad || j.road_address_name || '';
+            dispAddr = dispAddr || j.address_name || '';
+            if(rawItem){
+              rawItem.y = numLat; rawItem.x = numLng;
+              if(!rawItem.road_address_name && dispRoad) rawItem.road_address_name = dispRoad;
+              if(!rawItem.address_name && dispAddr) rawItem.address_name = dispAddr;
+            }
           }
         }
-      }
-    }catch{}
-  }
+      }catch{}
+    }
 
-  if(!isFinite(numLat) || !isFinite(numLng)){
-    toast('좌표 정보를 찾지 못했습니다.');
-    return;
-  }
+    if(!isFinite(numLat) || !isFinite(numLng)){
+      toast('좌표 정보를 찾지 못했습니다.');
+      return;
+    }
 
-  const pos = new kakao.maps.LatLng(numLat, numLng);
-  const kUrl = kakaoRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
-  const nUrl = naverRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
-  const html = `<div style="max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="aptCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${dispRoad?`<div>도로명: ${escHtml(dispRoad)}</div>`:''}${dispAddr?`<div>지번: ${escHtml(dispAddr)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="aptSearchHere" class="iconbtn" style="color:#2563eb">여기로 검색</button></div></div>`;
-  clearAptPin();
-  aptMarker = new kakao.maps.Marker({position:pos, map, title:name||'', zIndex:9998});
-  if(typeof makePulseMarker==='function'){ aptPulseOverlay = makePulseMarker(numLat, numLng, name||'아파트'); aptPulseOverlay.setMap(map); }
-  hoverOverlay = new kakao.maps.CustomOverlay({position:pos, content:html, yAnchor:1.05, xAnchor:0.5, zIndex:10000});
-  hoverOverlay.setMap(map);
-  if(typeof revealMap==='function') revealMap();
-  try{ map.relayout(); }catch{}
-  map.setCenter(pos); map.setLevel(4);
-  setTimeout(()=>{ try{ map.relayout(); map.panTo(pos); }catch{} }, 120);
-  setTimeout(()=>{
-    document.getElementById('aptCardClose')?.addEventListener('click', closeHover);
-    document.getElementById('aptSearchHere')?.addEventListener('click', async()=>{
-      lastSearch = {lat:numLat, lng:numLng}; lastSearchLabel = name;
-      document.getElementById('echoRoad').textContent = dispRoad||'-';
-      document.getElementById('echoJibun').textContent = dispAddr||'-';
-      document.getElementById('searchEcho').style.display = 'flex';
-      await findDongAndShow(lastSearch);
-    });
-  }, 0);
-};
+    const pos = new kakao.maps.LatLng(numLat, numLng);
+    const kUrl = kakaoRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
+    const nUrl = naverRouteURL('car', lastSearch, {lat:numLat, lng:numLng}, lastSearchLabel||'출발지', name);
+    const html = `<div style="max-width:310px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="aptCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${dispRoad?`<div>도로명: ${escHtml(dispRoad)}</div>`:''}${dispAddr?`<div>지번: ${escHtml(dispAddr)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="aptSearchHere" class="iconbtn" style="color:#2563eb">여기로 검색</button></div></div>`;
+    clearAptPin();
+    aptMarker = new kakao.maps.Marker({position:pos, map, title:name||'', zIndex:9998});
+    if(typeof makePulseMarker==='function'){ aptPulseOverlay = makePulseMarker(numLat, numLng, name||'아파트'); aptPulseOverlay.setMap(map); }
+    hoverOverlay = new kakao.maps.CustomOverlay({position:pos, content:html, yAnchor:1.05, xAnchor:0.5, zIndex:10000});
+    hoverOverlay.setMap(map);
+    if(typeof revealMap==='function') revealMap();
+    try{ map.relayout(); }catch{}
+    map.setCenter(pos); map.setLevel(4);
+    setTimeout(()=>{ try{ map.relayout(); map.panTo(pos); }catch{} }, 120);
+    setTimeout(()=>{
+      document.getElementById('aptCardClose')?.addEventListener('click', closeHover);
+      document.getElementById('aptSearchHere')?.addEventListener('click', async()=>{
+        lastSearch = {lat:numLat, lng:numLng}; lastSearchLabel = name;
+        document.getElementById('echoRoad').textContent = dispRoad||'-';
+        document.getElementById('echoJibun').textContent = dispAddr||'-';
+        document.getElementById('searchEcho').style.display = 'flex';
+        await findDongAndShow(lastSearch);
+      });
+    }, 0);
+  };
 
   async function loadMyRestaurants(dong){
     const box=document.getElementById('restList'); if(!box) return;
@@ -1691,6 +1680,7 @@ window.__openApt = async function(name, lat, lng, road, addr, rawItem){
     if(!dong){ toast('행정동 판정 실패'); return; }
     await showInfoByDong({sido,sigungu,dong},start);
   }
+  window.findDongAndShow = findDongAndShow;
 
   const srchPanel=document.getElementById('srchPanel');
   function showCandidates(items,userLoc){
@@ -1831,13 +1821,26 @@ window.__openApt = async function(name, lat, lng, road, addr, rawItem){
     document.getElementById('registerStartBtn')?.addEventListener('click',()=>doAuth('register'));
     document.getElementById('loginPw')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doAuth('auto'); });
     document.getElementById('guestStartBtn')?.addEventListener('click',()=>{ revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); });
-    document.getElementById('userBtn')?.addEventListener('click',()=>{ restUnlocked=false; const rl=document.getElementById('restList'); if(rl) rl.innerHTML=''; document.getElementById('loginId').value=currentUser; document.getElementById('loginPw').value=''; document.getElementById('wrap').style.display='none'; document.getElementById('welcome').style.display='flex'; mapShown=false; });
+    document.getElementById('userBtn')?.addEventListener('click',()=>{
+      if(currentUser){
+        document.getElementById('acctModalMask').style.display='block';
+        document.getElementById('acctModal').style.display='block';
+      } else {
+        restUnlocked=false;
+        const rl=document.getElementById('restList'); if(rl) rl.innerHTML='';
+        document.getElementById('loginId').value=currentUser; document.getElementById('loginPw').value='';
+        document.getElementById('wrap').style.display='none'; document.getElementById('welcome').style.display='flex'; mapShown=false;
+      }
+    });
     document.getElementById('logoutBtn')?.addEventListener('click',logoutUser);
 
     // 계정관리 모달
     const acctMask=document.getElementById('acctModalMask'), acctModal=document.getElementById('acctModal');
     const closeAcct=()=>{ acctMask.style.display='none'; acctModal.style.display='none'; document.getElementById('acctCurPw').value=''; document.getElementById('acctNewPw').value=''; document.getElementById('acctDelPw').value=''; };
-    document.getElementById('acctManageBtn')?.addEventListener('click',()=>{ if(!currentUser) return; acctMask.style.display='block'; acctModal.style.display='block'; });
+    document.getElementById('openAcctFromLoginBtn')?.addEventListener('click',()=>{
+      if(!currentUser){ toast('먼저 로그인한 뒤 계정관리를 이용할 수 있습니다.'); return; }
+      acctMask.style.display='block'; acctModal.style.display='block';
+    });
     document.getElementById('acctModalClose')?.addEventListener('click',closeAcct); acctMask?.addEventListener('click',closeAcct);
     document.getElementById('acctTabPw')?.addEventListener('click',()=>{ document.getElementById('acctTabPw').classList.add('active'); document.getElementById('acctTabDel').classList.remove('active'); document.getElementById('acctPwPane').style.display='block'; document.getElementById('acctDelPane').style.display='none'; });
     document.getElementById('acctTabDel')?.addEventListener('click',()=>{ document.getElementById('acctTabDel').classList.add('active'); document.getElementById('acctTabPw').classList.remove('active'); document.getElementById('acctPwPane').style.display='none'; document.getElementById('acctDelPane').style.display='block'; });
@@ -1932,16 +1935,15 @@ window.__openApt = async function(name, lat, lng, road, addr, rawItem){
     document.getElementById('feedbackBtn')?.addEventListener('click',()=>{
       const isAdm = Boolean(isAdminMode && adminToken);
       const fbLink = document.getElementById('fbAdminLink');
-      const fbBox = document.getElementById('fbAdminBox');
+      const fbView = document.getElementById('fbAdminView');
       if(fbLink) fbLink.style.display = isAdm ? 'inline-flex' : 'none';
-      if(fbBox && !isAdm){ fbBox.style.display = 'none'; fbBox.innerHTML = ''; }
+      if(fbView && !isAdm){ fbView.style.display = 'none'; fbView.innerHTML = ''; }
       fbMask.style.display='block'; fbModal.style.display='block';
       if(isAdm){ loadFeedbackAdmin(); }
     });
     document.getElementById('fbCloseBtn')?.addEventListener('click',closeFb); fbMask?.addEventListener('click',closeFb);
     document.getElementById('fbAdminLink')?.addEventListener('click',loadFeedbackAdmin);
-    
-    // 공지/안내 리치 본문(텍스트 + 이미지) 직렬화/파싱 헬퍼
+
     const parseRichBody = (raw) => {
       const str = String(raw || '');
       try {
@@ -1991,29 +1993,12 @@ window.__openApt = async function(name, lat, lng, road, addr, rawItem){
       }));
     };
 
-    // 공지 보기 / 관리자 공지 편집
     const nMask=document.getElementById('noticeModalMask'), nModal=document.getElementById('noticeModal');
     const neMask=document.getElementById('noticeEditMask'), neModal=document.getElementById('noticeEditModal');
     let neImages = [];
     const rerenderNeImgs = () => renderEditImagePreviews('neImgPreview', neImages, rerenderNeImgs);
     const closeN=()=>{ nMask.style.display='none'; nModal.style.display='none'; };
     const closeNE=()=>{ neMask.style.display='none'; neModal.style.display='none'; };
-    const openNoticeView=async()=>{
-      try{
-        const r=await fetch('/api/notice'); const j=await r.json();
-        const nt=j.notice||{title:'공지사항',body:'등록된 공지가 없습니다.'};
-        const rich=parseRichBody(nt.body);
-        document.getElementById('noticeModalTitle').textContent=nt.title||'공지사항';
-        document.getElementById('noticeModalBody').textContent=rich.text||'등록된 공지가 없습니다.';
-        renderViewImages('noticeModalImages', rich.images);
-      }catch{
-        document.getElementById('noticeModalTitle').textContent='공지사항';
-        document.getElementById('noticeModalBody').textContent='공지 불러오기에 실패했습니다.';
-        renderViewImages('noticeModalImages', []);
-      }
-      const noa2=document.getElementById('noticeOpenAdminBtn'); if(noa2) noa2.style.display=isAdminMode?'inline-flex':'none';
-      nMask.style.display='block'; nModal.style.display='block';
-    };
     const openNoticeEditor=async()=>{
       if(!adminToken){
         const t=prompt('관리자 토큰을 입력하세요:');
@@ -2046,8 +2031,6 @@ window.__openApt = async function(name, lat, lng, road, addr, rawItem){
       const u = inp?.value.trim(); if (!u) return;
       neImages.push(u); inp.value = ''; rerenderNeImgs();
     });
-    // noticeBtn is handled by unified notice board (#nbModal)
-    document.getElementById('adminNoticeBtn')?.addEventListener('click',openNoticeEditor);
     document.getElementById('noticeOpenAdminBtn')?.addEventListener('click',openNoticeEditor);
     document.getElementById('noticeModalClose')?.addEventListener('click',closeN);
     document.getElementById('noticeCloseBtn2')?.addEventListener('click',closeN);
@@ -2068,7 +2051,6 @@ window.__openApt = async function(name, lat, lng, road, addr, rawItem){
       closeNE(); toast('공지가 저장되었습니다.');
     });
 
-    // 안내 보기(DB 연동) / 관리자 안내 편집
     const geMask=document.getElementById('guideEditMask'), geModal=document.getElementById('guideEditModal');
     let geImages = [];
     const rerenderGeImgs = () => renderEditImagePreviews('geImgPreview', geImages, rerenderGeImgs);
@@ -2178,7 +2160,7 @@ window.__openApt = async function(name, lat, lng, road, addr, rawItem){
 
   function bootMap(){
     map=new kakao.maps.Map(document.getElementById('map'),{center:new kakao.maps.LatLng(37.5665,126.9780),level:5});
-window.map = map;
+    window.map = map;
     map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.BOTTOMRIGHT);
     map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
     wireMapUI();
@@ -2192,345 +2174,330 @@ window.map = map;
   });
 })();
 
-  /* === 통합 공지·안내 게시판 (누구나 열람, 관리자만 작성/수정/삭제) === */
-  window.addEventListener('click', function(ev){
-    const btn = ev.target && ev.target.closest ? ev.target.closest('#noticeBtn') : null;
-    if(!btn) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    if(typeof window.__openNoticeBoard === 'function'){
-      window.__openNoticeBoard(false);
-    }
-  }, true);
-  (function initNoticeBoard(){
-    const CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
-    let allItems = [];
-    let curIdx = 0;
-    let editingId = null;
-    let edImages = [];
+/* === 통합 공지·안내 게시판 (누구나 열람, 관리자만 작성/수정/삭제) === */
+window.addEventListener('click', function(ev){
+  const btn = ev.target && ev.target.closest ? ev.target.closest('#noticeBtn') : null;
+  if(!btn) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if(typeof window.__openNoticeBoard === 'function'){
+    window.__openNoticeBoard(false);
+  }
+}, true);
+(function initNoticeBoard(){
+  const CATS = ['필독', '공지', '사용법', '업데이트', '데이터'];
+  let allItems = [];
+  let curIdx = 0;
+  let editingId = null;
+  let edImages = [];
 
-    function nbEsc(s){
-      if(typeof escHtml === 'function') return escHtml(s);
-      return String(s == null ? '' : s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
+  function nbEsc(s){
+    if(typeof window.escHtml === 'function') return window.escHtml(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
-    function readImageFileCompressed(file){
-      return new Promise((resolve, reject) => {
-        if(!file || !file.type || !file.type.startsWith('image/')) return reject(new Error('이미지 파일만 선택할 수 있습니다.'));
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const maxW = 1000;
-            let w = img.width, h = img.height;
-            if(w > maxW){ h = Math.round(h * (maxW / w)); w = maxW; }
-            const canvas = document.createElement('canvas');
-            canvas.width = w; canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-            let q = 0.78;
-            let dataUrl = canvas.toDataURL('image/jpeg', q);
-            while(dataUrl.length > 900000 && q > 0.35){
-              q -= 0.1;
-              dataUrl = canvas.toDataURL('image/jpeg', q);
-            }
-            resolve(dataUrl);
-          };
-          img.onerror = () => reject(new Error('이미지를 불러올 수 없습니다.'));
-          img.src = reader.result;
+  function readImageFileCompressed(file){
+    return new Promise((resolve, reject) => {
+      if(!file || !file.type || !file.type.startsWith('image/')) return reject(new Error('이미지 파일만 선택할 수 있습니다.'));
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1000;
+          let w = img.width, h = img.height;
+          if(w > maxW){ h = Math.round(h * (maxW / w)); w = maxW; }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          let q = 0.78;
+          let dataUrl = canvas.toDataURL('image/jpeg', q);
+          while(dataUrl.length > 900000 && q > 0.35){
+            q -= 0.1;
+            dataUrl = canvas.toDataURL('image/jpeg', q);
+          }
+          resolve(dataUrl);
         };
-        reader.onerror = () => reject(new Error('파일 읽기 실패'));
-        reader.readAsDataURL(file);
+        img.onerror = () => reject(new Error('이미지를 불러올 수 없습니다.'));
+        img.src = reader.result;
+      };
+      reader.onerror = () => reject(new Error('파일 읽기 실패'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function normalizeImages(item){
+    if(!item) return [];
+    if(Array.isArray(item.images)) return item.images.filter(Boolean);
+    if(typeof item.images_json === 'string' && item.images_json.trim()){
+      try{ const p = JSON.parse(item.images_json); if(Array.isArray(p)) return p.filter(Boolean); }catch{}
+    }
+    return [];
+  }
+
+  function ensureModal(){
+    let m = document.getElementById('nbModal');
+    if(m) return m;
+    const mask = document.createElement('div');
+    mask.id = 'nbMask';
+    mask.className = 'modal-mask';
+    mask.style.zIndex = '29500';
+    m = document.createElement('div');
+    m.id = 'nbModal';
+    m.className = 'modal wide';
+    m.style.cssText = 'z-index:29600;max-width:580px;max-height:86vh;overflow-y:auto';
+    m.innerHTML = `
+      <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px">
+        <span>공지·안내 게시판</span>
+        <button id="nbCloseBtn" type="button" class="close-x" aria-label="닫기">×</button>
+      </h3>
+      <div id="nbAdminBar" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
+        <button id="nbNewBtn" type="button" class="mbtn primary" style="height:30px;padding:0 10px;font-size:12px">새글 작성</button>
+        <button id="nbEditBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">수정</button>
+        <button id="nbDelBtn" type="button" class="mbtn danger" style="height:30px;padding:0 10px;font-size:12px">삭제</button>
+      </div>
+      <div id="nbEditor" style="display:none;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:12px;background:#f8fafc">
+        <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <select id="nbEdCat" style="width:128px;height:36px">
+            <option value="필독">[필독]</option>
+            <option value="공지">[공지]</option>
+            <option value="사용법">[사용법]</option>
+            <option value="업데이트">[업데이트]</option>
+            <option value="데이터">[데이터]</option>
+          </select>
+          <input id="nbEdTitle" type="text" placeholder="제목 입력" style="flex:1;min-width:180px;height:36px">
+        </div>
+        <textarea id="nbEdBody" placeholder="내용 입력" style="width:100%;height:130px;margin-bottom:8px"></textarea>
+        <div style="border:1px dashed #cbd5e1;border-radius:10px;padding:10px;background:#fff;margin-bottom:10px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+            <label class="mbtn" style="height:30px;padding:0 10px;font-size:12px;cursor:pointer">
+              이미지 업로드
+              <input id="nbImgFile" type="file" accept="image/*" multiple style="display:none">
+            </label>
+            <input id="nbImgUrl" type="text" placeholder="이미지 URL 직접 추가(선택)" style="flex:1;min-width:160px;height:30px;font-size:12px">
+            <button id="nbImgAddUrl" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">추가</button>
+          </div>
+          <div id="nbImgList" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:6px">
+          <button id="nbEdCancel" type="button" class="mbtn" style="height:32px;padding:0 12px;font-size:12px">취소</button>
+          <button id="nbEdSave" type="button" class="mbtn primary" style="height:32px;padding:0 14px;font-size:12px">저장</button>
+        </div>
+      </div>
+      <div id="nbView" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#fff;min-height:130px"></div>
+      <div id="nbNav" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <div style="display:flex;gap:6px;align-items:center">
+          <button id="nbPrevBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">← 이전글</button>
+          <span id="nbPageInfo" style="font-size:12px;color:#64748b">0 / 0</span>
+          <button id="nbNextBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">다음글 →</button>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;cursor:pointer">
+          <input type="checkbox" id="nbHideToday"> 오늘 하루 보지 않기
+        </label>
+      </div>
+    `;
+    document.body.appendChild(mask);
+    document.body.appendChild(m);
+
+    function renderEditorImages(){
+      const box = m.querySelector('#nbImgList');
+      if(!box) return;
+      if(!edImages.length){
+        box.innerHTML = '<span style="font-size:12px;color:#94a3b8">첨부된 이미지가 없습니다.</span>';
+        return;
+      }
+      box.innerHTML = edImages.map((src, i) => `
+        <div style="position:relative;width:88px;height:88px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc">
+          <img src="${nbEsc(src)}" alt="첨부 ${i+1}" style="width:100%;height:100%;object-fit:cover">
+          <button type="button" data-rm-img="${i}" title="삭제" style="position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;border-radius:999px;background:rgba(15,23,42,.75);color:#fff;font-size:12px;line-height:1;cursor:pointer">×</button>
+        </div>
+      `).join('');
+      box.querySelectorAll('[data-rm-img]').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.rmImg);
+          edImages.splice(idx, 1);
+          renderEditorImages();
+        };
       });
     }
 
-    function normalizeImages(item){
-      if(!item) return [];
-      if(Array.isArray(item.images)) return item.images.filter(Boolean);
-      if(typeof item.images_json === 'string' && item.images_json.trim()){
-        try{ const p = JSON.parse(item.images_json); if(Array.isArray(p)) return p.filter(Boolean); }catch{}
+    const close = () => {
+      if(m.querySelector('#nbHideToday')?.checked){
+        localStorage.setItem('dc_nb_hide_date', new Date().toISOString().slice(0, 10));
       }
-      return [];
-    }
+      mask.style.display = 'none';
+      m.style.display = 'none';
+      m.querySelector('#nbEditor').style.display = 'none';
+    };
+    m.querySelector('#nbCloseBtn').onclick = close;
+    mask.onclick = close;
+    m.querySelector('#nbPrevBtn').onclick = () => { if(curIdx > 0){ curIdx--; render(); } };
+    m.querySelector('#nbNextBtn').onclick = () => { if(curIdx < allItems.length - 1){ curIdx++; render(); } };
 
-    function ensureModal(){
-      let m = document.getElementById('nbModal');
-      if(m) return m;
-      const mask = document.createElement('div');
-      mask.id = 'nbMask';
-      mask.className = 'modal-mask';
-      mask.style.zIndex = '29500';
-      m = document.createElement('div');
-      m.id = 'nbModal';
-      m.className = 'modal wide';
-      m.style.cssText = 'z-index:29600;max-width:580px;max-height:86vh;overflow-y:auto';
-      m.innerHTML = `
-        <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px">
-          <span>공지·안내 게시판</span>
-          <button id="nbCloseBtn" type="button" class="close-x" aria-label="닫기">×</button>
-        </h3>
-        <div id="nbAdminBar" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
-          <button id="nbNewBtn" type="button" class="mbtn primary" style="height:30px;padding:0 10px;font-size:12px">새글 작성</button>
-          <button id="nbEditBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">수정</button>
-          <button id="nbDelBtn" type="button" class="mbtn danger" style="height:30px;padding:0 10px;font-size:12px">삭제</button>
-        </div>
-        <div id="nbEditor" style="display:none;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:12px;background:#f8fafc">
-          <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-            <select id="nbEdCat" style="width:128px;height:36px">
-              <option value="필독">[필독]</option>
-              <option value="공지">[공지]</option>
-              <option value="사용법">[사용법]</option>
-              <option value="업데이트">[업데이트]</option>
-              <option value="데이터">[데이터]</option>
-            </select>
-            <input id="nbEdTitle" type="text" placeholder="제목 입력" style="flex:1;min-width:180px;height:36px">
-          </div>
-          <textarea id="nbEdBody" placeholder="내용 입력" style="width:100%;height:130px;margin-bottom:8px"></textarea>
-          <div style="border:1px dashed #cbd5e1;border-radius:10px;padding:10px;background:#fff;margin-bottom:10px">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-              <label class="mbtn" style="height:30px;padding:0 10px;font-size:12px;cursor:pointer">
-                이미지 업로드
-                <input id="nbImgFile" type="file" accept="image/*" multiple style="display:none">
-              </label>
-              <input id="nbImgUrl" type="text" placeholder="이미지 URL 직접 추가(선택)" style="flex:1;min-width:160px;height:30px;font-size:12px">
-              <button id="nbImgAddUrl" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">추가</button>
-            </div>
-            <div id="nbImgList" style="display:flex;gap:8px;flex-wrap:wrap"></div>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:6px">
-            <button id="nbEdCancel" type="button" class="mbtn" style="height:32px;padding:0 12px;font-size:12px">취소</button>
-            <button id="nbEdSave" type="button" class="mbtn primary" style="height:32px;padding:0 14px;font-size:12px">저장</button>
-          </div>
-        </div>
-        <div id="nbView" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#fff;min-height:130px"></div>
-        <div id="nbNav" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <div style="display:flex;gap:6px;align-items:center">
-            <button id="nbPrevBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">← 이전글</button>
-            <span id="nbPageInfo" style="font-size:12px;color:#64748b">0 / 0</span>
-            <button id="nbNextBtn" type="button" class="mbtn" style="height:30px;padding:0 10px;font-size:12px">다음글 →</button>
-          </div>
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;cursor:pointer">
-            <input type="checkbox" id="nbHideToday"> 오늘 하루 보지 않기
-          </label>
-        </div>
-      `;
-      document.body.appendChild(mask);
-      document.body.appendChild(m);
-
-      function renderEditorImages(){
-        const box = m.querySelector('#nbImgList');
-        if(!box) return;
-        if(!edImages.length){
-          box.innerHTML = '<span style="font-size:12px;color:#94a3b8">첨부된 이미지가 없습니다.</span>';
-          return;
+    m.querySelector('#nbImgFile').onchange = async (e) => {
+      const files = Array.from(e.target.files || []);
+      for(const f of files){
+        try{
+          const dataUrl = await readImageFileCompressed(f);
+          edImages.push(dataUrl);
+        }catch(err){
+          window.toast?.(err.message || '이미지 처리 실패');
         }
-        box.innerHTML = edImages.map((src, i) => `
-          <div style="position:relative;width:88px;height:88px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc">
-            <img src="${nbEsc(src)}" alt="첨부 ${i+1}" style="width:100%;height:100%;object-fit:cover">
-            <button type="button" data-rm-img="${i}" title="삭제" style="position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;border-radius:999px;background:rgba(15,23,42,.75);color:#fff;font-size:12px;line-height:1;cursor:pointer">×</button>
-          </div>
-        `).join('');
-        box.querySelectorAll('[data-rm-img]').forEach(btn => {
-          btn.onclick = () => {
-            const idx = Number(btn.dataset.rmImg);
-            edImages.splice(idx, 1);
-            renderEditorImages();
-          };
-        });
       }
+      e.target.value = '';
+      renderEditorImages();
+    };
 
-      const close = () => {
-        if(m.querySelector('#nbHideToday')?.checked){
-          localStorage.setItem('dc_nb_hide_date', new Date().toISOString().slice(0, 10));
-        }
-        mask.style.display = 'none';
-        m.style.display = 'none';
-        m.querySelector('#nbEditor').style.display = 'none';
-      };
-      m.querySelector('#nbCloseBtn').onclick = close;
-      mask.onclick = close;
-      m.querySelector('#nbPrevBtn').onclick = () => { if(curIdx > 0){ curIdx--; render(); } };
-      m.querySelector('#nbNextBtn').onclick = () => { if(curIdx < allItems.length - 1){ curIdx++; render(); } };
+    m.querySelector('#nbImgAddUrl').onclick = () => {
+      const inp = m.querySelector('#nbImgUrl');
+      const u = (inp.value || '').trim();
+      if(!u) return;
+      edImages.push(u);
+      inp.value = '';
+      renderEditorImages();
+    };
 
-      m.querySelector('#nbImgFile').onchange = async (e) => {
-        const files = Array.from(e.target.files || []);
-        for(const f of files){
-          try{
-            const dataUrl = await readImageFileCompressed(f);
-            edImages.push(dataUrl);
-          }catch(err){
-            toast(err.message || '이미지 처리 실패');
-          }
-        }
-        e.target.value = '';
-        renderEditorImages();
-      };
-
-      m.querySelector('#nbImgAddUrl').onclick = () => {
-        const inp = m.querySelector('#nbImgUrl');
-        const u = (inp.value || '').trim();
-        if(!u) return;
-        edImages.push(u);
-        inp.value = '';
-        renderEditorImages();
-      };
-
-      m.querySelector('#nbNewBtn').onclick = () => {
-        editingId = null;
-        edImages = [];
-        m.querySelector('#nbEdCat').value = '공지';
-        m.querySelector('#nbEdTitle').value = '';
-        m.querySelector('#nbEdBody').value = '';
-        renderEditorImages();
-        m.querySelector('#nbEditor').style.display = 'block';
-      };
-      m.querySelector('#nbEditBtn').onclick = () => {
-        const it = allItems[curIdx]; if(!it) return;
-        editingId = it.id;
-        edImages = normalizeImages(it).slice();
-        m.querySelector('#nbEdCat').value = CATS.includes(it.category) ? it.category : '공지';
-        m.querySelector('#nbEdTitle').value = it.title || '';
-        m.querySelector('#nbEdBody').value = it.body || '';
-        renderEditorImages();
-        m.querySelector('#nbEditor').style.display = 'block';
-      };
-      m.querySelector('#nbEdCancel').onclick = () => { m.querySelector('#nbEditor').style.display = 'none'; };
-      m.querySelector('#nbEdSave').onclick = async () => {
-        const tok = (typeof adminToken !== 'undefined' && adminToken) || sessionStorage.getItem('dc_admin_token') || '';
-        if(!tok){ toast('관리자 토큰이 필요합니다.'); return; }
-        const category = m.querySelector('#nbEdCat').value;
-        const title = m.querySelector('#nbEdTitle').value.trim();
-        const body = m.querySelector('#nbEdBody').value.trim();
-        if(!title || !body){ toast('제목과 내용을 입력하세요.'); return; }
-        const url = editingId ? `/api/notices/${encodeURIComponent(editingId)}?token=${encodeURIComponent(tok)}` : `/api/notices?token=${encodeURIComponent(tok)}`;
-        const method = editingId ? 'PUT' : 'POST';
-        const r = await fetch(url, {
-          method,
-          headers: { 'Content-Type': 'application/json', 'x-admin-token': tok },
-          body: JSON.stringify({ category, title, body, images: edImages })
-        });
-        if(!r.ok){ toast('저장 실패 (' + r.status + ')'); return; }
-        toast('저장되었습니다.');
-        m.querySelector('#nbEditor').style.display = 'none';
-        await load(true);
-      };
-      m.querySelector('#nbDelBtn').onclick = async () => {
-        const it = allItems[curIdx];
-        const tok = (typeof adminToken !== 'undefined' && adminToken) || sessionStorage.getItem('dc_admin_token') || '';
-        if(!it || !tok) return;
-        if(!confirm(`[${it.category}] ${it.title} 글을 삭제할까요?`)) return;
-        const r = await fetch(`/api/notices/${encodeURIComponent(it.id)}?token=${encodeURIComponent(tok)}`, {
-          method: 'DELETE',
-          headers: { 'x-admin-token': tok }
-        });
-        if(!r.ok){ toast('삭제 실패 (' + r.status + ')'); return; }
-        toast('삭제되었습니다.');
-        await load(true);
-      };
-      return m;
-    }
-
-    function render(){
-      const m = ensureModal();
-      const adminBar = m.querySelector('#nbAdminBar');
-      const _admFlag = (typeof isAdminMode !== 'undefined' ? isAdminMode : (sessionStorage.getItem('dc_admin_mode') === '1'));
-      const _admTok = (typeof adminToken !== 'undefined' ? adminToken : (sessionStorage.getItem('dc_admin_token') || ''));
-      const isAdm = Boolean(_admFlag && _admTok);
-      adminBar.style.display = isAdm ? 'flex' : 'none';
-
-      if(curIdx >= allItems.length) curIdx = Math.max(0, allItems.length - 1);
-      const view = m.querySelector('#nbView');
-      const pageInfo = m.querySelector('#nbPageInfo');
-      if(!allItems.length){
-        view.innerHTML = '<div class="muted" style="padding:20px 0;text-align:center">등록된 글이 없습니다.</div>';
-        pageInfo.textContent = '0 / 0';
-        m.querySelector('#nbEditBtn').disabled = true;
-        m.querySelector('#nbDelBtn').disabled = true;
-        return;
-      }
+    m.querySelector('#nbNewBtn').onclick = () => {
+      editingId = null;
+      edImages = [];
+      m.querySelector('#nbEdCat').value = '공지';
+      m.querySelector('#nbEdTitle').value = '';
+      m.querySelector('#nbEdBody').value = '';
+      renderEditorImages();
+      m.querySelector('#nbEditor').style.display = 'block';
+    };
+    m.querySelector('#nbEditBtn').onclick = () => {
+      const it = allItems[curIdx]; if(!it) return;
+      editingId = it.id;
+      edImages = normalizeImages(it).slice();
+      m.querySelector('#nbEdCat').value = CATS.includes(it.category) ? it.category : '공지';
+      m.querySelector('#nbEdTitle').value = it.title || '';
+      m.querySelector('#nbEdBody').value = it.body || '';
+      renderEditorImages();
+      m.querySelector('#nbEditor').style.display = 'block';
+    };
+    m.querySelector('#nbEdCancel').onclick = () => { m.querySelector('#nbEditor').style.display = 'none'; };
+    m.querySelector('#nbEdSave').onclick = async () => {
+      const tok = sessionStorage.getItem('dc_admin_token') || '';
+      if(!tok){ window.toast?.('관리자 토큰이 필요합니다.'); return; }
+      const category = m.querySelector('#nbEdCat').value;
+      const title = m.querySelector('#nbEdTitle').value.trim();
+      const body = m.querySelector('#nbEdBody').value.trim();
+      if(!title || !body){ window.toast?.('제목과 내용을 입력하세요.'); return; }
+      const url = editingId ? `/api/notices/${encodeURIComponent(editingId)}?token=${encodeURIComponent(tok)}` : `/api/notices?token=${encodeURIComponent(tok)}`;
+      const method = editingId ? 'PUT' : 'POST';
+      const r = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': tok },
+        body: JSON.stringify({ category, title, body, images: edImages })
+      });
+      if(!r.ok){ window.toast?.('저장 실패 (' + r.status + ')'); return; }
+      window.toast?.('저장되었습니다.');
+      m.querySelector('#nbEditor').style.display = 'none';
+      await load(true);
+    };
+    m.querySelector('#nbDelBtn').onclick = async () => {
       const it = allItems[curIdx];
-      m.querySelector('#nbEditBtn').disabled = false;
-      m.querySelector('#nbDelBtn').disabled = false;
-      const dateStr = it.updatedAt ? String(it.updatedAt).slice(0, 10) : '';
-      const imgs = normalizeImages(it);
-      const imgsHtml = imgs.length
-        ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">${imgs.map(src => `<img src="${nbEsc(src)}" alt="공지 이미지" style="max-width:100%;border-radius:10px;border:1px solid #e2e8f0">`).join('')}</div>`
-        : '';
-      view.innerHTML = `
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
-          <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe">[${nbEsc(it.category||'공지')}]</span>
-          <b style="font-size:14.5px;color:#0f172a">${nbEsc(it.title||'')}</b>
-        </div>
-        <div style="font-size:11px;color:#64748b;margin-bottom:10px;border-bottom:1px solid #f1f5f9;padding-bottom:6px">${nbEsc(dateStr)}</div>
-        <div style="font-size:13px;line-height:1.65;color:#1e293b;white-space:pre-wrap;word-break:break-word">${nbEsc(it.body||'')}</div>
-        ${imgsHtml}
-      `;
-      pageInfo.textContent = `${curIdx + 1} / ${allItems.length}`;
-      m.querySelector('#nbPrevBtn').disabled = curIdx <= 0;
-      m.querySelector('#nbNextBtn').disabled = curIdx >= allItems.length - 1;
-    }
+      const tok = sessionStorage.getItem('dc_admin_token') || '';
+      if(!it || !tok) return;
+      if(!confirm(`[${it.category}] ${it.title} 글을 삭제할까요?`)) return;
+      const r = await fetch(`/api/notices/${encodeURIComponent(it.id)}?token=${encodeURIComponent(tok)}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-token': tok }
+      });
+      if(!r.ok){ window.toast?.('삭제 실패 (' + r.status + ')'); return; }
+      window.toast?.('삭제되었습니다.');
+      await load(true);
+    };
+    return m;
+  }
 
-    async function load(keepOpen){
-      try{
-        const r = await fetch('/api/notices');
-        if(r.ok){
-          const j = await r.json();
-          allItems = Array.isArray(j.items) ? j.items : [];
+  function render(){
+    const m = ensureModal();
+    const adminBar = m.querySelector('#nbAdminBar');
+    const isAdm = sessionStorage.getItem('dc_admin_mode') === '1' && Boolean(sessionStorage.getItem('dc_admin_token'));
+    adminBar.style.display = isAdm ? 'flex' : 'none';
+
+    if(curIdx >= allItems.length) curIdx = Math.max(0, allItems.length - 1);
+    const view = m.querySelector('#nbView');
+    const pageInfo = m.querySelector('#nbPageInfo');
+    if(!allItems.length){
+      view.innerHTML = '<div class="muted" style="padding:20px 0;text-align:center">등록된 글이 없습니다.</div>';
+      pageInfo.textContent = '0 / 0';
+      m.querySelector('#nbEditBtn').disabled = true;
+      m.querySelector('#nbDelBtn').disabled = true;
+      return;
+    }
+    const it = allItems[curIdx];
+    m.querySelector('#nbEditBtn').disabled = false;
+    m.querySelector('#nbDelBtn').disabled = false;
+    const dateStr = it.updatedAt ? String(it.updatedAt).slice(0, 10) : '';
+    const imgs = normalizeImages(it);
+    const imgsHtml = imgs.length
+      ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">${imgs.map(src => `<img src="${nbEsc(src)}" alt="공지 이미지" style="max-width:100%;border-radius:10px;border:1px solid #e2e8f0">`).join('')}</div>`
+      : '';
+    view.innerHTML = `
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
+        <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe">[${nbEsc(it.category||'공지')}]</span>
+        <b style="font-size:14.5px;color:#0f172a">${nbEsc(it.title||'')}</b>
+      </div>
+      <div style="font-size:11px;color:#64748b;margin-bottom:10px;border-bottom:1px solid #f1f5f9;padding-bottom:6px">${nbEsc(dateStr)}</div>
+      <div style="font-size:13px;line-height:1.65;color:#1e293b;white-space:pre-wrap;word-break:break-word">${nbEsc(it.body||'')}</div>
+      ${imgsHtml}
+    `;
+    pageInfo.textContent = `${curIdx + 1} / ${allItems.length}`;
+    m.querySelector('#nbPrevBtn').disabled = curIdx <= 0;
+    m.querySelector('#nbNextBtn').disabled = curIdx >= allItems.length - 1;
+  }
+
+  async function load(keepOpen){
+    try{
+      const r = await fetch('/api/notices');
+      if(r.ok){
+        const j = await r.json();
+        allItems = Array.isArray(j.items) ? j.items : [];
+      }
+    }catch{}
+    if(keepOpen) render();
+  }
+
+  window.__openNoticeBoard = async function(isAuto){
+    if(isAuto){
+      const today = new Date().toISOString().slice(0, 10);
+      if(localStorage.getItem('dc_nb_hide_date') === today) return;
+    }
+    await load(false);
+    const m = ensureModal();
+    const mask = document.getElementById('nbMask');
+    curIdx = 0;
+    render();
+    const legacyMask = document.getElementById('noticeModalMask');
+    const legacyModal = document.getElementById('noticeModal');
+    if(legacyMask) legacyMask.style.display = 'none';
+    if(legacyModal) legacyModal.style.display = 'none';
+    mask.style.cssText = 'display:block;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:29500;pointer-events:auto;';
+    m.style.cssText = 'display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(580px,92vw);max-height:86vh;overflow-y:auto;background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.28);z-index:29600;padding:20px;pointer-events:auto;';
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const wrapEl = document.getElementById('wrap');
+    if(wrapEl && window.MutationObserver){
+      let shownOnce = false;
+      const obs = new MutationObserver(() => {
+        if(!shownOnce && getComputedStyle(wrapEl).display !== 'none'){
+          shownOnce = true;
+          setTimeout(() => window.__openNoticeBoard(true), 450);
         }
-      }catch{}
-      if(keepOpen) render();
+      });
+      obs.observe(wrapEl, { attributes: true, attributeFilter: ['style', 'class'] });
     }
-
-    window.__openNoticeBoard = async function(isAuto){
-      if(isAuto){
-        const today = new Date().toISOString().slice(0, 10);
-        if(localStorage.getItem('dc_nb_hide_date') === today) return;
-      }
-      await load(false);
-      const m = ensureModal();
-      const mask = document.getElementById('nbMask');
-      curIdx = 0;
-      render();
-      const legacyMask = document.getElementById('noticeModalMask');
-      const legacyModal = document.getElementById('noticeModal');
-      if(legacyMask) legacyMask.style.display = 'none';
-      if(legacyModal) legacyModal.style.display = 'none';
-      mask.style.cssText = 'display:block;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:29500;pointer-events:auto;';
-      m.style.cssText = 'display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(580px,92vw);max-height:86vh;overflow-y:auto;background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.28);z-index:29600;padding:20px;pointer-events:auto;';
-    };
-
-    const bindNoticeBtnNow = () => {
-      const nbBtn = document.getElementById('noticeBtn');
-      if(nbBtn && !nbBtn.dataset.nbBound){
-        nbBtn.dataset.nbBound = '1';
-        nbBtn.addEventListener('click', (ev) => {
-          ev.preventDefault();
-          ev.stopImmediatePropagation();
-          window.__openNoticeBoard(false);
-        }, true);
-      }
-    };
-    bindNoticeBtnNow();
-    document.addEventListener('DOMContentLoaded', () => {
-      bindNoticeBtnNow();
-      const wrapEl = document.getElementById('wrap');
-      if(wrapEl && window.MutationObserver){
-        let shownOnce = false;
-        const obs = new MutationObserver(() => {
-          if(!shownOnce && getComputedStyle(wrapEl).display !== 'none'){
-            shownOnce = true;
-            setTimeout(() => window.__openNoticeBoard(true), 450);
-          }
-        });
-        obs.observe(wrapEl, { attributes: true, attributeFilter: ['style', 'class'] });
-      }
-    });
-  })();
+  });
+})();
 </script>
 
 <script>
@@ -2563,7 +2530,6 @@ window.map = map;
   async function geocodeWithBackendOrKakao(addrText, fallbackKeyword){
     const q = String(addrText || '').trim();
     if(!q) return null;
-    // 1) Kakao JS Geocoder
     try{
       if(window.kakao?.maps?.services?.Geocoder){
         const g = await new Promise((resolve) => {
@@ -2577,7 +2543,6 @@ window.map = map;
         if(g && !Number.isNaN(g.lat) && !Number.isNaN(g.lng)) return g;
       }
     }catch{}
-    // 2) Server proxy /api/addr fallback
     try{
       const r = await fetch('/api/addr?query=' + encodeURIComponent(q));
       if(r.ok){
@@ -2588,7 +2553,6 @@ window.map = map;
         }
       }
     }catch{}
-    // 3) Server proxy /api/keyword fallback
     const kw = String(fallbackKeyword || q).trim();
     if(kw){
       try{
@@ -2605,9 +2569,7 @@ window.map = map;
     return null;
   }
   function placeMarkerOnMap(lat, lng, title){
-    const targetMap = (window.map && typeof window.map.setCenter === 'function')
-      ? window.map
-      : ((typeof map !== 'undefined' && map && typeof map.setCenter === 'function') ? map : null);
+    const targetMap = (window.map && typeof window.map.setCenter === 'function') ? window.map : null;
     if(!targetMap || !window.kakao?.maps) return;
     const ll = new window.kakao.maps.LatLng(lat, lng);
     targetMap.setCenter(ll);
@@ -2618,9 +2580,9 @@ window.map = map;
     if(typeof window.revealMap === 'function') window.revealMap();
   }
   async function addJusoToFavorites(it){
-    const owner = (typeof currentUser !== 'undefined' && currentUser) || localStorage.getItem('dong_user') || '';
+    const owner = (localStorage.getItem('dc_user') || '').trim().toLowerCase();
     if(!owner){
-      if(typeof window.toast === 'function') window.toast('로그인 후 즐겨찾기에 추가할 수 있습니다.');
+      window.toast?.('로그인 후 즐겨찾기에 추가할 수 있습니다.');
       return;
     }
     const name = it.bdNm || it.roadAddr || it.jibunAddr || '선택 주소';
@@ -2641,19 +2603,19 @@ window.map = map;
         })
       });
       if(res.ok){
-        if(typeof window.toast === 'function') window.toast('즐겨찾기에 추가했습니다.');
-        if(typeof window.loadFavorites === 'function') window.loadFavorites();
+        window.toast?.('즐겨찾기에 추가했습니다.');
+        window.loadFavorites?.();
       } else {
-        if(typeof window.toast === 'function') window.toast('즐겨찾기 추가에 실패했습니다.');
+        window.toast?.('즐겨찾기 추가에 실패했습니다.');
       }
     }catch{
-      if(typeof window.toast === 'function') window.toast('즐겨찾기 요청 중 오류가 발생했습니다.');
+      window.toast?.('즐겨찾기 요청 중 오류가 발생했습니다.');
     }
   }
   async function applyJusoItemToMap(it){
     syncEchoFromJuso(it);
     const targetAddr = it.roadAddr || it.jibunAddr || '';
-    const inp = document.getElementById('addr') || document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
+    const inp = document.getElementById('addr');
     if(inp){
       inp.value = targetAddr;
       inp.dispatchEvent(new Event('change', { bubbles: true }));
@@ -2741,8 +2703,8 @@ window.map = map;
     if(items) renderJusoCenteredPanel(items);
   };
   document.addEventListener('DOMContentLoaded', () => {
-    const inp = document.getElementById('addr') || document.querySelector('#searchInput, #addrInput, input[placeholder*="주소"]');
-    const btn = document.getElementById('search') || document.querySelector('#searchBtn, #addrSearchBtn');
+    const inp = document.getElementById('addr');
+    const btn = document.getElementById('search');
     if(btn && inp){
       const triggerSync = () => {
         lastQuery = '';
@@ -2757,47 +2719,7 @@ window.map = map;
       });
     }
   });
-})();</script>
-
-
-<script>
-(function wireCompactToolbar(){
-  function openAcctModal(){
-    const mask = document.getElementById('acctModalMask');
-    const modal = document.getElementById('acctModal');
-    if(mask){ mask.classList.add('show'); mask.style.display = 'block'; }
-    if(modal){ modal.classList.add('show'); modal.style.display = 'block'; }
-  }
-  function closeAcctModal(){
-    const mask = document.getElementById('acctModalMask');
-    const modal = document.getElementById('acctModal');
-    if(mask){ mask.classList.remove('show'); mask.style.display = 'none'; }
-    if(modal){ modal.classList.remove('show'); modal.style.display = 'none'; }
-  }
-  document.addEventListener('DOMContentLoaded', () => {
-    const acctFromLogin = document.getElementById('openAcctFromLoginBtn');
-    if(acctFromLogin){
-      acctFromLogin.addEventListener('click', openAcctModal);
-    }
-    document.getElementById('acctModalClose')?.addEventListener('click', closeAcctModal);
-    document.getElementById('acctModalMask')?.addEventListener('click', closeAcctModal);
-
-    const userBtn = document.getElementById('userBtn');
-    if(userBtn){
-      userBtn.addEventListener('click', (e) => {
-        const logoutEl = document.getElementById('logoutBtn');
-        const loggedIn = (typeof currentUser !== 'undefined' && currentUser) ||
-          (logoutEl && getComputedStyle(logoutEl).display !== 'none');
-        if(loggedIn){
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          openAcctModal();
-        }
-      }, true);
-    }
-  });
 })();
 </script>
-
 </body>
 </html>
