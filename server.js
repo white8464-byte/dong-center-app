@@ -304,7 +304,10 @@ async function setSignupApprovalSetting(enabled, threshold = 100) {
     await sb.post(
       '/dc_app_settings',
       { key: 'signup_approval_required', value: next, updated_at: new Date().toISOString() },
-      { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }
+      {
+        params: { on_conflict: 'key' },
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }
+      }
     );
     return { signupApprovalRequired: next.enabled, approvalThreshold: next.threshold };
   }
@@ -533,7 +536,10 @@ app.put('/api/admin/settings/approval', async (req, res) => {
     const threshold = Number(req.body?.threshold) || 100;
     const settings = await setSignupApprovalSetting(enabled, threshold);
     res.json({ ok: true, settings });
-  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  } catch (e) {
+    const detail = e.response?.data?.message || e.response?.data?.details || e.message;
+    res.status(500).json({ ok: false, error: detail || 'approval_setting_save_failed' });
+  }
 });
 
 app.patch('/api/admin/users/:userId/status', async (req, res) => {

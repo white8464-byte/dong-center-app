@@ -227,3 +227,7 @@ grant select, insert, update, delete
 grant select, insert, update, delete
   on public.dc_favorites, public.dc_favorite_groups
   to service_role;
+
+grant select, insert, update, delete
+  on public.dc_app_settings
+  to service_role;
