@@ -670,7 +670,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(window.__pingTimer){ clearInterval(window.__pingTimer); window.__pingTimer=null; }
     if(_prevUser){ fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:_prevUser})}).catch(()=>{}); }
     currentUser=''; isAdminMode=false; adminToken=''; restUnlocked=false; checkedFavIds.clear(); clearFavOverlays(); updateFavPrintButton();
-    localStorage.removeItem('dc_user'); localStorage.removeItem('dc_auto_login');
+    localStorage.removeItem('dc_user'); localStorage.removeItem('dc_auto_login'); localStorage.removeItem('dc_session_token');
     sessionStorage.removeItem('dc_admin_mode'); sessionStorage.removeItem('dc_admin_token'); sessionStorage.removeItem('dc_admin_user_id'); sessionStorage.removeItem('dc_admin_standalone'); updateUserUI();
     const recoveryMask=document.getElementById('dcRecoveryCodeMask');
     const recoveryModal=document.getElementById('dcRecoveryCodeModal');
@@ -2293,6 +2293,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       }
       if(mode==='register') closeRegisterModal();
       currentUser=j.userId; restUnlocked=false; localStorage.setItem('dc_user',currentUser);
+      if(j.sessionToken) localStorage.setItem('dc_session_token', j.sessionToken);
       if(saveIdChk?.checked) localStorage.setItem('dc_saved_id', currentUser); else localStorage.removeItem('dc_saved_id');
       if(savePwChk?.checked){ localStorage.setItem('dc_save_pw','1'); localStorage.setItem('dc_saved_pw', btoa(unescape(encodeURIComponent(password)))); localStorage.setItem('dc_saved_cred', btoa(unescape(encodeURIComponent(password)))); }
       else{ localStorage.removeItem('dc_save_pw'); localStorage.removeItem('dc_saved_pw'); localStorage.removeItem('dc_saved_cred'); }

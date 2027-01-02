@@ -408,7 +408,7 @@
             </button>
           </div>
           <div class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
-            첨부파일은 <strong>이 브라우저(IndexedDB)</strong>에 안전하게 저장됩니다 · 메타데이터/자체매뉴얼은 자동 동기화(연결 시)
+            첨부파일은 계정별 서버 저장소에 저장됩니다 · 본인 자료는 본인만 수정할 수 있습니다
           </div>
         </div>
 
@@ -451,6 +451,10 @@
       <div id="manualListContainer"></div>
       <div id="manualEmptyState" class="hidden bg-white rounded-xl border border-borderc py-14 text-center text-sm text-slate-500">
         조건에 맞는 매뉴얼이 없습니다. 상단 버튼으로 새 매뉴얼을 업로드하거나 직접 작성해 보세요.
+      </div>
+      <div id="dgSharedManualsPanel" class="hidden bg-white rounded-xl border border-borderc p-4 shadow-sm">
+        <h3 class="font-bold text-navy text-sm">공유된 매뉴얼 · 읽기 전용</h3>
+        <div id="dgSharedManualsList" class="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
     </section>
 
@@ -738,6 +742,18 @@
           <label class="block font-semibold text-slate-700 mb-1">근거 / 출처</label>
           <input id="docFormSource" type="text" placeholder="예: 주민등록법 시행규칙" class="w-full px-3 py-2 rounded-lg border border-borderc" />
         </div>
+        <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
+          <div class="font-semibold text-slate-700">공개 범위 및 공동 편집 권한</div>
+          <div class="flex flex-wrap gap-3">
+            <label><input type="radio" name="docSharingVisibility" value="private" checked> 본인만</label>
+            <label><input type="radio" name="docSharingVisibility" value="shared"> 지정 ID</label>
+            <label><input type="radio" name="docSharingVisibility" value="public"> 전체 공개</label>
+          </div>
+          <input id="docSharingIds" type="text" placeholder="공유할 아이디 (쉼표 구분)" class="hidden w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white">
+          <label class="flex items-center gap-2">공유 권한
+            <select id="docSharingPermission" class="px-2 py-1 rounded border border-slate-300 bg-white"><option value="read">읽기 전용</option><option value="edit">공동 편집</option></select>
+          </label>
+        </div>
       </form>
       <div class="px-5 py-3.5 border-t border-borderc bg-slate-50 flex items-center justify-end gap-2">
         <button data-close="docModal" class="px-4 py-2 rounded-lg border border-borderc bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">취소</button>
@@ -785,6 +801,18 @@
         <div>
           <label class="block font-semibold text-slate-700 mb-1">주의사항 / 핵심 팁</label>
           <textarea id="purposeFormTip" rows="3" placeholder="민원인 안내 시 꼭 짚어줘야 할 사항" class="w-full px-3 py-2 rounded-lg border border-borderc"></textarea>
+        </div>
+        <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
+          <div class="font-semibold text-slate-700">공개 범위 및 공동 편집 권한</div>
+          <div class="flex flex-wrap gap-3">
+            <label><input type="radio" name="purposeSharingVisibility" value="private" checked> 본인만</label>
+            <label><input type="radio" name="purposeSharingVisibility" value="shared"> 지정 ID</label>
+            <label><input type="radio" name="purposeSharingVisibility" value="public"> 전체 공개</label>
+          </div>
+          <input id="purposeSharingIds" type="text" placeholder="공유할 아이디 (쉼표 구분)" class="hidden w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white">
+          <label class="flex items-center gap-2">공유 권한
+            <select id="purposeSharingPermission" class="px-2 py-1 rounded border border-slate-300 bg-white"><option value="read">읽기 전용</option><option value="edit">공동 편집</option></select>
+          </label>
         </div>
       </form>
       <div class="px-5 py-3.5 border-t border-borderc bg-slate-50 flex items-center justify-end gap-2">
@@ -938,6 +966,21 @@
             <label class="block font-semibold text-slate-700 mb-1">등록 / 버전 변경 사유 (이력 기록)</label>
             <input id="mFormVersionNote" type="text" placeholder="예: 2026.12 개정 내용 반영"
               class="w-full px-3 py-2 rounded-lg border border-borderc" />
+          </div>
+          <div id="dcManualVisWrap" class="sm:col-span-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
+            <div class="text-xs font-semibold text-slate-700">공개 범위 및 공동 편집 권한</div>
+            <div class="flex flex-wrap gap-3 text-xs">
+              <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="private" checked> 본인만</label>
+              <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="shared"> 지정 ID</label>
+              <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="public"> 전체 공개</label>
+            </div>
+            <input id="dcManualSharedIds" type="text" placeholder="공유할 아이디 (쉼표 구분)" class="hidden w-full px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white">
+            <label class="flex items-center gap-2 text-xs text-slate-600">공유 사용자 권한
+              <select id="dcManualPermission" class="px-2 py-1 rounded border border-slate-300 bg-white">
+                <option value="read">읽기 전용</option>
+                <option value="edit">공동 편집</option>
+              </select>
+            </label>
           </div>
         </div>
 
@@ -1648,6 +1691,10 @@
     let manualSort = 'pinned';
     let manualViewMode = 'card';
     let pendingUploadFile = null;
+    let sharedGuideManuals = [];
+    let sharedGuideDocs = [];
+    let sharedGuidePurposes = [];
+    let editingSharedGuideItem = null;
     let currentPreviewObjectUrl = null;
     let currentPreviewManualId = null;
 
@@ -1703,6 +1750,8 @@
 
     function logChange(action, target, summary) {
       state.changeLog.unshift({
+        id: 'chg_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
+        createdAt: new Date().toISOString(),
         ts: nowStr(),
         editor: getEditorName(),
         action,
@@ -1755,7 +1804,8 @@
       } catch (e) {
         console.warn('localStorage save failed', e);
       }
-      if (isCloudReady && sharedDocRef) {
+      const adminMode = sessionStorage.getItem('dc_admin_mode') === '1' && Boolean(sessionStorage.getItem('dc_admin_token'));
+      if (isCloudReady && sharedDocRef && adminMode) {
         setSaveStatus('saving', '클라우드 저장 중...');
         clearTimeout(saveTimer);
         saveTimer = setTimeout(async () => {
@@ -1796,6 +1846,10 @@
 
     async function initCloudSync() {
       try {
+        if (sessionStorage.getItem('dc_admin_mode') !== '1' || !sessionStorage.getItem('dc_admin_token')) {
+          setSaveStatus('local', '개인 초안 DB 저장');
+          return;
+        }
         if (typeof __firebase_config === 'undefined' || !__firebase_config) {
           setSaveStatus('local', '브라우저 저장(로컬)');
           return;
@@ -2087,9 +2141,12 @@
     }
 
     // ==================== 마스터 서류 추가/수정 모달 ====================
-    function openDocModal(docId = null) {
+    function openDocModal(docId = null, sharedItem = null) {
       const isEdit = !!docId;
-      const d = isEdit ? state.masterDocs.find(x => x.id === docId) : null;
+      const d = sharedItem || (isEdit ? state.masterDocs.find(x => x.id === docId) || sharedGuideDocs.find(x => x.id === docId) : null);
+      editingSharedGuideItem = d?.sharing?.ownerId && d.sharing.ownerId !== (localStorage.getItem('dc_user') || '').trim().toLowerCase()
+        ? { collection: 'masterDocs', ownerId: d.sharing.ownerId, id: d.id }
+        : null;
       document.getElementById('docModalTitle').textContent = isEdit ? '서류 정보 수정' : '새 서류 추가';
       document.getElementById('docFormId').value = d ? d.id : '';
       document.getElementById('docFormName').value = d ? d.name : '';
@@ -2117,6 +2174,7 @@
       document.getElementById('docFormNotes').value = d ? d.notes : '';
       document.getElementById('docFormTip').value = d ? d.tip : '';
       document.getElementById('docFormSource').value = d ? d.source : '';
+      setGuideShareForm('docSharing', d?.sharing);
 
       document.getElementById('docModal').classList.remove('hidden');
     }
@@ -2131,6 +2189,7 @@
         const v = document.getElementById(elId).value.trim();
         return v === '' ? null : Math.max(0, Number(v) || 0);
       };
+      const existing = state.masterDocs.find(item => item.id === id) || sharedGuideDocs.find(item => item.id === id);
       const payload = {
         id: id || ('d_' + Date.now().toString(36)),
         category: document.getElementById('docFormCategory').value,
@@ -2147,7 +2206,13 @@
         notes: document.getElementById('docFormNotes').value.trim(),
         tip: document.getElementById('docFormTip').value.trim(),
         source: document.getElementById('docFormSource').value.trim(),
+        sharing: getGuideShareForm('docSharing', existing?.sharing),
       };
+      if (editingSharedGuideItem) {
+        saveSharedGuideItem(payload);
+        document.getElementById('docModal').classList.add('hidden');
+        return;
+      }
       if (id) {
         const idx = state.masterDocs.findIndex(x => x.id === id);
         if (idx >= 0) {
@@ -2162,6 +2227,60 @@
       document.getElementById('docModal').classList.add('hidden');
       persistState();
       renderAll();
+    }
+
+    function setGuideShareForm(prefix, sharing) {
+      const visibility = ['private', 'shared', 'public'].includes(sharing?.visibility) ? sharing.visibility : 'private';
+      document.querySelectorAll(`input[name="${prefix}Visibility"]`).forEach(input => { input.checked = input.value === visibility; });
+      const ids = document.getElementById(prefix + 'Ids');
+      if (ids) {
+        ids.value = (sharing?.sharedWith || []).join(', ');
+        ids.classList.toggle('hidden', visibility !== 'shared');
+      }
+      const permission = document.getElementById(prefix + 'Permission');
+      if (permission) permission.value = sharing?.permission === 'edit' ? 'edit' : 'read';
+    }
+
+    function getGuideShareForm(prefix, existingSharing) {
+      const actorId = (localStorage.getItem('dc_user') || sessionStorage.getItem('dc_admin_user_id') || '').trim().toLowerCase();
+      const ownerId = existingSharing?.ownerId || actorId;
+      if (ownerId !== actorId) return existingSharing;
+      const visibility = document.querySelector(`input[name="${prefix}Visibility"]:checked`)?.value || 'private';
+      const ids = (document.getElementById(prefix + 'Ids')?.value || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
+      return {
+        ownerId,
+        visibility,
+        sharedWith: visibility === 'shared' ? Array.from(new Set(ids)).filter(id => id !== actorId) : [],
+        permission: document.getElementById(prefix + 'Permission')?.value === 'edit' ? 'edit' : 'read'
+      };
+    }
+
+    async function saveSharedGuideItem(item) {
+      const shared = editingSharedGuideItem;
+      if (!shared) return;
+      const actorId = (localStorage.getItem('dc_user') || sessionStorage.getItem('dc_admin_user_id') || '').trim().toLowerCase();
+      const headers = { 'Content-Type': 'application/json', 'x-user-id': actorId };
+      const adminToken = sessionStorage.getItem('dc_admin_token') || '';
+      if (adminToken) headers['x-admin-token'] = adminToken;
+      else if (localStorage.getItem('dc_session_token')) headers['x-user-token'] = localStorage.getItem('dc_session_token');
+      try {
+        const response = await fetch('/api/guide/shared/item/' + encodeURIComponent(shared.collection) + '/' + encodeURIComponent(shared.ownerId) + '/' + encodeURIComponent(shared.id), {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({ user_id: actorId, item })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) throw new Error(result.error || '공동 편집 저장 실패');
+        const list = shared.collection === 'masterDocs' ? sharedGuideDocs : sharedGuidePurposes;
+        const index = list.findIndex(value => value.id === shared.id && value.sharing?.ownerId === shared.ownerId);
+        if (index >= 0) list[index] = result.item;
+        renderSharedManuals();
+        showToast('공동 편집 내용을 저장했습니다.');
+      } catch (error) {
+        showToast(error.message || '공동 편집 저장 실패', 'error');
+      } finally {
+        editingSharedGuideItem = null;
+      }
     }
 
     function deleteMasterDoc(docId) {
@@ -2586,8 +2705,11 @@
     }
 
     // ==================== 목적 추가/수정/복제/삭제 ====================
-    function openPurposeModal(purposeId = null) {
-      const p = purposeId ? state.purposes.find(x => x.id === purposeId) : null;
+    function openPurposeModal(purposeId = null, sharedItem = null) {
+      const p = sharedItem || (purposeId ? state.purposes.find(x => x.id === purposeId) || sharedGuidePurposes.find(x => x.id === purposeId) : null);
+      editingSharedGuideItem = p?.sharing?.ownerId && p.sharing.ownerId !== (localStorage.getItem('dc_user') || '').trim().toLowerCase()
+        ? { collection: 'purposes', ownerId: p.sharing.ownerId, id: p.id }
+        : null;
       document.getElementById('purposeModalTitle').textContent = p ? '목적 정보 수정' : '새 목적 추가';
       document.getElementById('purposeFormId').value = p ? p.id : '';
       document.getElementById('purposeFormTitle').value = p ? p.title : '';
@@ -2595,6 +2717,7 @@
       document.getElementById('purposeFormTarget').value = p ? (p.target || '') : '';
       document.getElementById('purposeFormDeadline').value = p ? (p.deadline || '') : '';
       document.getElementById('purposeFormTip').value = p ? (p.tip || '') : '';
+      setGuideShareForm('purposeSharing', p?.sharing);
       document.getElementById('purposeModal').classList.remove('hidden');
     }
 
@@ -2602,13 +2725,21 @@
       const id = document.getElementById('purposeFormId').value;
       const title = document.getElementById('purposeFormTitle').value.trim();
       if (!title) { showToast('목적 제목을 입력해 주세요.', 'error'); return; }
+      const existing = state.purposes.find(x => x.id === id) || sharedGuidePurposes.find(x => x.id === id);
       const data = {
+        ...(existing || {}),
         category: document.getElementById('purposeFormCategory').value,
         title,
         target: document.getElementById('purposeFormTarget').value.trim(),
         deadline: document.getElementById('purposeFormDeadline').value.trim(),
         tip: document.getElementById('purposeFormTip').value.trim(),
+        sharing: getGuideShareForm('purposeSharing', existing?.sharing),
       };
+      if (editingSharedGuideItem) {
+        saveSharedGuideItem({ ...data, id });
+        document.getElementById('purposeModal').classList.add('hidden');
+        return;
+      }
       if (id) {
         const p = state.purposes.find(x => x.id === id);
         if (p) {
@@ -2616,7 +2747,8 @@
           logChange('수정', title, '목적 기본 정보 수정');
         }
       } else {
-        const newP = { id: 'p_' + Date.now().toString(36), ...data, items: [] };
+        const actorId = (localStorage.getItem('dc_user') || sessionStorage.getItem('dc_admin_user_id') || '').trim().toLowerCase();
+        const newP = { id: 'p_' + Date.now().toString(36), ...data, sharing: data.sharing || { ownerId: actorId, visibility: 'private', sharedWith: [], permission: 'read' }, items: [] };
         state.purposes.unshift(newP);
         selectedPurposeId = newP.id;
         logChange('추가', title, `새 목적 추가 (${data.category})`);
@@ -2877,6 +3009,7 @@
       if (list.length === 0) {
         container.innerHTML = '';
         empty.classList.remove('hidden');
+        renderSharedManuals();
         return;
       }
       empty.classList.add('hidden');
@@ -2974,7 +3107,69 @@
       container.querySelectorAll('[data-del-manual]').forEach(el => {
         el.onclick = () => deleteManual(el.dataset.delManual);
       });
+      renderSharedManuals();
     }
+
+    function renderSharedManuals() {
+      const panel = document.getElementById('dgSharedManualsPanel');
+      const box = document.getElementById('dgSharedManualsList');
+      if (!panel || !box) return;
+      const hasShared = sharedGuideManuals.length || sharedGuideDocs.length || sharedGuidePurposes.length;
+      panel.classList.toggle('hidden', !hasShared);
+      if (!hasShared) return;
+      const adminMode = sessionStorage.getItem('dc_admin_mode') === '1' && Boolean(sessionStorage.getItem('dc_admin_token'));
+      const manualsHtml = sharedGuideManuals.map((item, index) => `
+        <article class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <div class="text-[10px] font-semibold text-teal-accent">${item.sharing?.visibility === 'public' ? '전체 공개' : '지정 공유'} · ${item.sharing?.permission === 'edit' ? '공동 편집 가능' : '읽기 전용'}</div>
+          <h4 class="mt-1 text-sm font-bold text-navy">${esc(item.title || item.fileName || '매뉴얼')}</h4>
+          <p class="mt-1 text-[11px] text-slate-600">${esc(item.summary || item.fileName || '')}</p>
+          <div class="mt-2 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+            <span>작성자 ID: ${esc(item.sharing?.ownerId || item.ownerId || '-')}</span>
+            <div class="flex gap-1">
+              <button type="button" data-shared-preview="${index}" class="rounded border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-700">미리보기</button>
+              ${item.sharing?.permission === 'edit' && !adminMode ? `<button type="button" data-shared-edit="${index}" class="rounded border border-blue-200 bg-blue-50 px-2 py-1 font-semibold text-blue-700">공동 편집</button>` : ''}
+            </div>
+          </div>
+        </article>`).join('');
+      const docsHtml = sharedGuideDocs.map((item, index) => `
+        <details class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <summary class="cursor-pointer text-sm font-bold text-navy">${esc(item.name || '공유 발급서류')} <span class="text-[10px] font-medium text-teal-accent">· ${item.sharing?.visibility === 'public' ? '전체 공개' : '지정 공유'}</span></summary>
+          <pre class="mt-2 whitespace-pre-wrap break-words text-[10px] text-slate-600">${esc(JSON.stringify(item, null, 2))}</pre>
+          ${item.sharing?.permission === 'edit' && !adminMode ? `<button type="button" data-shared-doc-edit="${index}" class="mt-2 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700">공동 편집</button>` : '<div class="mt-2 text-[10px] text-slate-500">읽기 전용</div>'}
+        </details>`).join('');
+      const purposesHtml = sharedGuidePurposes.map((item, index) => `
+        <details class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <summary class="cursor-pointer text-sm font-bold text-navy">${esc(item.title || '공유 목적별 안내')} <span class="text-[10px] font-medium text-teal-accent">· ${item.sharing?.visibility === 'public' ? '전체 공개' : '지정 공유'}</span></summary>
+          <pre class="mt-2 whitespace-pre-wrap break-words text-[10px] text-slate-600">${esc(JSON.stringify(item, null, 2))}</pre>
+          ${item.sharing?.permission === 'edit' && !adminMode ? `<button type="button" data-shared-purpose-edit="${index}" class="mt-2 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700">공동 편집</button>` : '<div class="mt-2 text-[10px] text-slate-500">읽기 전용</div>'}
+        </details>`).join('');
+      box.innerHTML = (manualsHtml ? `<div class="col-span-full"><h4 class="mb-2 text-xs font-bold text-navy">공유 매뉴얼</h4><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${manualsHtml}</div></div>` : '') +
+        (docsHtml ? `<div class="col-span-full"><h4 class="mb-2 text-xs font-bold text-navy">공유 발급서류</h4><div class="grid sm:grid-cols-2 gap-3">${docsHtml}</div></div>` : '') +
+        (purposesHtml ? `<div class="col-span-full"><h4 class="mb-2 text-xs font-bold text-navy">공유 목적별 안내</h4><div class="grid sm:grid-cols-2 gap-3">${purposesHtml}</div></div>` : '');
+      box.querySelectorAll('[data-shared-preview]').forEach(button => {
+        const item = sharedGuideManuals[Number(button.dataset.sharedPreview)];
+        button.onclick = () => openManualPreview(item);
+      });
+      box.querySelectorAll('[data-shared-edit]').forEach(button => {
+        const item = sharedGuideManuals[Number(button.dataset.sharedEdit)];
+        button.onclick = () => openManualFormModal(item.type, item.id, null, item);
+      });
+      box.querySelectorAll('[data-shared-doc-edit]').forEach(button => {
+        const item = sharedGuideDocs[Number(button.dataset.sharedDocEdit)];
+        button.onclick = () => openDocModal(item.id, item);
+      });
+      box.querySelectorAll('[data-shared-purpose-edit]').forEach(button => {
+        const item = sharedGuidePurposes[Number(button.dataset.sharedPurposeEdit)];
+        button.onclick = () => openPurposeModal(item.id, item);
+      });
+    }
+
+    window.__setSharedGuideManuals = shared => {
+      sharedGuideManuals = Array.isArray(shared) ? shared : (Array.isArray(shared?.manuals) ? shared.manuals : []);
+      sharedGuideDocs = Array.isArray(shared?.masterDocs) ? shared.masterDocs : [];
+      sharedGuidePurposes = Array.isArray(shared?.purposes) ? shared.purposes : [];
+      renderSharedManuals();
+    };
 
     // 매뉴얼 모달 내 체크박스 선택 상태(검색 시에도 체크 유지)
     let mFormSelectedDocIds = new Set();
@@ -3093,7 +3288,7 @@
       updateCounts();
     }
 
-    function openManualFormModal(type = 'file', manualId = null, prelink = null) {
+    function openManualFormModal(type = 'file', manualId = null, prelink = null, sharedItem = null) {
       pendingUploadFile = null;
       document.getElementById('mFileInput').value = '';
       document.getElementById('mSelectedFileInfo').classList.add('hidden');
@@ -3104,7 +3299,7 @@
       const catSel = document.getElementById('mFormCategory');
       catSel.innerHTML = MANUAL_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
 
-      const existing = manualId ? (state.manuals || []).find(m => m.id === manualId) : null;
+      const existing = sharedItem || (manualId ? (state.manuals || []).find(m => m.id === manualId) || sharedGuideManuals.find(m => m.id === manualId) : null);
       const useType = existing ? existing.type : type;
 
       document.getElementById('manualFormModalTitle').textContent = existing ? '매뉴얼 수정 / 버전 업데이트' : '새 매뉴얼 등록';
@@ -3134,6 +3329,12 @@
       document.getElementById('mFormContent').value = existing ? (existing.content || '') : '';
       document.getElementById('mFormUrl').value = existing ? (existing.url || '') : '';
       document.getElementById('mFormVersionNote').value = '';
+      const currentSharing = existing?.sharing || {};
+      const visibility = ['private', 'shared', 'public'].includes(currentSharing.visibility) ? currentSharing.visibility : 'private';
+      document.querySelectorAll('input[name="dcManualVis"]').forEach(input => { input.checked = input.value === visibility; });
+      document.getElementById('dcManualSharedIds').value = (currentSharing.sharedWith || []).join(', ');
+      document.getElementById('dcManualSharedIds').classList.toggle('hidden', visibility !== 'shared');
+      document.getElementById('dcManualPermission').value = currentSharing.permission === 'edit' ? 'edit' : 'read';
 
       const initDocs = existing ? (existing.linkedDocIds || []) : (prelink?.docId ? [prelink.docId] : []);
       const initPurposes = existing ? (existing.linkedPurposeIds || []) : (prelink?.purposeId ? [prelink.purposeId] : []);
@@ -3148,7 +3349,7 @@
       const title = document.getElementById('mFormTitle').value.trim();
       if (!title) { showToast('매뉴얼 제목을 입력해 주세요.', 'error'); return; }
 
-      const existing = id ? (state.manuals || []).find(m => m.id === id) : null;
+      const existing = id ? (state.manuals || []).find(m => m.id === id) || sharedGuideManuals.find(m => m.id === id) : null;
       let cleanUrl = '';
       if (type === 'link') {
         cleanUrl = sanitizeHttpUrl(document.getElementById('mFormUrl').value);
@@ -3173,16 +3374,30 @@
       let fileName = existing ? (existing.fileName || '') : '';
       let fileSize = existing ? (existing.fileSize || 0) : 0;
       let fileType = existing ? (existing.fileType || '') : '';
+      let fileStorage = existing ? (existing.fileStorage || 'browser') : 'browser';
 
       if (type === 'file' && pendingUploadFile) {
         try {
+          const userId = (localStorage.getItem('dc_user') || sessionStorage.getItem('dc_admin_user_id') || '').trim().toLowerCase();
+          const ownerId = existing?.sharing?.ownerId || userId;
+          const adminToken = sessionStorage.getItem('dc_admin_token') || '';
+          const headers = { 'Content-Type': 'application/octet-stream', 'x-user-id': userId, 'x-file-type': pendingUploadFile.type || 'application/octet-stream' };
+          if (adminToken) headers['x-admin-token'] = adminToken;
+          else if (localStorage.getItem('dc_session_token')) headers['x-user-token'] = localStorage.getItem('dc_session_token');
+          const upload = await fetch('/api/guide/manual-file/' + encodeURIComponent(manualId) + '?user_id=' + encodeURIComponent(userId) + '&owner_id=' + encodeURIComponent(ownerId), {
+            method: 'PUT',
+            headers,
+            body: pendingUploadFile
+          });
+          const uploadResult = await upload.json().catch(() => ({}));
+          if (!upload.ok || !uploadResult.ok) throw new Error(uploadResult.error || '파일 서버 저장 실패');
           await idbPutFile(manualId, pendingUploadFile, { name: pendingUploadFile.name, type: pendingUploadFile.type, size: pendingUploadFile.size });
           fileName = pendingUploadFile.name;
           fileSize = pendingUploadFile.size;
           fileType = pendingUploadFile.type || 'application/octet-stream';
+          fileStorage = 'server';
         } catch (err) {
-          console.error(err);
-          showToast('파일 저장에 실패했습니다. 브라우저 저장 공간(IndexedDB)을 확인해 주세요.', 'error');
+          showToast('파일 저장 실패: ' + (err.message || '서버 저장 공간을 확인해 주세요.'), 'error');
           return;
         }
       }
@@ -3191,6 +3406,21 @@
       const versionNote = document.getElementById('mFormVersionNote').value.trim() || (existing ? '매뉴얼 내용 수정' : '최초 등록');
       const tags = document.getElementById('mFormTags').value.split(',').map(s => s.trim()).filter(Boolean);
       const ts = nowStr();
+      const actorId = (localStorage.getItem('dc_user') || sessionStorage.getItem('dc_admin_user_id') || '').trim().toLowerCase();
+      const existingOwnerId = existing?.sharing?.ownerId || actorId;
+      const canManageShare = existingOwnerId === actorId;
+      const shareVisibility = document.querySelector('input[name="dcManualVis"]:checked')?.value || 'private';
+      const shareWith = document.getElementById('dcManualSharedIds').value.split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
+      const sharing = canManageShare ? {
+        ownerId: existingOwnerId,
+        visibility: shareVisibility,
+        sharedWith: shareVisibility === 'shared' ? Array.from(new Set(shareWith)).filter(id => id !== actorId) : [],
+        permission: document.getElementById('dcManualPermission').value === 'edit' ? 'edit' : 'read'
+      } : existing.sharing;
+      if (existing && existingOwnerId !== actorId && sharing?.permission !== 'edit') {
+        showToast('읽기 전용 매뉴얼은 수정할 수 없습니다.', 'error');
+        return;
+      }
 
       const record = {
         id: manualId,
@@ -3210,6 +3440,8 @@
         fileName,
         fileSize,
         fileType,
+        fileStorage,
+        sharing,
         createdAt: existing ? (existing.createdAt || ts) : ts,
         updatedAt: ts,
         history: [
@@ -3219,9 +3451,27 @@
       };
 
       if (!Array.isArray(state.manuals)) state.manuals = [];
-      if (existing) {
+      if (existing && existing.sharing?.ownerId && existing.sharing.ownerId !== actorId) {
+        const adminToken = sessionStorage.getItem('dc_admin_token') || '';
+        const headers = { 'Content-Type': 'application/json', 'x-user-id': actorId };
+        if (adminToken) headers['x-admin-token'] = adminToken;
+        else if (localStorage.getItem('dc_session_token')) headers['x-user-token'] = localStorage.getItem('dc_session_token');
+        const response = await fetch('/api/guide/shared/manual/' + encodeURIComponent(existing.sharing.ownerId) + '/' + encodeURIComponent(existing.id), {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({ user_id: actorId, manual: record })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) {
+          showToast('공동 편집 저장 실패: ' + (result.error || '서버 오류'), 'error');
+          return;
+        }
+        const sharedIndex = sharedGuideManuals.findIndex(item => item.id === existing.id && item.sharing?.ownerId === existing.sharing.ownerId);
+        if (sharedIndex >= 0) sharedGuideManuals[sharedIndex] = result.manual;
+      } else if (existing) {
         const idx = state.manuals.findIndex(m => m.id === existing.id);
         if (idx >= 0) state.manuals[idx] = record;
+        else state.manuals.unshift(record);
         logChange('수정', title, `매뉴얼 수정 (${version} · ${versionNote})`);
       } else {
         state.manuals.unshift(record);
@@ -3237,7 +3487,22 @@
     function deleteManual(manualId) {
       const m = (state.manuals || []).find(x => x.id === manualId);
       if (!m) return;
-      openConfirm('매뉴얼 삭제', `"${m.title}" 매뉴얼을 삭제할까요?\n업로드된 파일이 있다면 이 브라우저 저장소에서도 함께 삭제됩니다.`, async () => {
+      openConfirm('매뉴얼 삭제', `"${m.title}" 매뉴얼을 삭제할까요?\n업로드된 파일과 저장 정보도 함께 삭제됩니다.`, async () => {
+        if (m.fileStorage === 'server') {
+          const userId = (localStorage.getItem('dc_user') || sessionStorage.getItem('dc_admin_user_id') || '').trim().toLowerCase();
+          const headers = { 'x-user-id': userId };
+          const adminToken = sessionStorage.getItem('dc_admin_token') || '';
+          if (adminToken) headers['x-admin-token'] = adminToken;
+          else if (localStorage.getItem('dc_session_token')) headers['x-user-token'] = localStorage.getItem('dc_session_token');
+          try {
+            const response = await fetch('/api/guide/manual-file/' + encodeURIComponent(m.sharing?.ownerId || userId) + '/' + encodeURIComponent(m.id) + '?user_id=' + encodeURIComponent(userId), { method: 'DELETE', headers });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.ok) throw new Error(result.error || '첨부 파일 삭제 실패');
+          } catch (error) {
+            showToast(error.message || '첨부 파일 삭제 실패', 'error');
+            return;
+          }
+        }
         if (m.type === 'file') await idbDeleteFile(m.id);
         state.manuals = (state.manuals || []).filter(x => x.id !== manualId);
         if (currentPreviewManualId === manualId) {
@@ -3258,9 +3523,14 @@
       currentPreviewManualId = null;
     }
 
-    async function openManualPreview(manualId) {
-      const m = (state.manuals || []).find(x => x.id === manualId);
+    async function openManualPreview(manualRef) {
+      const m = typeof manualRef === 'object'
+        ? manualRef
+        : (state.manuals || []).find(x => x.id === manualRef) || sharedGuideManuals.find(x => x.id === manualRef);
       if (!m) return;
+      const actorId = (localStorage.getItem('dc_user') || sessionStorage.getItem('dc_admin_user_id') || '').trim().toLowerCase();
+      const isAdminPreview = sessionStorage.getItem('dc_admin_mode') === '1' && Boolean(sessionStorage.getItem('dc_admin_token'));
+      const isSharedManual = Boolean(m.sharing?.ownerId && m.sharing.ownerId !== actorId) || isAdminPreview;
       revokePreviewObjectUrl();
       currentPreviewManualId = m.id;
 
@@ -3289,7 +3559,7 @@
           ${m.summary ? `<div class="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">${esc(m.summary)}</div>` : ''}
           <div class="p-4 sm:p-5 rounded-xl border border-slate-200 bg-white text-slate-800">${renderMarkdownSafe(m.content)}</div>
         `;
-        extraActionHtml = `
+        if (!isSharedManual) extraActionHtml = `
           <button type="button" id="mpExportMdBtn" class="px-2.5 py-1.5 rounded-lg border border-borderc bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold">.md 저장</button>
           <button type="button" id="mpExportTxtBtn" class="px-2.5 py-1.5 rounded-lg border border-borderc bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold">.txt 저장</button>
           <button type="button" id="mpExportHtmlBtn" class="px-2.5 py-1.5 rounded-lg border border-borderc bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold">HTML 저장</button>
@@ -3310,7 +3580,18 @@
         `;
       } else if (m.type === 'file') {
         try {
-          storedRecord = await idbGetFile(m.id);
+          if (m.fileStorage === 'server') {
+            const userId = actorId;
+            const adminToken = sessionStorage.getItem('dc_admin_token') || '';
+            const headers = { 'x-user-id': userId };
+            if (adminToken) headers['x-admin-token'] = adminToken;
+            else if (localStorage.getItem('dc_session_token')) headers['x-user-token'] = localStorage.getItem('dc_session_token');
+            const response = await fetch('/api/guide/manual-file/' + encodeURIComponent(m.sharing?.ownerId || userId) + '/' + encodeURIComponent(m.id) + '?user_id=' + encodeURIComponent(userId), { headers });
+            if (!response.ok) throw new Error('첨부 파일을 불러오지 못했습니다.');
+            storedRecord = { blob: await response.blob(), meta: { name: m.fileName, type: m.fileType, size: m.fileSize } };
+          } else {
+            storedRecord = await idbGetFile(m.id);
+          }
         } catch (e) {
           storedRecord = null;
         }
@@ -3319,7 +3600,7 @@
             <div class="p-6 rounded-xl border border-dashed border-amber-300 bg-amber-50 text-center space-y-2">
               <div class="font-bold text-amber-900">이 브라우저에서 첨부파일 원본을 찾을 수 없습니다.</div>
               <div class="text-slate-600">파일명: <strong>${esc(m.fileName || '-')}</strong> (${formatBytes(m.fileSize)})</div>
-              <div class="text-[11px] text-slate-500">업로드된 파일은 업로드한 브라우저의 IndexedDB에만 저장됩니다. 수정 버튼에서 파일을 다시 올려 주세요.</div>
+              <div class="text-[11px] text-slate-500">첨부 파일을 찾을 수 없습니다. 수정 버튼에서 파일을 다시 올려 주세요.</div>
             </div>
           `;
         } else {
@@ -3349,7 +3630,7 @@
               </div>
             `;
           }
-          extraActionHtml = `<button type="button" id="mpDownloadFileBtn" class="px-3 py-1.5 rounded-lg bg-teal-accent hover:bg-teal-700 text-white text-xs font-semibold">파일 다운로드</button>`;
+          if (!isSharedManual) extraActionHtml = `<button type="button" id="mpDownloadFileBtn" class="px-3 py-1.5 rounded-lg bg-teal-accent hover:bg-teal-700 text-white text-xs font-semibold">파일 다운로드</button>`;
         }
       }
 
@@ -3402,9 +3683,11 @@
           ${extraActionHtml}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" id="mpTogglePinBtn" class="px-2.5 py-1.5 rounded-lg border border-borderc bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold">${m.pinned ? '고정 해제' : '상단 고정'}</button>
-          <button type="button" id="mpEditBtn" class="px-2.5 py-1.5 rounded-lg bg-navy hover:bg-navy-dark text-white text-xs font-semibold">수정</button>
-          <button type="button" id="mpDelBtn" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-block text-xs font-semibold">삭제</button>
+          ${isSharedManual ? (m.sharing.permission === 'edit' ? '<button type="button" id="mpEditBtn" class="px-2.5 py-1.5 rounded-lg bg-navy hover:bg-navy-dark text-white text-xs font-semibold">공동 편집</button>' : '<span class="text-[11px] text-slate-500">읽기 전용</span>') : `
+            <button type="button" id="mpTogglePinBtn" class="px-2.5 py-1.5 rounded-lg border border-borderc bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold">${m.pinned ? '고정 해제' : '상단 고정'}</button>
+            <button type="button" id="mpEditBtn" class="px-2.5 py-1.5 rounded-lg bg-navy hover:bg-navy-dark text-white text-xs font-semibold">수정</button>
+            <button type="button" id="mpDelBtn" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-block text-xs font-semibold">삭제</button>
+          `}
         </div>
       `;
 
@@ -3441,18 +3724,18 @@
           `<div class="print-sheet"><h1 style="font-size:20px; font-weight:800; color:#1B365D; border-bottom:2px solid #1B365D; padding-bottom:8px; margin-bottom:8px;">${esc(m.title)}</h1><div style="font-size:11px; color:#64748B; margin-bottom:14px;">분류: ${esc(m.category)} · 버전: ${esc(m.version)} · 작성: ${esc(m.author)} · 수정일: ${esc(m.updatedAt)}</div><div style="font-size:12px; line-height:1.65;">${renderMarkdownSafe(m.content)}</div></div>`;
         window.print();
       };
-      document.getElementById('mpTogglePinBtn').onclick = () => {
+      document.getElementById('mpTogglePinBtn')?.addEventListener('click', () => {
         m.pinned = !m.pinned;
         persistState();
         renderManualsTab();
         openManualPreview(m.id);
-      };
-      document.getElementById('mpEditBtn').onclick = () => {
+      });
+      document.getElementById('mpEditBtn')?.addEventListener('click', () => {
         revokePreviewObjectUrl();
         document.getElementById('manualPreviewModal').classList.add('hidden');
-        openManualFormModal(m.type, m.id);
-      };
-      document.getElementById('mpDelBtn').onclick = () => deleteManual(m.id);
+        openManualFormModal(m.type, m.id, null, isSharedManual ? m : null);
+      });
+      document.getElementById('mpDelBtn')?.addEventListener('click', () => deleteManual(m.id));
     }
 
     // ==================== TAB 4 렌더링 (변경 이력) ====================
@@ -4165,10 +4448,16 @@
     document.getElementById('autoSyncToggle').onchange = e => { state.settings.autoSyncFees = e.target.checked; persistState(true); };
     document.getElementById('addMasterDocBtn').onclick = () => openDocModal(null);
     document.getElementById('saveDocBtn').onclick = saveDocFromModal;
+    document.querySelectorAll('input[name="docSharingVisibility"]').forEach(input => {
+      input.addEventListener('change', () => document.getElementById('docSharingIds').classList.toggle('hidden', input.value !== 'shared'));
+    });
 
     document.getElementById('purposeSearch').oninput = e => { purposeSearchTerm = e.target.value; renderPurposeTab(); };
     document.getElementById('addPurposeBtn').onclick = () => openPurposeModal(null);
     document.getElementById('savePurposeBtn').onclick = savePurposeFromModal;
+    document.querySelectorAll('input[name="purposeSharingVisibility"]').forEach(input => {
+      input.addEventListener('change', () => document.getElementById('purposeSharingIds').classList.toggle('hidden', input.value !== 'shared'));
+    });
     document.getElementById('printAllPurposesBtn').onclick = () => openPrintModal('all');
     document.getElementById('exportAllPurposesCsvBtn').onclick = exportAllPurposesCSV;
     bindPrintModalEvents();
@@ -4236,6 +4525,9 @@
     const editorInput = document.getElementById('editorNameInput');
     editorInput.value = localStorage.getItem(EDITOR_KEY) || '';
     editorInput.onchange = () => localStorage.setItem(EDITOR_KEY, editorInput.value.trim());
+    document.querySelectorAll('input[name="dcManualVis"]').forEach(input => {
+      input.addEventListener('change', () => document.getElementById('dcManualSharedIds').classList.toggle('hidden', input.value !== 'shared'));
+    });
 
     // 유틸리티 드롭다운
     const utilBtn = document.getElementById('utilMenuBtn');
@@ -4481,6 +4773,7 @@
         var h = { 'Content-Type': 'application/json' };
         if (creds.adminToken) h['x-admin-token'] = creds.adminToken;
         if (creds.userId) h['x-user-id'] = creds.userId;
+        if (!creds.adminToken && localStorage.getItem('dc_session_token')) h['x-user-token'] = localStorage.getItem('dc_session_token');
         return h;
       }
 
@@ -4604,12 +4897,11 @@
           }
           html += '</div>';
 
-          if (creds.isAdmin) {
-            html += '<b style="display:block;margin-bottom:6px;color:#0f172a;">변경 이력 (' + history.length + '건 · 관리자 전용)</b>';
-            if (!history.length) {
-              html += '<div style="color:#64748b;padding:12px 0;text-align:center;">아직 기록된 변경 이력이 없습니다.</div>';
-            } else {
-            html += '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+          html += '<b style="display:block;margin-bottom:6px;color:#0f172a;">' + (creds.isAdmin ? '전체 변경 이력' : '내 변경 이력') + ' (' + history.length + '건)</b>';
+          if (!history.length) {
+            html += '<div style="color:#64748b;padding:12px 0;text-align:center;">아직 기록된 변경 이력이 없습니다.</div>';
+          } else {
+            html += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px;">' +
               '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:7px;border-bottom:1px solid #cbd5e1;">일시</th><th style="padding:7px;border-bottom:1px solid #cbd5e1;">구분</th><th style="padding:7px;border-bottom:1px solid #cbd5e1;">내용</th></tr></thead><tbody>';
             history.forEach(function (it) {
               var d = new Date(it.created_at);
@@ -4620,10 +4912,120 @@
                 '<td style="padding:7px;border-bottom:1px solid #e2e8f0;">' + safeText(it.summary) + '</td>' +
               '</tr>';
             });
-            html += '</tbody></table>';
-            }
+            html += '</tbody></table></div>';
+          }
+          if (creds.isAdmin) {
+            html += '<section style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;">' +
+              '<b style="display:block;margin-bottom:8px;color:#0f172a;">아이디별 수정 내용 확인 · 관리자 읽기 전용</b>' +
+              '<input id="dgAdminGuideSearch" type="search" placeholder="수정한 아이디 검색" style="width:100%;height:34px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;">' +
+              '<div id="dgAdminGuideUsers" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>' +
+              '<div id="dgAdminGuideDetail" style="margin-top:10px;"></div>' +
+              '</section>';
           }
           body.innerHTML = html;
+
+          if (creds.isAdmin) {
+            fetch('/api/admin/guide/overview', { headers: buildHeaders(creds) })
+              .then(function (r) { return r.json(); })
+              .then(function (overview) {
+                if (!overview.ok) throw new Error(overview.error || '사용자 변경 내용을 불러오지 못했습니다.');
+                var users = Array.isArray(overview.users) ? overview.users : [];
+                var search = body.querySelector('#dgAdminGuideSearch');
+                var userBox = body.querySelector('#dgAdminGuideUsers');
+                var detail = body.querySelector('#dgAdminGuideDetail');
+                function renderUsers() {
+                  var query = (search.value || '').trim().toLowerCase();
+                  var matches = users.filter(function (item) { return !query || String(item.user_id || '').toLowerCase().includes(query); }).slice(0, 30);
+                  userBox.innerHTML = matches.length ? matches.map(function (item) {
+                    return '<button type="button" data-guide-user="' + safeText(item.user_id) + '" style="padding:5px 9px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;cursor:pointer;font-size:11px;">' + safeText(item.user_id) + '</button>';
+                  }).join('') : '<span style="font-size:11px;color:#64748b;">검색 결과가 없습니다.</span>';
+                  userBox.querySelectorAll('[data-guide-user]').forEach(function (button) {
+                    button.addEventListener('click', function () { loadUserDetail(button.getAttribute('data-guide-user')); });
+                  });
+                }
+                function loadUserDetail(userId) {
+                  detail.innerHTML = '<div style="padding:10px;color:#64748b;">불러오는 중...</div>';
+                  Promise.all([
+                    fetch('/api/guide/user?user_id=' + encodeURIComponent(userId), { headers: buildHeaders(creds) }).then(function (r) { return r.json(); }),
+                    fetch('/api/guide/history?filter_user=' + encodeURIComponent(userId), { headers: buildHeaders(creds) }).then(function (r) { return r.json(); })
+                  ]).then(function (rows) {
+                    if (!rows[0].ok) throw new Error(rows[0].error || '사용자 데이터를 불러오지 못했습니다.');
+                    var data = rows[0].data || {};
+                    function records(label, values, getTitle, kind) {
+                      if (!Array.isArray(values) || !values.length) return '';
+                      return '<h4 style="margin:12px 0 5px;color:#0f172a;font-size:12px;">' + label + ' (' + values.length + ')</h4>' +
+                        values.map(function (item, index) {
+                          var text = JSON.stringify(item, function (key, value) {
+                            return /fileData|password|token/i.test(key) ? undefined : value;
+                          }, 2);
+                          var actions = kind === 'manual'
+                            ? (item.type === 'file' && item.fileStorage === 'server' ? '<button type="button" data-guide-file="' + index + '" style="margin:6px 6px 0 0;padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:10px;cursor:pointer;">첨부 미리보기</button>' : '') +
+                              '<button type="button" data-guide-publish="' + index + '" style="margin:6px 0 0;padding:4px 8px;border:1px solid #bbf7d0;border-radius:6px;background:#f0fdf4;color:#166534;font-size:10px;cursor:pointer;">' + (item.sharing?.visibility === 'public' ? '공개 해제' : '전체 공개 승인') + '</button>'
+                            : '';
+                          return '<details style="margin:5px 0;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;background:#fff;"><summary style="cursor:pointer;font-weight:700;">' + safeText(getTitle(item)) + '</summary>' + actions + '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;color:#475569;margin:8px 0 0;">' + safeText(text) + '</pre></details>';
+                        }).join('');
+                    }
+                    var manuals = records('매뉴얼', data.manuals, function (item) { return item.title || item.fileName || item.id || '매뉴얼'; }, 'manual');
+                    var docs = records('발급서류', data.masterDocs, function (item) { return item.name || item.title || item.id || '서류'; });
+                    var purposes = records('목적별 안내', data.purposes, function (item) { return item.title || item.id || '목적'; });
+                    var userHistory = (rows[1] && rows[1].items || []).map(function (item) {
+                      return '<div style="padding:7px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;"><b>' + safeText(item.action) + '</b> · ' + safeText(item.summary) + '<div style="color:#64748b;margin-top:2px;">' + safeText(new Date(item.created_at).toLocaleString('ko-KR')) + '</div></div>';
+                    }).join('');
+                    detail.innerHTML = '<div style="padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;"><b>' + safeText(userId) + ' · 현재 저장 내용</b>' +
+                      (manuals || '<div style="font-size:11px;color:#64748b;margin-top:8px;">매뉴얼이 없습니다.</div>') + docs + purposes +
+                      '<h4 style="margin:14px 0 5px;color:#0f172a;font-size:12px;">변경 이력 (' + (rows[1]?.items?.length || 0) + ')</h4>' +
+                      (userHistory || '<div style="font-size:11px;color:#64748b;">이력이 없습니다.</div>') +
+                      '<div id="dgAdminGuideFilePreview" style="margin-top:8px;"></div></div>';
+                    detail.querySelectorAll('[data-guide-publish]').forEach(function (button) {
+                      button.addEventListener('click', function () {
+                        var item = data.manuals[Number(button.dataset.guidePublish)];
+                        var nextVisibility = item.sharing?.visibility === 'public' ? 'private' : 'public';
+                        fetch('/api/admin/guide/manuals/' + encodeURIComponent(userId) + '/' + encodeURIComponent(item.id) + '/sharing', {
+                          method: 'PATCH',
+                          headers: Object.assign(buildHeaders(creds), { 'Content-Type': 'application/json' }),
+                          body: JSON.stringify({ visibility: nextVisibility })
+                        }).then(function (r) { return r.json(); }).then(function (result) {
+                          if (!result.ok) throw new Error(result.error || '공개 상태 변경 실패');
+                          item.sharing = result.manual.sharing;
+                          button.textContent = nextVisibility === 'public' ? '공개 해제' : '전체 공개 승인';
+                          showToast(nextVisibility === 'public' ? '매뉴얼을 전체 공개했습니다.' : '매뉴얼 공개를 해제했습니다.', false);
+                        }).catch(function (error) { alert(error.message || '공개 상태 변경 실패'); });
+                      });
+                    });
+                    detail.querySelectorAll('[data-guide-file]').forEach(function (button) {
+                      button.addEventListener('click', function () {
+                        var item = data.manuals[Number(button.dataset.guideFile)];
+                        var preview = detail.querySelector('#dgAdminGuideFilePreview');
+                        var headers = buildHeaders(creds);
+                        fetch('/api/guide/manual-file/' + encodeURIComponent(userId) + '/' + encodeURIComponent(item.id) + '?user_id=' + encodeURIComponent(creds.userId), { headers: headers })
+                          .then(function (r) { if (!r.ok) throw new Error('첨부 파일 미리보기에 실패했습니다.'); return r.blob(); })
+                          .then(function (blob) {
+                            if (window.__dgAdminPreviewUrl) URL.revokeObjectURL(window.__dgAdminPreviewUrl);
+                            window.__dgAdminPreviewUrl = URL.createObjectURL(blob);
+                            var lower = String(item.fileName || '').toLowerCase();
+                            if (blob.type.startsWith('image/')) {
+                              preview.innerHTML = '<img alt="매뉴얼 첨부 미리보기" style="max-width:100%;max-height:55vh;border:1px solid #cbd5e1;border-radius:8px;" src="' + window.__dgAdminPreviewUrl + '">';
+                            } else if (blob.type.includes('pdf') || lower.endsWith('.pdf')) {
+                              preview.innerHTML = '<iframe title="매뉴얼 첨부 미리보기" sandbox="" style="width:100%;height:55vh;border:1px solid #cbd5e1;border-radius:8px;" src="' + window.__dgAdminPreviewUrl + '#toolbar=0"></iframe>';
+                            } else if (blob.type.startsWith('text/') || /\.(txt|md|csv)$/.test(lower)) {
+                              blob.text().then(function (text) { preview.innerHTML = '<pre style="white-space:pre-wrap;max-height:55vh;overflow:auto;padding:10px;border:1px solid #cbd5e1;border-radius:8px;">' + safeText(text) + '</pre>'; });
+                            } else {
+                              preview.textContent = '미리보기를 지원하지 않는 파일입니다. 파일명: ' + item.fileName;
+                            }
+                          }).catch(function (error) { preview.textContent = error.message || '미리보기 실패'; });
+                      });
+                    });
+                  }).catch(function (error) {
+                    detail.innerHTML = '<div style="padding:10px;color:#b91c1c;">' + safeText(error.message || '조회 실패') + '</div>';
+                  });
+                }
+                search.addEventListener('input', renderUsers);
+                renderUsers();
+              })
+              .catch(function (error) {
+                body.querySelector('#dgAdminGuideDetail').textContent = error.message || '사용자 변경 내용을 불러오지 못했습니다.';
+              });
+          }
 
           body.querySelectorAll('[data-restore-id]').forEach(function (b) {
             b.addEventListener('click', function () {
@@ -4663,8 +5065,11 @@
           headers: buildHeaders(creds),
           body: JSON.stringify({
             user_id: creds.userId,
-            action: '수정',
-            summary: '가이드 데이터 저장',
+            events: Array.isArray(parsed.changeLog) ? parsed.changeLog.filter(function (event) { return event && event.id; }) : [],
+            action: parsed.changeLog && parsed.changeLog[0] ? parsed.changeLog[0].action : '수정',
+            summary: parsed.changeLog && parsed.changeLog[0]
+              ? [parsed.changeLog[0].editor || creds.userId, parsed.changeLog[0].target, parsed.changeLog[0].summary].filter(Boolean).join(' · ')
+              : '가이드 데이터 저장',
             data: parsed
           })
         })
@@ -4730,6 +5135,15 @@
               }
               sessionStorage.removeItem(reloadFlag);
             }
+            fetch('/api/guide/shared?user_id=' + encodeURIComponent(creds.userId), { headers: buildHeaders(creds) })
+              .then(function (r) { return r.json(); })
+              .then(function (shared) {
+                if (!shared.ok) throw new Error(shared.error || '공유 매뉴얼을 불러오지 못했습니다.');
+                if (typeof window.__setSharedGuideManuals === 'function') window.__setSharedGuideManuals(shared);
+              })
+              .catch(function (error) {
+                showToast('공유 매뉴얼 조회 실패: ' + (error.message || '서버 오류'), true);
+              });
           })
           .catch(function () {
             var pill = document.getElementById('dgDbMeta');

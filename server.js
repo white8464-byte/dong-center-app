@@ -24,7 +24,7 @@ const JUSO_KEY = (process.env.JUSO_API_KEY || process.env.JUSO_KEY || '').trim()
 if (!REST_KEY) console.warn('[WARN] Missing KAKAO_REST_KEY in .env');
 
 const app = express();
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '35mb' }));
 
 // 매뉴얼/가이드 API 용량·권한 검증 상수 (Render 공용 기준 계정당 30MB, 파일당 20MB)
 const MANUAL_FILE_LIMIT_BYTES = 20 * 1024 * 1024;
@@ -84,6 +84,9 @@ const ADMIN_AUTH_TOKEN = ADMIN_TOKEN || (
     ? crypto.createHmac('sha256', ADMIN_PASSWORD).update(ADMIN_ID).digest('hex')
     : ''
 );
+const USER_SESSION_SECRET = process.env.USER_SESSION_SECRET || ADMIN_AUTH_TOKEN ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || crypto.randomBytes(32).toString('hex');
+const USER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const REFRESH_INTERVAL_MINUTES = parseInt(process.env.REFRESH_INTERVAL_MINUTES || '1440', 10);
 const OFFICIAL_CENTER_COUNT = 3551;
 
@@ -137,6 +140,30 @@ function isAdminAuthorized(req){
   const adminPw = String(req.headers['x-admin-password'] || req.body?.adminPassword || '').trim();
   if (ADMIN_ID && ADMIN_PASSWORD && adminId === ADMIN_ID && adminPw === ADMIN_PASSWORD) return true;
   return false;
+}
+
+function issueUserSessionToken(userId) {
+  const payload = Buffer.from(JSON.stringify({
+    sub: normalizeId(userId),
+    exp: Date.now() + USER_SESSION_TTL_MS
+  })).toString('base64url');
+  const signature = crypto.createHmac('sha256', USER_SESSION_SECRET).update(payload).digest('base64url');
+  return payload + '.' + signature;
+}
+
+function getUserSessionId(token) {
+  const [payload, signature, extra] = String(token || '').split('.');
+  if (!payload || !signature || extra) return '';
+  const expected = crypto.createHmac('sha256', USER_SESSION_SECRET).update(payload).digest('base64url');
+  const actualBytes = Buffer.from(signature);
+  const expectedBytes = Buffer.from(expected);
+  if (actualBytes.length !== expectedBytes.length || !crypto.timingSafeEqual(actualBytes, expectedBytes)) return '';
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return typeof data.sub === 'string' && data.exp > Date.now() ? normalizeId(data.sub) : '';
+  } catch {
+    return '';
+  }
 }
 
 app.get('/admin/refresh-centers', async (req,res)=>{
@@ -400,6 +427,10 @@ app.post('/api/auth', async (req, res) => {
     if (rawId.length > 30) return res.status(400).json({ error: '아이디는 30자 이하로 입력하세요.' });
     if (password.length < 4) return res.status(400).json({ error: '비밀번호는 4자 이상 입력하세요.' });
     const normId = normalizeId(rawId);
+    const reservedAdminId = normalizeId(ADMIN_ID) || 'admin';
+    if (mode !== 'login' && normId === reservedAdminId) {
+      return res.status(409).json({ error: '관리자 전용 아이디입니다. 관리자 로그인으로 접속하세요.' });
+    }
     const settings = await getSignupApprovalSetting();
     const now = new Date().toISOString();
 
@@ -433,6 +464,7 @@ app.post('/api/auth', async (req, res) => {
           status: initialStatus,
           pendingApproval: initialStatus === 'pending',
           recoveryCode,
+          sessionToken: initialStatus === 'active' ? issueUserSessionToken(normId) : undefined,
           message: initialStatus === 'pending'
             ? '가입 신청이 완료되었습니다. 관리자 승인 후 이용할 수 있습니다.'
             : '가입이 완료되었습니다.'
@@ -444,7 +476,14 @@ app.post('/api/auth', async (req, res) => {
       if (userStatus === 'pending') return res.status(403).json({ error: '관리자 승인 대기 중인 계정입니다.', code: 'ACCOUNT_PENDING' });
       if (userStatus === 'suspended') return res.status(403).json({ error: '사용이 정지되었거나 반려된 계정입니다.', code: 'ACCOUNT_SUSPENDED' });
       await touchUserActivity(found.user_id, false);
-      return res.json({ ok: true, userId: found.user_id, displayId: found.display_id || found.user_id, isNew: false, status: userStatus });
+      return res.json({
+        ok: true,
+        userId: found.user_id,
+        displayId: found.display_id || found.user_id,
+        isNew: false,
+        status: userStatus,
+        sessionToken: issueUserSessionToken(found.user_id)
+      });
     }
 
     const result = await runAuthSerialized(async () => {
@@ -477,6 +516,7 @@ app.post('/api/auth', async (req, res) => {
             status: initialStatus,
             pendingApproval: initialStatus === 'pending',
             recoveryCode,
+            sessionToken: initialStatus === 'active' ? issueUserSessionToken(normId) : undefined,
             message: initialStatus === 'pending'
               ? '가입 신청이 완료되었습니다. 관리자 승인 후 이용할 수 있습니다.'
               : '가입이 완료되었습니다.'
@@ -491,7 +531,17 @@ app.post('/api/auth', async (req, res) => {
       found.entry.lastActiveAt = now;
       users[found.key] = found.entry;
       saveUsersLocal(users);
-      return { status: 200, body: { ok: true, userId: found.key, displayId: found.entry.displayId || found.key, isNew: false, status: userStatus } };
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          userId: found.key,
+          displayId: found.entry.displayId || found.key,
+          isNew: false,
+          status: userStatus,
+          sessionToken: issueUserSessionToken(found.key)
+        }
+      };
     });
     return res.status(result.status).json(result.body);
   } catch (e) { res.status(500).json({ error: e.response?.data?.message || e.message }); }
@@ -566,6 +616,9 @@ app.patch('/api/admin/users/:userId/status', async (req, res) => {
     const targetId = normalizeId(req.params.userId);
     const status = String(req.body?.status || '').trim();
     if (!['active', 'pending', 'suspended'].includes(status)) return res.status(400).json({ ok: false, error: 'invalid_status' });
+    if (targetId === (normalizeId(ADMIN_ID) || 'admin') && status !== 'active') {
+      return res.status(400).json({ ok: false, error: '관리자 전용 계정은 정지하거나 승인 대기 상태로 바꿀 수 없습니다.' });
+    }
     const now = new Date().toISOString();
     if (HAS_SUPABASE) {
       const patch = { status, updated_at: now };
@@ -622,6 +675,9 @@ app.delete('/api/auth', async (req, res) => {
     const password = String(req.body?.password || req.query.password || '').trim();
     const purgeData = Boolean(req.body?.purgeData);
     const normId = normalizeId(rawId);
+    if (normId === (normalizeId(ADMIN_ID) || 'admin')) {
+      return res.status(403).json({ error: '관리자 전용 계정은 일반 계정 삭제 기능으로 삭제할 수 없습니다.' });
+    }
 
     if (HAS_SUPABASE) {
       const { data: rows } = await sb.get('/dc_users', { params: { user_id: 'eq.' + normId, select: '*' } });
@@ -1524,18 +1580,67 @@ app.delete('/api/notices/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-app.post('/api/admin/login', (req, res) => {
+async function ensureAdminUserRecord() {
+  const userId = normalizeId(ADMIN_ID) || 'admin';
+  const displayId = ADMIN_ID || 'admin';
+  const password = ADMIN_PASSWORD || ('admin-token:' + ADMIN_AUTH_TOKEN);
+  const now = new Date().toISOString();
+  const recoveryCodeHash = hashPw(crypto.randomBytes(24).toString('hex'));
+  if (HAS_SUPABASE) {
+    const { data: rows } = await sb.get('/dc_users', {
+      params: { user_id: 'eq.' + userId, select: 'created_at', limit: 1 }
+    });
+    await sb.post('/dc_users', {
+      user_id: userId,
+      display_id: displayId,
+      pw_hash: hashPw(password),
+      recovery_code_hash: recoveryCodeHash,
+      status: 'active',
+      referrer_id: 'admin',
+      last_active_at: now,
+      approved_at: now,
+      approved_by: userId,
+      updated_at: now,
+      created_at: Array.isArray(rows) && rows[0]?.created_at ? rows[0].created_at : now
+    }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    return userId;
+  }
+  await runAuthSerialized(() => {
+    const users = readUsersLocal();
+    const found = findUserEntry(users, userId);
+    const existing = found.entry || {};
+    users[userId] = {
+      ...existing,
+      displayId,
+      pw: hashPw(password),
+      recoveryCodeHash,
+      status: 'active',
+      referrerId: 'admin',
+      lastActiveAt: now,
+      createdAt: existing.createdAt || now
+    };
+    saveUsersLocal(users);
+  });
+  return userId;
+}
+
+app.post('/api/admin/login', async (req, res) => {
   const token = String(req.body?.token || '').trim();
   const id = String(req.body?.id || req.body?.adminId || '').trim();
   const pw = String(req.body?.password || req.body?.adminPassword || '').trim();
   if (!ADMIN_AUTH_TOKEN) return res.status(503).json({ ok: false, error: '관리자 인증 정보를 서버에 설정하세요.' });
-  if (token && token === ADMIN_AUTH_TOKEN) {
-    return res.json({ ok: true, token: ADMIN_AUTH_TOKEN, userId: normalizeId(ADMIN_ID) || 'admin', mode: 'token' });
+  const tokenAuthorized = Boolean(token && token === ADMIN_AUTH_TOKEN);
+  const credentialsAuthorized = Boolean(ADMIN_ID && ADMIN_PASSWORD && id === ADMIN_ID && pw === ADMIN_PASSWORD);
+  if (!tokenAuthorized && !credentialsAuthorized) {
+    return res.status(403).json({ ok: false, error: '관리자 인증 정보가 올바르지 않습니다.' });
   }
-  if (ADMIN_ID && ADMIN_PASSWORD && id === ADMIN_ID && pw === ADMIN_PASSWORD) {
-    return res.json({ ok: true, token: ADMIN_AUTH_TOKEN, userId: normalizeId(ADMIN_ID) || 'admin', mode: 'credentials' });
+  try {
+    const userId = await ensureAdminUserRecord();
+    return res.json({ ok: true, token: ADMIN_AUTH_TOKEN, userId, mode: tokenAuthorized ? 'token' : 'credentials' });
+  } catch (e) {
+    console.error('[admin account sync]', e.response?.data?.message || e.message);
+    return res.status(500).json({ ok: false, error: '관리자 계정을 DB에 동기화하지 못했습니다.' });
   }
-  return res.status(403).json({ ok: false, error: '관리자 인증 정보가 올바르지 않습니다.' });
 });
 
 app.get('/api/admin/verify', (req, res) => {
@@ -2067,6 +2172,15 @@ app.get('/api/apartments-in-bounds', async (req, res) => {
 /* -------------------- 아이디별 민원서류 안내 가이드 DB & 관리자 이력 API -------------------- */
 const GUIDE_USER_JSON = path.join(DATA_DIR, 'guide_user_data.json');
 const GUIDE_HISTORY_JSON = path.join(DATA_DIR, 'guide_history.json');
+const GUIDE_MANUAL_BUCKET = 'guide-private-manuals';
+const GUIDE_MANUAL_DIR = path.join(DATA_DIR, 'guide_manual_files');
+const guideStorage = HAS_SUPABASE ? axios.create({
+  baseURL: SUPABASE_URL + '/storage/v1',
+  headers: sbHeaders,
+  timeout: 120000,
+  maxBodyLength: MANUAL_FILE_LIMIT_BYTES + 1024
+}) : null;
+let guideManualBucketReady = false;
 
 function readLocalGuideUsers() {
   try {
@@ -2094,6 +2208,81 @@ function writeLocalGuideHistory(arr) {
   } catch (e) { console.error('[guide_history write]', e.message); }
 }
 
+async function ensureGuideManualBucket() {
+  if (!guideStorage || guideManualBucketReady) return;
+  try {
+    await guideStorage.post('/bucket', {
+      id: GUIDE_MANUAL_BUCKET,
+      name: GUIDE_MANUAL_BUCKET,
+      public: false,
+      file_size_limit: MANUAL_FILE_LIMIT_BYTES
+    });
+  } catch (e) {
+    if (e.response?.status !== 409) throw e;
+  }
+  guideManualBucketReady = true;
+}
+
+async function readGuideUserData(userId) {
+  if (HAS_SUPABASE) {
+    const r = await sb.get('/dc_guide_user_data', {
+      params: { select: 'user_id,data,updated_at', user_id: 'eq.' + userId, limit: 1 }
+    });
+    const row = Array.isArray(r.data) ? r.data[0] : null;
+    return row ? { data: row.data, updated_at: row.updated_at } : null;
+  }
+  return readLocalGuideUsers()[userId] || null;
+}
+
+async function writeGuideUserData(userId, data, updatedAt = new Date().toISOString()) {
+  if (HAS_SUPABASE) {
+    await sb.post('/dc_guide_user_data', {
+      user_id: userId, data, updated_at: updatedAt
+    }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    return;
+  }
+  const all = readLocalGuideUsers();
+  all[userId] = { data, updated_at: updatedAt };
+  writeLocalGuideUsers(all);
+}
+
+function summarizeGuideChanges(before, after) {
+  const labels = {
+    name: '서류명',
+    title: '제목',
+    category: '분류',
+    content: '내용',
+    summary: '요약',
+    version: '버전',
+    effectiveDate: '시행일',
+    tags: '태그',
+    linkedDocIds: '연결 서류',
+    linkedPurposeIds: '연결 목적',
+    feeCounter: '창구 수수료',
+    feeKiosk: '무인 수수료',
+    feeOnline: '온라인 수수료',
+    channel: '발급 경로',
+    deadline: '처리 기한',
+    tip: '안내 사항',
+    target: '대상',
+    items: '항목 목록'
+  };
+  const ignored = new Set(['sharing', 'updatedAt', 'history', 'fileData']);
+  const changed = [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])]
+    .filter(key => !ignored.has(key) && JSON.stringify(before?.[key]) !== JSON.stringify(after?.[key]));
+  const describe = value => {
+    if (value === undefined || value === null || value === '') return '없음';
+    if (Array.isArray(value)) return `${value.length}개`;
+    if (typeof value === 'object') return '내용 변경';
+    return String(value).slice(0, 60);
+  };
+  const details = changed.slice(0, 8).map(key =>
+    `${labels[key] || key}: ${describe(before?.[key])} → ${describe(after?.[key])}`
+  );
+  if (changed.length > details.length) details.push(`외 ${changed.length - details.length}개 항목`);
+  return details.join(' · ') || '변경 내용 없음';
+}
+
 async function resolveGuideCaller(req) {
   if (isAdminAuthorized(req)) {
     const asUser = normalizeId(req.query.user_id || req.body?.user_id || req.headers['x-user-id'] || '');
@@ -2101,22 +2290,27 @@ async function resolveGuideCaller(req) {
   }
   const rawId = normalizeId(req.query.user_id || req.body?.user_id || req.headers['x-user-id'] || '');
   if (!rawId) return { ok: false, error: '로그인이 필요합니다.' };
+  const headerId = normalizeId(req.headers['x-user-id'] || '');
+  if (headerId && headerId !== rawId) return { ok: false, error: '본인 계정만 조회할 수 있습니다.' };
+  const sessionUserId = getUserSessionId(req.headers['x-user-token']);
+  if (!sessionUserId || sessionUserId !== rawId) return { ok: false, error: '로그인 세션이 만료되었습니다. 다시 로그인해 주세요.' };
 
   if (HAS_SUPABASE) {
     try {
-      const r = await sb.get('/dc_users', { params: { select: 'user_id,display_id', user_id: 'eq.' + rawId, limit: 1 } });
+      const r = await sb.get('/dc_users', { params: { select: 'user_id,display_id,status', user_id: 'eq.' + rawId, limit: 1 } });
       const row = Array.isArray(r.data) ? r.data[0] : null;
-      if (row) return { ok: true, userId: normalizeId(row.user_id), displayId: row.display_id || row.user_id, isAdmin: false };
+      if (row && (row.status || 'active') === 'active') return { ok: true, userId: normalizeId(row.user_id), displayId: row.display_id || row.user_id, isAdmin: false };
       return { ok: false, error: '등록된 계정을 찾을 수 없습니다. 다시 로그인해 주세요.' };
     } catch (e) {
       return { ok: false, error: '계정 확인 오류: ' + e.message };
     }
   } else {
-    const users = typeof readUsersLocal === 'function' ? readUsersLocal() : {};
-    if (users && users[rawId]) {
-      return { ok: true, userId: rawId, displayId: users[rawId].display_id || rawId, isAdmin: false };
+    const users = readUsersLocal();
+    const found = findUserEntry(users, rawId);
+    if (found.entry && (found.entry.status || 'active') === 'active') {
+      return { ok: true, userId: found.key, displayId: found.entry.displayId || found.key, isAdmin: false };
     }
-    return { ok: true, userId: rawId, displayId: rawId, isAdmin: false };
+    return { ok: false, error: '등록된 계정을 찾을 수 없습니다. 다시 로그인해 주세요.' };
   }
 }
 
@@ -2124,7 +2318,7 @@ async function resolveGuideCaller(req) {
 app.get('/api/guide/user', async (req, res) => {
   try {
     const caller = await resolveGuideCaller(req);
-    if (!caller.ok) return res.json({ ok: true, exists: false, data: null, user_id: null });
+    if (!caller.ok) return res.status(401).json({ ok: false, error: caller.error, exists: false, data: null, user_id: null });
 
     if (HAS_SUPABASE) {
       try {
@@ -2158,6 +2352,263 @@ app.get('/api/guide/user', async (req, res) => {
   }
 });
 
+app.get('/api/guide/shared', async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    if (!caller.ok) return res.status(401).json({ ok: false, error: caller.error });
+    let rows = [];
+    if (HAS_SUPABASE) {
+      const r = await sb.get('/dc_guide_user_data', {
+        params: { select: 'user_id,data', order: 'updated_at.desc', limit: 500 }
+      });
+      rows = Array.isArray(r.data) ? r.data : [];
+    } else {
+      rows = Object.entries(readLocalGuideUsers()).map(([user_id, row]) => ({ user_id, data: row.data }));
+    }
+    const result = { manuals: [], masterDocs: [], purposes: [] };
+    for (const row of rows) {
+      const ownerId = normalizeId(row.user_id);
+      if (!ownerId || ownerId === caller.userId) continue;
+      for (const key of Object.keys(result)) {
+        const items = Array.isArray(row.data?.[key]) ? row.data[key] : [];
+        for (const item of items) {
+          const share = item?.sharing;
+          if (!share || share.ownerId !== ownerId) continue;
+          const visible = share.visibility === 'public' ||
+            (share.visibility === 'shared' && Array.isArray(share.sharedWith) && share.sharedWith.includes(caller.userId));
+          if (visible) result[key].push({ ...item, sharing: { ...share }, ownerId });
+        }
+      }
+    }
+    return res.json({ ok: true, user_id: caller.userId, ...result });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.response?.data?.message || e.message });
+  }
+});
+
+app.patch('/api/admin/guide/manuals/:ownerId/:manualId/sharing', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: '관리자 권한이 필요합니다.' });
+    const ownerId = normalizeId(req.params.ownerId);
+    const manualId = String(req.params.manualId || '');
+    const visibility = String(req.body?.visibility || '').trim();
+    if (!['private', 'public'].includes(visibility)) return res.status(400).json({ ok: false, error: 'invalid_visibility' });
+    const row = await readGuideUserData(ownerId);
+    const manuals = Array.isArray(row?.data?.manuals) ? row.data.manuals : [];
+    const idx = manuals.findIndex(item => item && item.id === manualId);
+    if (idx < 0) return res.status(404).json({ ok: false, error: '매뉴얼을 찾을 수 없습니다.' });
+    manuals[idx] = {
+      ...manuals[idx],
+      sharing: {
+        ownerId,
+        visibility,
+        sharedWith: [],
+        permission: manuals[idx].sharing?.permission === 'edit' ? 'edit' : 'read'
+      }
+    };
+    const updatedAt = new Date().toISOString();
+    await writeGuideUserData(ownerId, { ...row.data, manuals }, updatedAt);
+    const histId = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const summary = `관리자 · ${manuals[idx].title || manualId} · ${visibility === 'public' ? '전체 공개 승인' : '공개 해제'}`;
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_guide_history', { id: histId, user_id: ownerId, action: '공개 승인', summary, created_at: updatedAt });
+    }
+    const history = readLocalGuideHistory();
+    history.unshift({ id: histId, user_id: ownerId, action: '공개 승인', summary, created_at: updatedAt });
+    writeLocalGuideHistory(history);
+    return res.json({ ok: true, owner_id: ownerId, manual: manuals[idx], updated_at: updatedAt });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.response?.data?.message || e.message });
+  }
+});
+
+app.put('/api/guide/manual-file/:manualId', express.raw({ type: 'application/octet-stream', limit: MANUAL_FILE_LIMIT_BYTES }), async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    const actorId = normalizeId(req.query.user_id || '');
+    const ownerId = normalizeId(req.query.owner_id || actorId);
+    const manualId = String(req.params.manualId || '');
+    if (!caller.ok) return res.status(401).json({ ok: false, error: caller.error });
+    if (!actorId || actorId !== caller.userId) return res.status(403).json({ ok: false, error: '로그인 아이디가 일치하지 않습니다.' });
+    if (ownerId !== actorId) {
+      const ownerData = await readGuideUserData(ownerId);
+      const manual = ownerData?.data?.manuals?.find(item => item && item.id === manualId);
+      const share = manual?.sharing;
+      if (share?.ownerId !== ownerId || share.permission !== 'edit' ||
+          !(share.visibility === 'public' || (share.visibility === 'shared' && Array.isArray(share.sharedWith) && share.sharedWith.includes(actorId)))) {
+        return res.status(403).json({ ok: false, error: '공동 편집 권한이 없습니다.' });
+      }
+    }
+    if (!/^[\w.-]{1,120}$/.test(manualId)) return res.status(400).json({ ok: false, error: 'invalid_manual_id' });
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ ok: false, error: '업로드할 파일이 없습니다.' });
+    if (req.body.length > MANUAL_FILE_LIMIT_BYTES) return res.status(413).json({ ok: false, error: '파일은 20MB 이하만 업로드할 수 있습니다.' });
+    const ownerData = await readGuideUserData(ownerId);
+    const currentBytes = (ownerData?.data?.manuals || []).reduce((sum, item) =>
+      sum + (item?.id === manualId ? 0 : (Number(item?.fileSize) || 0)), 0);
+    if (currentBytes + req.body.length > MANUAL_USER_QUOTA_BYTES) {
+      return res.status(413).json({ ok: false, error: '계정당 매뉴얼 파일 저장 한도 30MB를 초과합니다.' });
+    }
+    const objectPath = `${ownerId}/${manualId}`;
+    if (HAS_SUPABASE) {
+      await ensureGuideManualBucket();
+      await guideStorage.post(`/object/${GUIDE_MANUAL_BUCKET}/${objectPath}`, req.body, {
+        headers: {
+          'Content-Type': String(req.headers['x-file-type'] || 'application/octet-stream').slice(0, 120),
+          'x-upsert': 'true'
+        },
+        maxBodyLength: MANUAL_FILE_LIMIT_BYTES + 1024
+      });
+    } else {
+      const ownerDir = path.join(GUIDE_MANUAL_DIR, ownerId);
+      fs.mkdirSync(ownerDir, { recursive: true });
+      writeFileAtomic(path.join(ownerDir, manualId), req.body.toString('base64'));
+    }
+    return res.json({ ok: true, ownerId, manualId });
+  } catch (e) {
+    console.error('[guide manual upload]', e.response?.data?.message || e.message);
+    return res.status(e.response?.status || 500).json({ ok: false, error: '매뉴얼 파일 저장에 실패했습니다.' });
+  }
+});
+
+app.put('/api/guide/shared/manual/:ownerId/:manualId', async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    if (!caller.ok) return res.status(401).json({ ok: false, error: caller.error });
+    const ownerId = normalizeId(req.params.ownerId);
+    const manualId = String(req.params.manualId || '');
+    const actorId = normalizeId(req.body?.user_id || req.headers['x-user-id'] || '');
+    if (!ownerId || !actorId || actorId !== caller.userId) return res.status(403).json({ ok: false, error: '로그인 아이디가 일치하지 않습니다.' });
+    const ownerRow = await readGuideUserData(ownerId);
+    const manuals = Array.isArray(ownerRow?.data?.manuals) ? ownerRow.data.manuals : [];
+    const idx = manuals.findIndex(item => item && item.id === manualId);
+    if (idx < 0) return res.status(404).json({ ok: false, error: '매뉴얼을 찾을 수 없습니다.' });
+    const current = manuals[idx];
+    const share = current.sharing;
+    const canEdit = !caller.isAdmin && share?.ownerId === ownerId && share.permission === 'edit' &&
+      (share.visibility === 'public' || (share.visibility === 'shared' && Array.isArray(share.sharedWith) && share.sharedWith.includes(actorId)));
+    if (!canEdit) return res.status(403).json({ ok: false, error: '공동 편집 권한이 없습니다.' });
+    const next = req.body?.manual;
+    if (!next || next.id !== manualId || next.type !== current.type) return res.status(400).json({ ok: false, error: '저장할 매뉴얼 데이터가 올바르지 않습니다.' });
+    manuals[idx] = { ...current, ...next, sharing: current.sharing, updatedAt: new Date().toISOString() };
+    const data = { ...ownerRow.data, manuals };
+    await writeGuideUserData(ownerId, data);
+    const nowIso = new Date().toISOString();
+    const histId = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const changes = summarizeGuideChanges(current, next);
+    const summary = `${actorId} · ${String(next.title || current.title).slice(0, 100)} · ${changes}`;
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_guide_history', { id: histId, user_id: ownerId, action: '공동 편집', summary, created_at: nowIso });
+    }
+    const history = readLocalGuideHistory();
+    history.unshift({ id: histId, user_id: ownerId, action: '공동 편집', summary, created_at: nowIso });
+    writeLocalGuideHistory(history);
+    return res.json({ ok: true, owner_id: ownerId, manual: manuals[idx], updated_at: nowIso });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.response?.data?.message || e.message });
+  }
+});
+
+app.put('/api/guide/shared/item/:collection/:ownerId/:itemId', async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    if (!caller.ok) return res.status(401).json({ ok: false, error: caller.error });
+    const collection = String(req.params.collection || '');
+    const ownerId = normalizeId(req.params.ownerId);
+    const itemId = String(req.params.itemId || '');
+    const actorId = normalizeId(req.body?.user_id || req.headers['x-user-id'] || '');
+    if (!['masterDocs', 'purposes'].includes(collection)) return res.status(400).json({ ok: false, error: 'invalid_collection' });
+    if (!ownerId || !actorId || actorId !== caller.userId) return res.status(403).json({ ok: false, error: '로그인 아이디가 일치하지 않습니다.' });
+    const ownerRow = await readGuideUserData(ownerId);
+    const items = Array.isArray(ownerRow?.data?.[collection]) ? ownerRow.data[collection] : [];
+    const idx = items.findIndex(item => item && item.id === itemId);
+    if (idx < 0) return res.status(404).json({ ok: false, error: '공유 항목을 찾을 수 없습니다.' });
+    const current = items[idx];
+    const share = current.sharing;
+    const canEdit = !caller.isAdmin && share?.ownerId === ownerId && share.permission === 'edit' &&
+      (share.visibility === 'public' || (share.visibility === 'shared' && Array.isArray(share.sharedWith) && share.sharedWith.includes(actorId)));
+    if (!canEdit) return res.status(403).json({ ok: false, error: '공동 편집 권한이 없습니다.' });
+    const next = req.body?.item;
+    if (!next || next.id !== itemId) return res.status(400).json({ ok: false, error: '저장할 공유 항목이 올바르지 않습니다.' });
+    items[idx] = { ...current, ...next, sharing: current.sharing };
+    await writeGuideUserData(ownerId, { ...ownerRow.data, [collection]: items });
+    const nowIso = new Date().toISOString();
+    const action = collection === 'masterDocs' ? '공동 편집 · 발급서류' : '공동 편집 · 목적별 안내';
+    const changes = summarizeGuideChanges(current, next);
+    const summary = `${actorId} · ${String(next.name || next.title || itemId).slice(0, 100)} · ${changes}`;
+    const histId = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    if (HAS_SUPABASE) {
+      await sb.post('/dc_guide_history', { id: histId, user_id: ownerId, action, summary, created_at: nowIso });
+    }
+    const history = readLocalGuideHistory();
+    history.unshift({ id: histId, user_id: ownerId, action, summary, created_at: nowIso });
+    writeLocalGuideHistory(history);
+    return res.json({ ok: true, owner_id: ownerId, item: items[idx], updated_at: nowIso });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.response?.data?.message || e.message });
+  }
+});
+
+app.delete('/api/guide/manual-file/:ownerId/:manualId', async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    const ownerId = normalizeId(req.params.ownerId);
+    const manualId = String(req.params.manualId || '');
+    if (!caller.ok) return res.status(401).json({ ok: false, error: caller.error });
+    if (caller.isAdmin || caller.userId !== ownerId) return res.status(403).json({ ok: false, error: '작성자만 첨부 파일을 삭제할 수 있습니다.' });
+    if (!/^[\w.-]{1,60}$/.test(ownerId) || !/^[\w.-]{1,120}$/.test(manualId)) return res.status(400).json({ ok: false, error: 'invalid_manual_id' });
+    if (HAS_SUPABASE) {
+      await guideStorage.delete(`/object/${GUIDE_MANUAL_BUCKET}/${ownerId}/${manualId}`);
+    } else {
+      const filePath = path.join(GUIDE_MANUAL_DIR, ownerId, manualId);
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    }
+    return res.json({ ok: true });
+  } catch (e) {
+    return res.status(e.response?.status || 500).json({ ok: false, error: '첨부 파일 삭제에 실패했습니다.' });
+  }
+});
+
+app.get('/api/guide/manual-file/:ownerId/:manualId', async (req, res) => {
+  try {
+    const caller = await resolveGuideCaller(req);
+    if (!caller.ok) return res.status(401).json({ ok: false, error: caller.error });
+    const ownerId = normalizeId(req.params.ownerId);
+    const manualId = String(req.params.manualId || '');
+    if (!/^[\w.-]{1,60}$/.test(ownerId) || !/^[\w.-]{1,120}$/.test(manualId)) {
+      return res.status(400).json({ ok: false, error: 'invalid_manual_id' });
+    }
+    const ownerRow = await readGuideUserData(ownerId);
+    const manual = ownerRow?.data?.manuals?.find(item => item && item.id === manualId);
+    const share = manual?.sharing;
+    const isShared = share?.ownerId === ownerId &&
+      (share.visibility === 'public' || (share.visibility === 'shared' && Array.isArray(share.sharedWith) && share.sharedWith.includes(caller.userId)));
+    if (!manual || (!caller.isAdmin && caller.userId !== ownerId && !isShared)) {
+      return res.status(403).json({ ok: false, error: '매뉴얼 파일을 볼 권한이 없습니다.' });
+    }
+    let file;
+    let contentType = String(manual.fileType || 'application/octet-stream').slice(0, 120);
+    if (HAS_SUPABASE) {
+      const r = await guideStorage.get(`/object/${GUIDE_MANUAL_BUCKET}/${ownerId}/${manualId}`, { responseType: 'arraybuffer' });
+      file = Buffer.from(r.data);
+      contentType = r.headers['content-type'] || contentType;
+    } else {
+      const filePath = path.join(GUIDE_MANUAL_DIR, ownerId, manualId);
+      if (!fs.existsSync(filePath)) return res.status(404).json({ ok: false, error: '첨부 파일을 찾을 수 없습니다.' });
+      file = Buffer.from(fs.readFileSync(filePath, 'utf8'), 'base64');
+    }
+    res.set({
+      'Content-Type': contentType,
+      'Content-Length': String(file.length),
+      'Content-Disposition': 'inline',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store'
+    });
+    return res.send(file);
+  } catch (e) {
+    return res.status(e.response?.status || 500).json({ ok: false, error: '매뉴얼 파일을 불러오지 못했습니다.' });
+  }
+});
+
 // 2) 내 아이디 전용 가이드 데이터 저장 + 이력 기록
 app.put('/api/guide/user', async (req, res) => {
   try {
@@ -2169,10 +2620,36 @@ app.put('/api/guide/user', async (req, res) => {
       return res.status(400).json({ ok: false, error: '저장할 가이드 데이터가 올바르지 않습니다.' });
     }
 
-    const action = String(req.body?.action || '수정').slice(0, 30);
-    const summary = String(req.body?.summary || '가이드 데이터 저장').slice(0, 200);
     const nowIso = new Date().toISOString();
-    const histId = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const incomingEvents = Array.isArray(req.body?.events) ? req.body.events.slice(0, 100) : [];
+    const historyEvents = incomingEvents
+      .filter(event => event && typeof event === 'object' && /^[a-z0-9_-]{1,80}$/i.test(String(event.id || '')))
+      .map(event => {
+        const eventId = String(event.id);
+        const createdAt = typeof event.createdAt === 'string' && !Number.isNaN(Date.parse(event.createdAt))
+          ? new Date(event.createdAt).toISOString()
+          : nowIso;
+        const details = [event.editor || caller.userId, event.target, event.summary]
+          .filter(Boolean)
+          .map(value => String(value).slice(0, 100))
+          .join(' · ');
+        return {
+          id: 'gh_' + caller.userId + '_' + eventId,
+          user_id: caller.userId,
+          action: String(event.action || '수정').slice(0, 30),
+          summary: details.slice(0, 200) || '가이드 데이터 수정',
+          created_at: createdAt
+        };
+      });
+    if (!historyEvents.length) {
+      historyEvents.push({
+        id: 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        user_id: caller.userId,
+        action: String(req.body?.action || '수정').slice(0, 30),
+        summary: String(req.body?.summary || '가이드 데이터 저장').slice(0, 200),
+        created_at: nowIso
+      });
+    }
 
     // 덮어쓰기 전 이전 데이터 자동 스냅샷 백업 (복구용)
     try {
@@ -2192,15 +2669,9 @@ app.put('/api/guide/user', async (req, res) => {
         updated_at: nowIso
       }, { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
 
-      try {
-        await sb.post('/dc_guide_history', {
-          id: histId,
-          user_id: caller.userId,
-          action,
-          summary,
-          created_at: nowIso
-        });
-      } catch (he) { console.warn('[dc_guide_history insert]', he.message); }
+      await sb.post('/dc_guide_history', historyEvents, {
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }
+      });
 
       return res.json({ ok: true, mode: 'supabase', user_id: caller.userId, updated_at: nowIso });
     } else {
@@ -2208,8 +2679,8 @@ app.put('/api/guide/user', async (req, res) => {
       all[caller.userId] = { data, updated_at: nowIso };
       writeLocalGuideUsers(all);
       const hist = readLocalGuideHistory();
-      hist.unshift({ id: histId, user_id: caller.userId, action, summary, created_at: nowIso });
-      writeLocalGuideHistory(hist);
+      const knownIds = new Set(hist.map(item => item.id));
+      writeLocalGuideHistory(historyEvents.filter(item => !knownIds.has(item.id)).concat(hist));
       return res.json({ ok: true, mode: 'local_json', user_id: caller.userId, updated_at: nowIso });
     }
   } catch (e) {
@@ -2224,8 +2695,14 @@ app.get('/api/guide/history', async (req, res) => {
     const reqUserId = normalizeId(req.query.user_id || req.headers['x-user-id'] || '');
     const filterUser = isAdmin ? normalizeId(req.query.filter_user || '') : reqUserId;
 
+    if (!isAdmin && (!reqUserId || getUserSessionId(req.headers['x-user-token']) !== reqUserId)) {
+      return res.status(401).json({ ok: false, error: '로그인 세션이 만료되었습니다. 다시 로그인해 주세요.', items: [] });
+    }
     if (!isAdmin && !filterUser) {
       return res.json({ ok: true, isAdmin: false, items: [] });
+    }
+    if (!isAdmin && normalizeId(req.query.user_id || '') && normalizeId(req.query.user_id) !== normalizeId(req.headers['x-user-id'] || '')) {
+      return res.status(403).json({ ok: false, error: '본인 계정의 이력만 조회할 수 있습니다.', items: [] });
     }
 
     if (HAS_SUPABASE) {
