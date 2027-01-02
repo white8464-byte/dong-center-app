@@ -200,6 +200,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 .search-list .sl-item:hover{background:#eff6ff}
 .search-list .sl-name{font-size:13px;font-weight:700}
 .search-list .sl-addr{font-size:11px;color:var(--muted);margin-top:2px}
+.search-actions{display:none;justify-content:flex-end;margin-top:8px}
+.download-icon{width:16px;height:16px;display:block;flex:0 0 auto}
 
 .fb-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px}
 .fb-card .meta{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:#64748b;margin-bottom:4px}
@@ -258,7 +260,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
               <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%">
                 <button id="favMakeQrBtn" class="btn sm" title="QR 미리보기" style="min-width:0;padding:0 4px;font-size:10px">QR</button>
                 <button id="favPrintSheetBtn" class="btn sm" title="A4 인쇄" style="background:#0f172a;color:#fff;border-color:#0f172a;min-width:0;padding:0 4px;font-size:10px">인쇄</button>
-                <button id="favCsvBtn" class="btn sm" title="CSV 다운로드" style="background:#fff;color:#1e3a8a;border-color:#bfdbfe;min-width:0;padding:0 4px;font-size:10px">CSV</button>
+                <button id="favCsvBtn" class="btn sm" title="CSV 다운로드" aria-label="즐겨찾기 CSV 다운로드" style="background:#fff;color:#1e3a8a;border-color:#bfdbfe;min-width:0;padding:0 4px"><svg class="download-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></button>
                 <button id="favGroupViewBtn" class="btn sm" title="그룹별 즐겨찾기 보기" style="min-width:0;padding:0 4px;font-size:10px">그룹</button>
                 <button id="favCreateGroupBtn" class="btn sm" title="그룹명 추가" style="min-width:0;padding:0 4px;font-size:10px">+그룹</button>
                 <button id="openFavAddBtn" class="btn primary sm" title="즐겨찾기 추가" style="min-width:0;padding:0 4px;font-size:10px">+추가</button>
@@ -370,11 +372,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         <button id="favSearchBtn" class="mbtn primary" style="white-space:nowrap">검색</button>
       </div>
       <div id="favSearchResults" class="search-list"></div>
+      <div id="favSearchActions" class="search-actions"><button type="button" class="mbtn primary" id="favChooseSearchResultsBtn" disabled>선택한 장소 추가 (0)</button></div>
     </div>
     <div id="favFormStep" style="display:none;border-top:1px solid #e2e8f0;padding-top:12px;margin-top:8px">
       <div id="favSelectedSummary" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:700;margin-bottom:10px"></div>
       <div class="field"><label>명칭</label><input id="favNameInput" type="text"></div>
-      <div class="field"><label>분류 (선택)</label><input id="favCategory" type="text" placeholder="분류 입력"></div>
       <div class="field"><label>그룹 (선택)</label><div style="display:flex;gap:6px"><select id="favGroupSelect" style="flex:1;min-width:0"><option value="">그룹 없음</option></select><button type="button" id="favAddGroupBtn" class="mbtn" style="white-space:nowrap">+ 그룹명 추가</button></div></div>
       <div class="field"><label style="display:flex;justify-content:space-between;align-items:center"><span>메모 (선택 · 최대 100자)</span><span id="favMemoCnt" style="font-size:11px;color:#64748b">0/100</span></label><input id="favMemo" type="text" maxlength="100" placeholder="메모 입력 (최대 100자)"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
@@ -1096,11 +1098,52 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('favModalTitle').firstChild.textContent='즐겨찾기 수정';
     document.getElementById('favSearchSection').style.display='none'; document.getElementById('favFormStep').style.display='block';
     document.getElementById('favSelectedSummary').textContent=item.road_address||item.address||item.name;
-    document.getElementById('favNameInput').value=item.name||''; document.getElementById('favCategory').value=item.category||''; document.getElementById('favMemo').value=item.memo||'';
+    document.getElementById('favNameInput').value=item.name||''; document.getElementById('favMemo').value=item.memo||'';
     const groupSelect=document.getElementById('favGroupSelect'); if(groupSelect) groupSelect.value=item.groupName||'';
     document.getElementById('favNameInput').parentElement.style.display='';
     document.getElementById('favModalMask').style.display='block'; document.getElementById('favModal').style.display='block';
   }
+
+  async function openFavoriteRegistration(drafts){
+    if(!currentUser){ toast('로그인 후 추가할 수 있습니다.'); return; }
+    editingFavId=null;
+    selectedFavDrafts=(drafts||[]).map(draft=>({
+      name:draft.name||draft.place_name||draft.bdNm||draft.roadAddr||draft.jibunAddr||'선택 장소',
+      address:draft.address||draft.address_name||draft.jibunAddress||draft.jibunAddr||'',
+      road_address:draft.road_address||draft.road_address_name||draft.roadAddr||'',
+      phone:draft.phone||'',
+      lat:draft.lat??draft.y??null,
+      lng:draft.lng??draft.x??null,
+      url:draft.url||draft.place_url||'',
+      category:draft.category||'장소',
+      sido:draft.sido??currentArea.sido,
+      sigungu:draft.sigungu??currentArea.sigungu,
+      dong:draft.dong??currentArea.dong
+    }));
+    document.getElementById('favMenu').style.display='none';
+    document.getElementById('favModalTitle').firstChild.textContent='즐겨찾기 등록';
+    document.getElementById('favSearchSection').style.display=selectedFavDrafts.length?'none':'block';
+    document.getElementById('favSearchInput').value='';
+    document.getElementById('favSearchResults').style.display='none';
+    document.getElementById('favSearchActions').style.display='none';
+    document.getElementById('favFormStep').style.display=selectedFavDrafts.length?'block':'none';
+    document.getElementById('favMemo').value='';
+    document.getElementById('favGroupSelect').value='';
+    document.getElementById('favNameInput').parentElement.style.display=selectedFavDrafts.length>1?'none':'';
+    document.getElementById('favNameInput').value=selectedFavDrafts.length===1?selectedFavDrafts[0].name:'';
+    if(selectedFavDrafts.length){
+      const names=selectedFavDrafts.map(draft=>draft.name);
+      document.getElementById('favSelectedSummary').textContent=names.length>1
+        ? `${names.length}개 장소 선택됨: ${names.slice(0,3).join(', ')}${names.length>3?' 외':''}`
+        : `${names[0]} · ${selectedFavDrafts[0].road_address||selectedFavDrafts[0].address}`;
+    }
+    try{ await loadFavoriteGroups(); }
+    catch(e){ toast(e.message||'그룹을 불러오지 못했습니다.'); return; }
+    document.getElementById('favModalMask').style.display='block';
+    document.getElementById('favModal').style.display='block';
+    if(!selectedFavDrafts.length) document.getElementById('favSearchInput').focus();
+  }
+  window.openFavoriteRegistration=openFavoriteRegistration;
 
   function renderFavList(){
     const box=document.getElementById('favList');
@@ -1108,7 +1151,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(!favItems.length){ box.innerHTML='<div class="fav-empty">등록된 즐겨찾기가 없습니다.<br><b>+ 추가</b>로 장소를 등록해 두세요.</div>'; return; }
     box.innerHTML=favItems.map(it=>{
       const checked=checkedFavIds.has(it.id)?'checked':''; const hasMemo=Boolean(it.memo&&String(it.memo).trim());
-      return `<div data-id="${escHtml(it.id)}"><div class="fav-row"><input type="checkbox" class="fav-chk" data-id="${escHtml(it.id)}" ${checked}><div class="fav-info" data-id="${escHtml(it.id)}"><div class="fav-name">${escHtml(it.name)}<span class="fav-tag">${escHtml(it.category||'장소')}</span>${it.groupName?`<span class="fav-tag" style="background:#ecfdf5;color:#047857">${escHtml(it.groupName)}</span>`:''}</div><div class="fav-addr">${escHtml(it.road_address||it.address||'')}</div></div><button type="button" class="mini-btn fav-edit-btn" data-id="${escHtml(it.id)}">수정</button>${hasMemo?`<button type="button" class="mini-btn fav-memo-btn" data-id="${escHtml(it.id)}">메모</button>`:''}<button class="fav-del" data-id="${escHtml(it.id)}" title="삭제">×</button></div>${hasMemo?`<div class="fav-memo-box" data-id="${escHtml(it.id)}"><div class="fav-memo">${escHtml(it.memo)}</div></div>`:''}</div>`;
+      return `<div data-id="${escHtml(it.id)}"><div class="fav-row"><input type="checkbox" class="fav-chk" data-id="${escHtml(it.id)}" ${checked}><div class="fav-info" data-id="${escHtml(it.id)}"><div class="fav-name">${escHtml(it.name)}${it.groupName?`<span class="fav-tag" style="background:#ecfdf5;color:#047857">${escHtml(it.groupName)}</span>`:''}</div><div class="fav-addr">${escHtml(it.road_address||it.address||'')}</div></div><button type="button" class="mini-btn fav-edit-btn" data-id="${escHtml(it.id)}">수정</button>${hasMemo?`<button type="button" class="mini-btn fav-memo-btn" data-id="${escHtml(it.id)}">메모</button>`:''}<button class="fav-del" data-id="${escHtml(it.id)}" title="삭제">×</button></div>${hasMemo?`<div class="fav-memo-box" data-id="${escHtml(it.id)}"><div class="fav-memo">${escHtml(it.memo)}</div></div>`:''}</div>`;
     }).join('');
     box.querySelectorAll('.fav-chk').forEach(chk=>chk.addEventListener('change', ()=>{
       const id=chk.dataset.id, item=favItems.find(x=>x.id===id); if(!item) return;
@@ -1135,8 +1178,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(!currentUser){ toast('로그인 후 이용할 수 있습니다.'); return; }
     if(!favItems.length){ toast('다운로드할 즐겨찾기가 없습니다.'); return; }
     const esc=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-    let csv='\uFEFF이름,분류,그룹,도로명주소,지번주소,전화번호,메모,위도,경도,등록일\n';
-    favItems.forEach(it=>{ csv+=[it.name,it.category,it.groupName,it.road_address,it.address,it.phone,it.memo,it.lat,it.lng,it.createdAt].map(esc).join(',')+'\n'; });
+    let csv='\uFEFF이름,그룹,도로명주소,지번주소,전화번호,메모,위도,경도,등록일\n';
+    favItems.forEach(it=>{ csv+=[it.name,it.groupName,it.road_address,it.address,it.phone,it.memo,it.lat,it.lng,it.createdAt].map(esc).join(',')+'\n'; });
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
     a.download=`즐겨찾기_${currentUser}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
   }
@@ -1158,7 +1201,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const kUrl=kakaoRouteURL('car',lastSearch,{lat:item.lat,lng:item.lng},lastSearchLabel||'출발지',item.name);
     const nUrl=naverRouteURL('car',lastSearch,{lat:item.lat,lng:item.lng},lastSearchLabel||'출발지',item.name);
     const addrLine=item.road_address||item.address||'';
-    const html=`<div style="max-width:320px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="favCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-size:11px;font-weight:700;color:#2563eb;margin-bottom:3px">★ 즐겨찾기 · ${escHtml(item.category||'장소')}</div><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(item.name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${addrLine?`<div>${escHtml(addrLine)}</div>`:''}${item.phone?`<div>전화: ${escHtml(item.phone)}</div>`:''}${item.memo?`<div style="margin-top:5px;background:#f1f5f9;padding:6px 8px;border-radius:7px"><b>메모:</b> ${escHtml(item.memo)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="favCardCopy" class="iconbtn">복사</button></div></div>`;
+    const html=`<div style="max-width:320px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 36px rgba(15,23,42,.22);padding:14px;position:relative;color:#0f172a"><button id="favCardClose" style="position:absolute;right:8px;top:8px;border:0;background:transparent;color:#64748b;font-size:20px;cursor:pointer">×</button><div style="font-size:11px;font-weight:700;color:#2563eb;margin-bottom:3px">★ 즐겨찾기</div><div style="font-weight:800;font-size:15px;margin-right:24px">${escHtml(item.name)}</div><div style="margin-top:6px;font-size:12px;color:#334155;line-height:1.45">${addrLine?`<div>${escHtml(addrLine)}</div>`:''}${item.phone?`<div>전화: ${escHtml(item.phone)}</div>`:''}${item.memo?`<div style="margin-top:5px;background:#f1f5f9;padding:6px 8px;border-radius:7px"><b>메모:</b> ${escHtml(item.memo)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="favCardCopy" class="iconbtn">복사</button></div></div>`;
     hoverOverlay=new kakao.maps.CustomOverlay({ position:new kakao.maps.LatLng(item.lat,item.lng), content:html, yAnchor:1.08, xAnchor:0.5, zIndex:10000 });
     hoverOverlay.setMap(map);
     setTimeout(()=>{ document.getElementById('favCardClose')?.addEventListener('click',closeHover); document.getElementById('favCardCopy')?.addEventListener('click',()=>{ navigator.clipboard.writeText(addrLine||item.name); toast('복사했습니다.'); }); },0);
@@ -1274,16 +1317,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       setTimeout(()=>{
         document.getElementById('hoverCloseBtn')?.addEventListener('click',closeHover);
         document.getElementById('hoverCopyBtn')?.addEventListener('click',()=>{ navigator.clipboard.writeText(road||jibun||rec?.addr||centerName); toast('복사했습니다.'); });
-        document.getElementById('hoverFavBtn')?.addEventListener('click', async ()=>{
-          if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
-          const r=await fetch('/api/favorites',{
-            method:'POST',
-            headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
-            body:JSON.stringify({ownerId:currentUser,name:centerName,category:'행정복지센터',address:jibun||rec?.addr||'',road_address:road||'',phone:rec?.phone||'',lat:destPt?.lat??anchorLatLng.getLat(),lng:destPt?.lng??anchorLatLng.getLng(),sido:area.sido||'',sigungu:area.sigungu||'',dong:area.dong||''})
-          });
-          if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
-          else toast('즐겨찾기 추가에 실패했습니다.');
-        });
+        document.getElementById('hoverFavBtn')?.addEventListener('click',()=>openFavoriteRegistration([{
+          name:centerName,category:'행정복지센터',address:jibun||rec?.addr||'',road_address:road||'',
+          phone:rec?.phone||'',lat:destPt?.lat??anchorLatLng.getLat(),lng:destPt?.lng??anchorLatLng.getLng(),
+          sido:area.sido||'',sigungu:area.sigungu||'',dong:area.dong||''
+        }]));
       },0);
     }catch{}
   }
@@ -1327,16 +1365,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const kUrl=kakaoRouteURL('car',lastSearch,destPt,lastSearchLabel||'출발지',center.name), nUrl=naverRouteURL('car',lastSearch,destPt,lastSearchLabel||'출발지',center.name);
     body.innerHTML=`<h3 style="margin:0 0 4px;font-size:16px;font-weight:800">${escHtml(center.name||'행정복지센터')}</h3><div class="muted">${escHtml((area.sido||'')+' '+(area.sigungu||'')+' · '+(area.dong||''))}</div><div style="margin-top:8px;font-size:13px;color:#334155;line-height:1.5">${center.road?`<div><b>도로명</b> ${escHtml(center.road)}</div>`:''}${center.jibun?`<div><b>지번</b> ${escHtml(center.jibun)}</div>`:''}${center.phone?`<div><b>전화</b> ${escHtml(center.phone)}</div>`:''}</div><div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap"><a target="_blank" href="${kUrl}" class="iconbtn kakao-route"><span class="ico ico-kakao"></span>카카오 길찾기</a><a target="_blank" href="${nUrl}" class="iconbtn naver-route"><span class="ico ico-naver"></span>네이버 길찾기</a><button id="infoCopyBtn" class="iconbtn">복사</button><button id="infoFavBtn" class="iconbtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button></div><div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap"><button id="btnShowCar" class="iconbtn" style="font-size:11px">자동차선</button><button id="btnShowWalk" class="iconbtn" style="font-size:11px">도보선</button></div><div id="routeMetrics" class="metric" style="display:none"><span><b>예상 거리</b></span><span id="distTxt" style="margin-left:auto;font-weight:700">-</span></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b style="font-size:13px">내 맛집</b><div style="display:flex;gap:4px"><button id="openRestAllBtn" class="mini-btn">전체보기</button><button id="toggleRestLockBtn" class="mini-btn">${restUnlocked?'잠금':'열기'}</button><button id="openRestAddBtn" class="iconbtn" style="height:26px;background:#2563eb;border-color:#2563eb;color:#fff;font-size:11px">+ 추가</button></div></div><div id="restList"></div></div>`;
     document.getElementById('infoCopyBtn')?.addEventListener('click',()=>{ navigator.clipboard.writeText(center.road||center.jibun||center.addr||''); toast('복사했습니다.'); });
-    document.getElementById('infoFavBtn')?.addEventListener('click', async ()=>{
-      if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
-      const r=await fetch('/api/favorites',{
-        method:'POST',
-        headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
-        body:JSON.stringify({ownerId:currentUser,name:center.name||'행정복지센터',category:'행정복지센터',address:center.jibun||center.addr||'',road_address:center.road||'',phone:center.phone||'',lat:destPt?.lat??null,lng:destPt?.lng??null,sido:area.sido||'',sigungu:area.sigungu||'',dong:area.dong||''})
-      });
-      if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
-      else toast('즐겨찾기 추가에 실패했습니다.');
-    });
+    document.getElementById('infoFavBtn')?.addEventListener('click',()=>openFavoriteRegistration([{
+    name:center.name||'행정복지센터',category:'행정복지센터',address:center.jibun||center.addr||'',
+    road_address:center.road||'',phone:center.phone||'',lat:destPt?.lat??null,lng:destPt?.lng??null,
+    sido:area.sido||'',sigungu:area.sigungu||'',dong:area.dong||''
+    }]));
     document.getElementById('btnShowCar')?.addEventListener('click',()=>{ if(routeLineCar) routeLineCar.setMap(map); if(routeLineWalk) routeLineWalk.setMap(null); });
     document.getElementById('btnShowWalk')?.addEventListener('click',()=>{ if(routeLineCar) routeLineCar.setMap(null); if(routeLineWalk) routeLineWalk.setMap(map); });
     document.getElementById('openRestAllBtn')?.addEventListener('click',(e)=>{ e.stopPropagation(); if(!currentUser){ toast('로그인 후 전체보기를 사용할 수 있습니다.'); return; } const m=document.getElementById('v233RestAllModal'), mk=document.getElementById('v233RestAllMask'); if(m&&mk){ mk.style.display='block'; m.style.display='block'; if(typeof window.v233LoadAllRestaurants==='function') window.v233LoadAllRestaurants(); } });
@@ -1355,7 +1388,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(!aptPanel){
       aptPanel=document.createElement('div'); aptPanel.id='aptPanel'; aptPanel.className='panel'; aptPanel.style.cssText='right:auto;left:14px;top:14px';
       const showAdmReview = (isAdminMode && adminToken) ? 'inline-block' : 'none';
-      aptPanel.innerHTML=`<div class="phdr" style="gap:4px"><b style="margin-right:auto"><span id="aptDongTitle">관할 아파트</span> <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptReviewBtn" style="display:${showAdmReview};color:#fff;border-color:#2563eb;background:#2563eb">전체반영</button><button id="aptManageBtn" style="color:#047857;border-color:#a7f3d0;background:#ecfdf5">수정</button><button id="aptExcelBtn" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff">CSV</button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
+      aptPanel.innerHTML=`<div class="phdr" style="gap:4px"><b style="margin-right:auto"><span id="aptDongTitle">관할 아파트</span> <span id="aptCountTxt" style="color:#2563eb;font-size:12px"></span></b><button id="aptReviewBtn" style="display:${showAdmReview};color:#fff;border-color:#2563eb;background:#2563eb">전체반영</button><button id="aptManageBtn" style="color:#047857;border-color:#a7f3d0;background:#ecfdf5">수정</button><button id="aptExcelBtn" type="button" title="아파트 목록 CSV 다운로드" aria-label="아파트 목록 CSV 다운로드" style="display:none;color:#1e3a8a;border-color:#bfdbfe;background:#eff6ff"><svg class="download-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></button><button id="aptToggle">펼치기</button></div><div class="pbody" id="aptBody" style="max-height:56vh;overflow-y:auto;font-size:13px;line-height:1.6"></div>`;
       document.getElementById('wrap').appendChild(aptPanel);
       document.getElementById('aptToggle').onclick=function(){ aptPanel.classList.toggle('collapsed'); this.textContent=aptPanel.classList.contains('collapsed')?'펼치기':'접기'; };
       document.getElementById('aptExcelBtn').onclick=function(){
@@ -1982,17 +2015,10 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         document.getElementById('searchEcho').style.display = 'flex';
         await findDongAndShow(lastSearch);
       });
-      document.getElementById('aptFavAddBtn')?.addEventListener('click', async ()=>{
-        if(!currentUser){ toast('로그인 후 즐겨찾기에 추가할 수 있습니다.'); return; }
-        const a = window.__currentArea || {};
-        const r=await fetch('/api/favorites',{
-          method:'POST',
-          headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},
-          body:JSON.stringify({ownerId:currentUser,name:name||'아파트',category:'아파트',address:dispAddr||'',road_address:dispRoad||'',lat:numLat,lng:numLng,sido:a.sido||'',sigungu:a.sigungu||'',dong:a.dong||''})
-        });
-        if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('즐겨찾기에 추가했습니다.'); }
-        else toast('즐겨찾기 추가에 실패했습니다.');
-      });
+      document.getElementById('aptFavAddBtn')?.addEventListener('click',()=>openFavoriteRegistration([{
+        name:name||'아파트',category:'아파트',address:dispAddr||'',road_address:dispRoad||'',
+        lat:numLat,lng:numLng,...(window.__currentArea||{})
+      }]));
     }, 0);
   };
 
@@ -2378,52 +2404,37 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
     const favMask=document.getElementById('favModalMask'), favModal=document.getElementById('favModal');
     const closeFav=()=>{ favMask.style.display='none'; favModal.style.display='none'; editingFavId=null; selectedFavDrafts=[]; };
-    document.getElementById('openFavAddBtn')?.addEventListener('click',async()=>{
-      if(!currentUser){ toast('로그인 후 추가할 수 있습니다.'); return; }
-      favMenu.style.display='none'; editingFavId=null; selectedFavDrafts=[];
-      document.getElementById('favModalTitle').firstChild.textContent='즐겨찾기 등록';
-      document.getElementById('favSearchSection').style.display='block'; document.getElementById('favSearchInput').value=''; document.getElementById('favSearchResults').style.display='none'; document.getElementById('favFormStep').style.display='none';
-      document.getElementById('favNameInput').value=''; document.getElementById('favCategory').value=''; document.getElementById('favMemo').value='';
-      document.getElementById('favNameInput').parentElement.style.display='';
-      try{ await loadFavoriteGroups(); }catch(e){ toast(e.message||'그룹을 불러오지 못했습니다.'); return; }
-      favMask.style.display='block'; favModal.style.display='block'; document.getElementById('favSearchInput').focus();
-    });
+    document.getElementById('openFavAddBtn')?.addEventListener('click',()=>openFavoriteRegistration());
     document.getElementById('favModalClose')?.addEventListener('click',closeFav); document.getElementById('favCancelBtn')?.addEventListener('click',closeFav); favMask?.addEventListener('click',closeFav);
     let favSearchResultsData=[], favSearchSelected=new Set();
+    const chooseBtn=document.getElementById('favChooseSearchResultsBtn');
+    const searchActions=document.getElementById('favSearchActions');
     const doFavSearch=async()=>{
       const q=document.getElementById('favSearchInput').value.trim(); if(!q) return;
       const list=await restKeyword((currentArea.sigungu?currentArea.sigungu+' ':'')+q,10);
       favSearchResultsData=list; favSearchSelected=new Set();
       const box=document.getElementById('favSearchResults'); box.style.display='block';
-      box.innerHTML=list.length?list.map((it,i)=>`<label class="sl-item" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="fav-search-chk" data-idx="${i}"><div style="min-width:0"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name)}</div></div></label>`).join('')+'<div style="padding:8px;display:flex;justify-content:flex-end"><button type="button" class="mbtn primary" id="favChooseSearchResultsBtn" disabled>선택한 장소 추가 (0)</button></div>':'<div style="padding:10px;text-align:center;font-size:12px">검색 결과 없음</div>';
-      const chooseBtn=box.querySelector('#favChooseSearchResultsBtn');
+      box.innerHTML=list.length?list.map((it,i)=>`<label class="sl-item" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="fav-search-chk" data-idx="${i}"><div style="min-width:0"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name)}</div></div></label>`).join(''):'<div style="padding:10px;text-align:center;font-size:12px">검색 결과 없음</div>';
+      searchActions.style.display=list.length?'flex':'none';
+      chooseBtn.disabled=true; chooseBtn.textContent='선택한 장소 추가 (0)';
       box.querySelectorAll('.fav-search-chk').forEach(chk=>chk.addEventListener('change',()=>{
         const idx=Number(chk.dataset.idx);
         if(chk.checked) favSearchSelected.add(idx); else favSearchSelected.delete(idx);
-        if(chooseBtn){ chooseBtn.disabled=!favSearchSelected.size; chooseBtn.textContent=`선택한 장소 추가 (${favSearchSelected.size})`; }
+        chooseBtn.disabled=!favSearchSelected.size; chooseBtn.textContent=`선택한 장소 추가 (${favSearchSelected.size})`;
       }));
-      chooseBtn?.addEventListener('click',()=>{
-        selectedFavDrafts=[...favSearchSelected].map(i=>favSearchResultsData[i]).filter(Boolean);
-        if(!selectedFavDrafts.length) return;
-        const multi=selectedFavDrafts.length>1;
-        document.getElementById('favSelectedSummary').textContent=multi
-          ? `${selectedFavDrafts.length}개 장소 선택됨: ${selectedFavDrafts.slice(0,3).map(it=>it.place_name).join(', ')}${selectedFavDrafts.length>3?' 외':''}`
-          : `${selectedFavDrafts[0].place_name} · ${selectedFavDrafts[0].road_address_name||selectedFavDrafts[0].address_name}`;
-        document.getElementById('favNameInput').parentElement.style.display=multi?'none':'';
-        document.getElementById('favNameInput').value=multi?'':selectedFavDrafts[0].place_name||'';
-        document.getElementById('favCategory').value='장소';
-        document.getElementById('favMemo').value='';
-        document.getElementById('favFormStep').style.display='block';
-      });
     };
+    chooseBtn?.addEventListener('click',()=>{
+      const drafts=[...favSearchSelected].map(i=>favSearchResultsData[i]).filter(Boolean);
+      if(drafts.length) openFavoriteRegistration(drafts);
+    });
     document.getElementById('favSearchBtn')?.addEventListener('click',doFavSearch);
     document.getElementById('favSearchInput')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doFavSearch(); });
     document.getElementById('favSaveBtn')?.addEventListener('click',async()=>{
       if(!currentUser) return;
-      const nameVal=document.getElementById('favNameInput').value.trim(), catVal=document.getElementById('favCategory').value.trim()||'장소', memoVal=document.getElementById('favMemo').value.trim().slice(0,100);
+      const nameVal=document.getElementById('favNameInput').value.trim(), memoVal=document.getElementById('favMemo').value.trim().slice(0,100);
       const groupName=document.getElementById('favGroupSelect').value;
       if(editingFavId){
-        const r=await fetch(`/api/favorites/${encodeURIComponent(editingFavId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,category:catVal,groupName,memo:memoVal})});
+        const r=await fetch(`/api/favorites/${encodeURIComponent(editingFavId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,groupName,memo:memoVal})});
         const result=await r.json().catch(()=>({}));
         if(r.ok){ closeFav(); await loadFavorites(); toast('수정되었습니다.'); }
         else toast(result.error||'수정에 실패했습니다.');
@@ -2432,7 +2443,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       if(!selectedFavDrafts.length) return;
       const results=await Promise.all(selectedFavDrafts.map(async draft=>{
         try{
-          const r=await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:selectedFavDrafts.length===1?(nameVal||draft.place_name):draft.place_name,category:catVal,groupName,address:draft.address_name||'',road_address:draft.road_address_name||'',phone:draft.phone||'',memo:memoVal,lat:draft.y,lng:draft.x,url:draft.place_url||'',sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
+          const r=await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:selectedFavDrafts.length===1?(nameVal||draft.name):draft.name,category:draft.category,groupName,address:draft.address,road_address:draft.road_address,phone:draft.phone,memo:memoVal,lat:draft.lat,lng:draft.lng,url:draft.url,sido:draft.sido,sigungu:draft.sigungu,dong:draft.dong})});
           const result=await r.json().catch(()=>({}));
           return r.ok?{ok:true,item:result}:{ok:false,error:result.error||'저장 요청에 실패했습니다.'};
         }catch(e){ return {ok:false,error:e.message||'요청 중 오류가 발생했습니다.'}; }
@@ -3143,7 +3154,7 @@ window.addEventListener('click', function(ev){
       `<button type="button" data-juso-ov-fav class="iconbtn" style="color:#2563eb;border-color:#bfdbfe;background:#eff6ff">★ 즐겨찾기 추가</button>` +
       `</div>`;
     box.querySelector('[data-juso-ov-close]')?.addEventListener('click', (e) => { e.stopPropagation(); closeJusoOverlay(); });
-    box.querySelector('[data-juso-ov-fav]')?.addEventListener('click', (e) => { e.stopPropagation(); addJusoToFavorites(it); });
+    box.querySelector('[data-juso-ov-fav]')?.addEventListener('click', (e) => { e.stopPropagation(); addJusoToFavorites(it,{lat,lng}); });
     box.querySelector('[data-juso-ov-search]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       const inp = document.getElementById('addr');
@@ -3231,7 +3242,7 @@ window.addEventListener('click', function(ev){
     }
     if(typeof window.revealMap === 'function') window.revealMap();
   }
-  async function addJusoToFavorites(it){
+  async function addJusoToFavorites(it, coordinates){
     const owner = (localStorage.getItem('dc_user') || '').trim().toLowerCase();
     if(!owner){
       window.toast?.('로그인 후 즐겨찾기에 추가할 수 있습니다.');
@@ -3239,30 +3250,11 @@ window.addEventListener('click', function(ev){
     }
     const name = it.bdNm || it.roadAddr || it.jibunAddr || '선택 주소';
     const addr = it.roadAddr || it.jibunAddr || '';
-    const geo = await geocodeWithBackendOrKakao(addr, name);
-    try{
-      const res = await fetch('/api/favorites', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ownerId: owner,
-          name,
-          address: addr,
-          jibunAddress: it.jibunAddr || '',
-          zipNo: it.zipNo || '',
-          lat: geo?.lat ?? null,
-          lng: geo?.lng ?? null
-        })
-      });
-      if(res.ok){
-        window.toast?.('즐겨찾기에 추가했습니다.');
-        window.loadFavorites?.();
-      } else {
-        window.toast?.('즐겨찾기 추가에 실패했습니다.');
-      }
-    }catch{
-      window.toast?.('즐겨찾기 요청 중 오류가 발생했습니다.');
-    }
+    const geo = coordinates || await geocodeWithBackendOrKakao(addr, name);
+    window.openFavoriteRegistration([{
+      name,address:it.jibunAddr||addr,road_address:it.roadAddr||'',
+      lat:geo?.lat??null,lng:geo?.lng??null,category:'주소'
+    }]);
   }
   async function applyJusoItemToMap(it){
     syncEchoFromJuso(it);
