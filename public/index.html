@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>전국 관할 행정복지센터 · v1.2</title>
+<title>전국 관할 행정복지센터 · v2.3</title>
 <link rel="preconnect" href="https://dapi.kakao.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -1032,96 +1032,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     renderGuideBlocks();
     render();
   <\/script>
-
-<div id="admUsersMask" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:12000"></div>
-<div id="admUsersModal" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(680px,94vw);max-height:86vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.28);z-index:12001;padding:18px;font-size:13px;color:#0f172a">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-    <b style="font-size:15px">관리자 회원 · 접속 현황 및 승인제 설정</b>
-    <button type="button" id="admUsersClose" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer">닫기</button>
-  </div>
-  <div id="admUsersSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px"></div>
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;margin-bottom:12px">
-    <div>
-      <b>신규 가입 관리자 승인제</b>
-      <div style="font-size:11.5px;color:#64748b">OFF: 추천인 검증 후 즉시 활성 / ON: 가입 시 승인대기(pending)</div>
-    </div>
-    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700">
-      <input type="checkbox" id="admApprovalToggle"> <span id="admApprovalStateTxt">OFF</span>
-    </label>
-  </div>
-  <div id="admUsersList" style="display:flex;flex-direction:column;gap:6px"></div>
-</div>
-<script>
-(function(){
-  const mask = document.getElementById('admUsersMask');
-  const modal = document.getElementById('admUsersModal');
-  const close = ()=>{ if(mask) mask.style.display='none'; if(modal) modal.style.display='none'; };
-  document.getElementById('admUsersClose')?.addEventListener('click', close);
-  mask?.addEventListener('click', close);
-
-  async function loadOverview(){
-    const tok = sessionStorage.getItem('dc_admin_token') || '';
-    if(!tok){ alert('관리자 로그인이 필요합니다.'); return; }
-    const r = await fetch('/api/admin/users/overview', { headers: { 'x-admin-token': tok } });
-    const j = await r.json().catch(()=>({}));
-    if(!r.ok || !j.ok){ alert(j.error||'불러오기 실패'); return; }
-    const s = j.summary || {};
-    document.getElementById('admUsersSummary').innerHTML =
-      `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">총 가입</div><b style="font-size:16px">${s.total||0}명</b><div style="font-size:10.5px;color:#64748b">활성 ${s.active||0} · 대기 ${s.pending||0} · 정지 ${s.suspended||0}</div></div>`+
-      `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">현재 접속 (5분)</div><b style="font-size:16px;color:#16a34a">${s.onlineNow||0}명</b></div>`+
-      `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">최근 24시간</div><b style="font-size:16px;color:#2563eb">${s.active24h||0}명</b></div>`;
-    const tog = document.getElementById('admApprovalToggle');
-    const txt = document.getElementById('admApprovalStateTxt');
-    const enabled = Boolean(j.settings?.signupApprovalRequired);
-    if(tog) tog.checked = enabled;
-    if(txt) txt.textContent = enabled ? 'ON' : 'OFF';
-    const box = document.getElementById('admUsersList');
-    box.innerHTML = (j.users||[]).map(u=>{
-      const badge = u.status==='active'?'#16a34a':(u.status==='pending'?'#d97706':'#dc2626');
-      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px">
-        <div style="min-width:0">
-          <b>${u.displayId}</b> <span style="font-size:11px;color:${badge};font-weight:700">[${u.status}]</span>
-          <div style="font-size:11px;color:#64748b">추천인: ${u.referrerId||'-'} · 최근활동: ${u.lastActiveAt?new Date(u.lastActiveAt).toLocaleString('ko-KR'):'-'}</div>
-        </div>
-        <div style="display:flex;gap:4px;flex-shrink:0">
-          <button type="button" data-uid="${u.userId}" data-st="active" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:6px;cursor:pointer">승인</button>
-          <button type="button" data-uid="${u.userId}" data-st="suspended" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer">정지</button>
-        </div>
-      </div>`;
-    }).join('') || '<div style="color:#64748b;font-size:12px">등록된 사용자가 없습니다.</div>';
-    box.querySelectorAll('.adm-ust-btn').forEach(btn=>{
-      btn.addEventListener('click', async ()=>{
-        const rr = await fetch('/api/admin/users/'+encodeURIComponent(btn.dataset.uid)+'/status',{
-          method:'PATCH', headers:{'Content-Type':'application/json','x-admin-token':tok},
-          body:JSON.stringify({status:btn.dataset.st})
-        });
-        if(rr.ok) loadOverview(); else alert('상태 변경 실패');
-      });
-    });
-  }
-
-  document.getElementById('admApprovalToggle')?.addEventListener('change', async (e)=>{
-    const tok = sessionStorage.getItem('dc_admin_token') || '';
-    const enabled = Boolean(e.target.checked);
-    const r = await fetch('/api/admin/settings/approval',{
-      method:'PUT', headers:{'Content-Type':'application/json','x-admin-token':tok},
-      body:JSON.stringify({enabled, threshold:100})
-    });
-    if(r.ok){
-      document.getElementById('admApprovalStateTxt').textContent = enabled ? 'ON' : 'OFF';
-    } else {
-      e.target.checked = !enabled;
-      alert('설정 변경 실패');
-    }
-  });
-
-  document.getElementById('admUsersBtn')?.addEventListener('click', ()=>{
-    if(mask) mask.style.display='block';
-    if(modal) modal.style.display='block';
-    loadOverview();
-  });
-})();
-<\/script>
 
 </body></html>`);
     win.document.close();
@@ -3054,6 +2964,21 @@ window.addEventListener('click', function(ev){
   let jusoMarker = null;
   let jusoOverlay = null;
   let suppressNextJuso = false;
+  function dismissStrip(){
+    const sp = document.getElementById('srchPanel');
+    if(sp) delete sp.dataset.jusoActive;
+  }
+  function syncEchoFromJuso(it){
+    if(!it) return;
+    const road = String(it.roadAddr || it.bdNm || '-');
+    const jibun = String(it.jibunAddr || '-');
+    const er = document.getElementById('echoRoad');
+    const ej = document.getElementById('echoJibun');
+    const se = document.getElementById('searchEcho');
+    if(er) er.textContent = road;
+    if(ej) ej.textContent = jibun;
+    if(se) se.style.display = 'flex';
+  }
   function closeJusoOverlay(){
     if(jusoOverlay){ try{ jusoOverlay.setMap(null); }catch{} jusoOverlay = null; }
   }
@@ -3346,5 +3271,97 @@ window.addEventListener('click', function(ev){
       }, true);
     })();
   </script>
+
+<div id="admUsersMask" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:12000"></div>
+<div id="admUsersModal" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(680px,94vw);max-height:86vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.28);z-index:12001;padding:18px;font-size:13px;color:#0f172a">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <b style="font-size:15px">관리자 회원 · 접속 현황 및 승인제 설정</b>
+    <button type="button" id="admUsersClose" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer">닫기</button>
+  </div>
+  <div id="admUsersSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;margin-bottom:12px">
+    <div>
+      <b>신규 가입 관리자 승인제</b>
+      <div style="font-size:11.5px;color:#64748b">OFF: 추천인 검증 후 즉시 활성 / ON: 가입 시 승인대기(pending)</div>
+    </div>
+    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700">
+      <input type="checkbox" id="admApprovalToggle"> <span id="admApprovalStateTxt">OFF</span>
+    </label>
+  </div>
+  <div id="admUsersList" style="display:flex;flex-direction:column;gap:6px"></div>
+</div>
+<script>
+(function(){
+  const mask = document.getElementById('admUsersMask');
+  const modal = document.getElementById('admUsersModal');
+  const close = ()=>{ if(mask) mask.style.display='none'; if(modal) modal.style.display='none'; };
+  document.getElementById('admUsersClose')?.addEventListener('click', close);
+  mask?.addEventListener('click', close);
+
+  async function loadOverview(){
+    const tok = sessionStorage.getItem('dc_admin_token') || '';
+    if(!tok){ alert('관리자 로그인이 필요합니다.'); return; }
+    const r = await fetch('/api/admin/users/overview', { headers: { 'x-admin-token': tok } });
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok || !j.ok){ alert(j.error||'불러오기 실패'); return; }
+    const s = j.summary || {};
+    document.getElementById('admUsersSummary').innerHTML =
+      `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">총 가입</div><b style="font-size:16px">${s.total||0}명</b><div style="font-size:10.5px;color:#64748b">활성 ${s.active||0} · 대기 ${s.pending||0} · 정지 ${s.suspended||0}</div></div>`+
+      `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">현재 접속 (5분)</div><b style="font-size:16px;color:#16a34a">${s.onlineNow||0}명</b></div>`+
+      `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">최근 24시간</div><b style="font-size:16px;color:#2563eb">${s.active24h||0}명</b></div>`;
+    const tog = document.getElementById('admApprovalToggle');
+    const txt = document.getElementById('admApprovalStateTxt');
+    const enabled = Boolean(j.settings?.signupApprovalRequired);
+    if(tog) tog.checked = enabled;
+    if(txt) txt.textContent = enabled ? 'ON' : 'OFF';
+    const box = document.getElementById('admUsersList');
+    box.innerHTML = (j.users||[]).map(u=>{
+      const badge = u.status==='active'?'#16a34a':(u.status==='pending'?'#d97706':'#dc2626');
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px">
+        <div style="min-width:0">
+          <b>${(window.escHtml?window.escHtml(u.displayId):u.displayId)}</b> <span style="font-size:11px;color:${badge};font-weight:700">[${(window.escHtml?window.escHtml(u.status):u.status)}]</span>
+          <div style="font-size:11px;color:#64748b">추천인: ${(window.escHtml?window.escHtml(u.referrerId||'-'):(u.referrerId||'-'))} · 최근활동: ${u.lastActiveAt?new Date(u.lastActiveAt).toLocaleString('ko-KR'):'-'}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0">
+          <button type="button" data-uid="${(window.escHtml?window.escHtml(u.userId):u.userId)}" data-st="active" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:6px;cursor:pointer">승인</button>
+          <button type="button" data-uid="${(window.escHtml?window.escHtml(u.userId):u.userId)}" data-st="suspended" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer">정지</button>
+        </div>
+      </div>`;
+    }).join('') || '<div style="color:#64748b;font-size:12px">등록된 사용자가 없습니다.</div>';
+    box.querySelectorAll('.adm-ust-btn').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const rr = await fetch('/api/admin/users/'+encodeURIComponent(btn.dataset.uid)+'/status',{
+          method:'PATCH', headers:{'Content-Type':'application/json','x-admin-token':tok},
+          body:JSON.stringify({status:btn.dataset.st})
+        });
+        if(rr.ok) loadOverview(); else alert('상태 변경 실패');
+      });
+    });
+  }
+
+  document.getElementById('admApprovalToggle')?.addEventListener('change', async (e)=>{
+    const tok = sessionStorage.getItem('dc_admin_token') || '';
+    const enabled = Boolean(e.target.checked);
+    const r = await fetch('/api/admin/settings/approval',{
+      method:'PUT', headers:{'Content-Type':'application/json','x-admin-token':tok},
+      body:JSON.stringify({enabled, threshold:100})
+    });
+    if(r.ok){
+      document.getElementById('admApprovalStateTxt').textContent = enabled ? 'ON' : 'OFF';
+    } else {
+      e.target.checked = !enabled;
+      alert('설정 변경 실패');
+    }
+  });
+
+  document.getElementById('admUsersBtn')?.addEventListener('click', ()=>{
+    if(mask) mask.style.display='block';
+    if(modal) modal.style.display='block';
+    loadOverview();
+  });
+})();
+</script>
+
+
 </body>
 </html>
