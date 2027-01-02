@@ -259,10 +259,20 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                 <button id="favMakeQrBtn" class="btn sm">QR 만들기</button>
                 <button id="favPrintSheetBtn" class="btn sm" style="background:#0f172a;color:#fff;border-color:#0f172a">A4 인쇄</button>
                 <button id="favCsvBtn" class="btn sm" style="background:#fff;color:#1e3a8a;border-color:#bfdbfe">CSV</button>
+                <button id="favGroupViewBtn" class="btn sm">그룹별 보기</button>
+                <button id="favCreateGroupBtn" class="btn sm">+ 그룹명</button>
                 <button id="openFavAddBtn" class="btn primary sm">+ 추가</button>
               </div>
             </div>
             <div class="dm-body" id="favList"><div class="fav-empty">등록된 즐겨찾기가 없습니다.</div></div>
+            <div id="favGroupView" style="display:none;border-top:1px solid #e2e8f0;padding:9px 10px;background:#f8fafc">
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:7px">
+                <label for="favGroupFilter" style="font-size:11px;font-weight:700;color:#334155">그룹 선택</label>
+                <select id="favGroupFilter" style="flex:1;min-width:0;height:30px;padding:0 7px;border:1px solid #cbd5e1;border-radius:7px;background:#fff"></select>
+                <button id="favGroupQrBtn" class="btn sm" style="white-space:nowrap">선택 그룹 QR A4</button>
+              </div>
+              <div id="favGroupItems" style="max-height:240px;overflow:auto"></div>
+            </div>
             <div id="favQrPreview" style="display:none;border-top:1px solid #e2e8f0;background:#f8fafc;padding:8px 10px;max-height:220px;overflow-y:auto"></div>
           </div>
         </span>
@@ -339,10 +349,10 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     </div>
     <div id="acctDelPane" style="display:none">
       <div class="field"><label>확인용 비밀번호</label><input id="acctDelPw" type="password"></div>
-      <div style="margin:6px 0 8px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;font-size:12px;line-height:1.45;text-align:left"><b>주의:</b> 아래 항목에 체크하면 <b>개인 매뉴얼·수수료 변경본</b>, 즐겨찾기·맛집·관할 아파트(추가/수정/숨김), 민원서류 안내 수정 이력 등 <b>모든 저장 데이터가 즉시 함께 영구 삭제</b>됩니다. 체크하지 않으면 아이디만 삭제되고 기존 저장 데이터는 유지됩니다. (복구 불가)</div>
+      <div style="margin:6px 0 8px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;font-size:12px;line-height:1.45;text-align:left"><b>주의:</b> 아래 항목에 체크하면 <b>개인 매뉴얼·수수료 변경본</b>, 즐겨찾기·즐겨찾기 그룹·맛집·관할 아파트(추가/수정/숨김), 민원서류 안내 수정 이력 등 <b>모든 저장 데이터가 즉시 함께 영구 삭제</b>됩니다. 체크하지 않으면 아이디만 삭제되고 기존 저장 데이터는 유지됩니다. (복구 불가)</div>
       <label style="border:1px solid #fecaca;background:#fff;border-radius:8px;width:100%;box-sizing:border-box;height:auto;padding:9px 12px;margin-bottom:12px;display:flex;align-items:flex-start;justify-content:flex-start;gap:8px;text-align:left;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.45;font-size:12px;cursor:pointer">
         <input type="checkbox" id="acctPurgeChk" style="margin-top:2px;flex-shrink:0">
-        <span>이 아이디에 저장된 <b>모든 데이터(개인 매뉴얼·수수료 변경본·즐겨찾기·맛집·관할 아파트 추가/수정/숨김·민원서류 안내 수정 이력)</b>도 함께 영구 삭제</span></label>
+        <span>이 아이디에 저장된 <b>모든 데이터(개인 매뉴얼·수수료 변경본·즐겨찾기·즐겨찾기 그룹·맛집·관할 아파트 추가/수정/숨김·민원서류 안내 수정 이력)</b>도 함께 영구 삭제</span></label>
       <div style="display:flex;justify-content:flex-end;gap:8px">
         <button id="acctDeleteBtn" class="mbtn danger">아이디 영구 삭제</button>
       </div>
@@ -365,6 +375,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       <div id="favSelectedSummary" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:700;margin-bottom:10px"></div>
       <div class="field"><label>명칭</label><input id="favNameInput" type="text"></div>
       <div class="field"><label>분류 (선택)</label><input id="favCategory" type="text" placeholder="분류 입력"></div>
+      <div class="field"><label>그룹 (선택)</label><div style="display:flex;gap:6px"><select id="favGroupSelect" style="flex:1;min-width:0"><option value="">그룹 없음</option></select><button type="button" id="favAddGroupBtn" class="mbtn" style="white-space:nowrap">+ 그룹명 추가</button></div></div>
       <div class="field"><label style="display:flex;justify-content:space-between;align-items:center"><span>메모 (선택 · 최대 100자)</span><span id="favMemoCnt" style="font-size:11px;color:#64748b">0/100</span></label><input id="favMemo" type="text" maxlength="100" placeholder="메모 입력 (최대 100자)"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
         <button id="favCancelBtn" class="mbtn">취소</button>
@@ -566,7 +577,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   let startOverlay = null, centerOverlay = null, myLocOverlay = null, hoverOverlay = null;
   let lastSearch = null, lastSearchLabel = null, lastCenter = null, mapShown = false;
   let routeSeq = 0, hoverSeq = 0;
-  let favItems = [], checkedFavIds = new Set(), favOverlays = {}, selectedFavDraft = null;
+  let favItems = [], favGroups = [], checkedFavIds = new Set(), favOverlays = {}, selectedFavDrafts = [];
   let favQrGenerated = false;
   const favQrMap = new Map();
 
@@ -735,16 +746,56 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   async function loadFavorites(){
     favQrGenerated=false; favQrMap.clear();
     const prevBox=document.getElementById('favQrPreview'); if(prevBox){ prevBox.style.display='none'; prevBox.innerHTML=''; }
-    if(!currentUser){ favItems=[]; document.getElementById('favCountBadge').textContent=''; renderFavList(); clearFavOverlays(); return; }
+    if(!currentUser){ favItems=[]; favGroups=[]; document.getElementById('favCountBadge').textContent=''; renderFavList(); renderFavGroupView(); clearFavOverlays(); return; }
     try{
       const r=await fetch('/api/favorites?ownerId='+encodeURIComponent(currentUser));
-      if(!r.ok) return;
+      if(!r.ok) throw new Error('즐겨찾기를 불러오지 못했습니다.');
       favItems=await r.json();
+      await loadFavoriteGroups();
       document.getElementById('favCountBadge').textContent=favItems.length?`(${favItems.length})`:'';
-      renderFavList(); syncFavOverlays();
-    }catch{}
+      renderFavList(); renderFavGroupView(); syncFavOverlays();
+    }catch(e){ toast(e.message||'즐겨찾기를 불러오지 못했습니다.'); }
   }
   window.loadFavorites = loadFavorites;
+  async function loadFavoriteGroups(){
+    const r=await fetch('/api/favorite-groups?ownerId='+encodeURIComponent(currentUser));
+    if(!r.ok) throw new Error('즐겨찾기 그룹을 불러오지 못했습니다.');
+    favGroups=await r.json();
+    const select=document.getElementById('favGroupSelect');
+    const current=select?.value||'';
+    if(select) select.innerHTML='<option value="">그룹 없음</option>'+favGroups.map(g=>`<option value="${escHtml(g.name)}">${escHtml(g.name)}</option>`).join('');
+    if(select) select.value=favGroups.some(g=>g.name===current)?current:'';
+    renderFavGroupView();
+  }
+  async function createFavoriteGroup(){
+    if(!currentUser){ toast('로그인 후 그룹을 만들 수 있습니다.'); return; }
+    const name=window.prompt('추가할 그룹명을 입력하세요. (최대 40자)');
+    if(name===null) return;
+    const groupName=name.trim().slice(0,40);
+    if(!groupName){ toast('그룹명을 입력해 주세요.'); return; }
+    try{
+      const r=await fetch('/api/favorite-groups',{method:'POST',headers:{'Content-Type':'application/json',...(isAdminMode&&adminToken?{'x-admin-token':adminToken}:{})},body:JSON.stringify({ownerId:currentUser,name:groupName})});
+      const result=await r.json().catch(()=>({}));
+      if(!r.ok){ toast(result.error||'그룹을 추가하지 못했습니다.'); return; }
+      await loadFavoriteGroups();
+      const select=document.getElementById('favGroupSelect');
+      if(select) select.value=result.name||groupName;
+      toast('그룹을 추가했습니다.');
+    }catch(e){ toast(e.message||'그룹을 추가하지 못했습니다.'); }
+  }
+  function renderFavGroupView(){
+    const filter=document.getElementById('favGroupFilter'), box=document.getElementById('favGroupItems');
+    if(!filter||!box) return;
+    const selected=filter.value;
+    filter.innerHTML='<option value="">그룹 선택</option>'+favGroups.map(g=>`<option value="${escHtml(g.name)}">${escHtml(g.name)}</option>`).join('');
+    if(favGroups.some(g=>g.name===selected)) filter.value=selected;
+    else filter.value='';
+    const groupName=filter.value;
+    const items=favItems.filter(it=>(it.groupName||'')===groupName);
+    if(!groupName){ box.innerHTML=`<div class="fav-empty">${favGroups.length?'그룹을 선택해 주세요.':'그룹명을 추가해 주세요.'}</div>`; return; }
+    if(!items.length){ box.innerHTML='<div class="fav-empty">이 그룹에 등록된 즐겨찾기가 없습니다.</div>'; return; }
+    box.innerHTML=items.map(it=>`<div style="padding:7px 8px;border:1px solid #e2e8f0;border-radius:7px;background:#fff;margin-bottom:5px"><b style="font-size:12px">${escHtml(it.name)}</b><div style="font-size:10px;color:#64748b;margin-top:2px">${escHtml(it.road_address||it.address||'')}</div></div>`).join('');
+  }
 
   function buildQrDestUrl(item){
     const q = item.road_address || item.address || item.name || '';
@@ -782,10 +833,10 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       }).join('');
   }
 
-  function openFavoritesQrSheet(){
-    if(!favQrGenerated) generateFavoritesQr();
+  function openFavoritesQrSheet(items=null, groupName=''){
+    if(!items&&!favQrGenerated) generateFavoritesQr();
     const checked = favItems.filter(it => checkedFavIds.has(it.id) && favQrMap.has(it.id));
-    const seed = (checked.length ? checked : favItems.filter(it => favQrMap.has(it.id))).slice(0, 20);
+    const seed = items || (checked.length ? checked : favItems.filter(it => favQrMap.has(it.id)));
     if(!seed.length){ toast('인쇄할 즐겨찾기 QR이 없습니다.'); return; }
     const initialCards = seed.map(it => ({
       id: it.id,
@@ -887,7 +938,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     <div class="banner-wrap">
       <img id="bannerLogo" class="banner-logo" alt="로고">
       <div style="flex:1">
-        <div class="banner-title" contenteditable="true">관할·주요기관 길안내 QR 시트</div>
+        <div class="banner-title" contenteditable="true">${escHtml(groupName?`${groupName} 즐겨찾기 QR 시트`:'관할·주요기관 길안내 QR 시트')}</div>
         <div class="banner-sub" contenteditable="true">스마트폰 카메라로 스캔하면 앱이 없어도 모바일 웹 지도에서 바로 연결됩니다.</div>
       </div>
     </div>
@@ -1038,11 +1089,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   function openFavEditModal(item){
     if(!currentUser){ toast('로그인 후 수정할 수 있습니다.'); return; }
-    editingFavId=item.id; selectedFavDraft=null;
+    editingFavId=item.id; selectedFavDrafts=[];
     document.getElementById('favModalTitle').firstChild.textContent='즐겨찾기 수정';
     document.getElementById('favSearchSection').style.display='none'; document.getElementById('favFormStep').style.display='block';
     document.getElementById('favSelectedSummary').textContent=item.road_address||item.address||item.name;
     document.getElementById('favNameInput').value=item.name||''; document.getElementById('favCategory').value=item.category||''; document.getElementById('favMemo').value=item.memo||'';
+    const groupSelect=document.getElementById('favGroupSelect'); if(groupSelect) groupSelect.value=item.groupName||'';
+    document.getElementById('favNameInput').parentElement.style.display='';
     document.getElementById('favModalMask').style.display='block'; document.getElementById('favModal').style.display='block';
   }
 
@@ -1052,7 +1105,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(!favItems.length){ box.innerHTML='<div class="fav-empty">등록된 즐겨찾기가 없습니다.<br><b>+ 추가</b>로 장소를 등록해 두세요.</div>'; return; }
     box.innerHTML=favItems.map(it=>{
       const checked=checkedFavIds.has(it.id)?'checked':''; const hasMemo=Boolean(it.memo&&String(it.memo).trim());
-      return `<div data-id="${escHtml(it.id)}"><div class="fav-row"><input type="checkbox" class="fav-chk" data-id="${escHtml(it.id)}" ${checked}><div class="fav-info" data-id="${escHtml(it.id)}"><div class="fav-name">${escHtml(it.name)}<span class="fav-tag">${escHtml(it.category||'장소')}</span></div><div class="fav-addr">${escHtml(it.road_address||it.address||'')}</div></div><button type="button" class="mini-btn fav-edit-btn" data-id="${escHtml(it.id)}">수정</button>${hasMemo?`<button type="button" class="mini-btn fav-memo-btn" data-id="${escHtml(it.id)}">메모</button>`:''}<button class="fav-del" data-id="${escHtml(it.id)}" title="삭제">×</button></div>${hasMemo?`<div class="fav-memo-box" data-id="${escHtml(it.id)}"><div class="fav-memo">${escHtml(it.memo)}</div></div>`:''}</div>`;
+      return `<div data-id="${escHtml(it.id)}"><div class="fav-row"><input type="checkbox" class="fav-chk" data-id="${escHtml(it.id)}" ${checked}><div class="fav-info" data-id="${escHtml(it.id)}"><div class="fav-name">${escHtml(it.name)}<span class="fav-tag">${escHtml(it.category||'장소')}</span>${it.groupName?`<span class="fav-tag" style="background:#ecfdf5;color:#047857">${escHtml(it.groupName)}</span>`:''}</div><div class="fav-addr">${escHtml(it.road_address||it.address||'')}</div></div><button type="button" class="mini-btn fav-edit-btn" data-id="${escHtml(it.id)}">수정</button>${hasMemo?`<button type="button" class="mini-btn fav-memo-btn" data-id="${escHtml(it.id)}">메모</button>`:''}<button class="fav-del" data-id="${escHtml(it.id)}" title="삭제">×</button></div>${hasMemo?`<div class="fav-memo-box" data-id="${escHtml(it.id)}"><div class="fav-memo">${escHtml(it.memo)}</div></div>`:''}</div>`;
     }).join('');
     box.querySelectorAll('.fav-chk').forEach(chk=>chk.addEventListener('change', ()=>{
       const id=chk.dataset.id, item=favItems.find(x=>x.id===id); if(!item) return;
@@ -1079,8 +1132,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(!currentUser){ toast('로그인 후 이용할 수 있습니다.'); return; }
     if(!favItems.length){ toast('다운로드할 즐겨찾기가 없습니다.'); return; }
     const esc=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-    let csv='\uFEFF이름,분류,도로명주소,지번주소,전화번호,메모,위도,경도,등록일\n';
-    favItems.forEach(it=>{ csv+=[it.name,it.category,it.road_address,it.address,it.phone,it.memo,it.lat,it.lng,it.createdAt].map(esc).join(',')+'\n'; });
+    let csv='\uFEFF이름,분류,그룹,도로명주소,지번주소,전화번호,메모,위도,경도,등록일\n';
+    favItems.forEach(it=>{ csv+=[it.name,it.category,it.groupName,it.road_address,it.address,it.phone,it.memo,it.lat,it.lng,it.createdAt].map(esc).join(',')+'\n'; });
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
     a.download=`즐겨찾기_${currentUser}_${new Date().toISOString().slice(0,10)}.csv`; a.click();
   }
@@ -2285,8 +2338,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('acctDeleteBtn')?.addEventListener('click',async()=>{
       const pw=document.getElementById('acctDelPw').value.trim(), purge=document.getElementById('acctPurgeChk').checked;
       const delMsg = purge
-        ? '정말 이 아이디와 모든 데이터를 영구 삭제할까요?\n\n[삭제 대상]\n- 계정 및 개인 매뉴얼/수수료 변경본\n- 즐겨찾기·맛집·관할 아파트(추가/수정/숨김)\n- 민원서류 안내 수정 이력\n\n※ 삭제 후 복구할 수 없습니다.'
-        : '정말 이 아이디를 삭제할까요?\n\n- 계정만 삭제됩니다.\n- 체크하지 않아 개인 매뉴얼/수수료 변경본·즐겨찾기·맛집·관할 아파트·수정 이력은 유지됩니다.';
+        ? '정말 이 아이디와 모든 데이터를 영구 삭제할까요?\n\n[삭제 대상]\n- 계정 및 개인 매뉴얼/수수료 변경본\n- 즐겨찾기·즐겨찾기 그룹·맛집·관할 아파트(추가/수정/숨김)\n- 민원서류 안내 수정 이력\n\n※ 삭제 후 복구할 수 없습니다.'
+        : '정말 이 아이디를 삭제할까요?\n\n- 계정만 삭제됩니다.\n- 체크하지 않아 개인 매뉴얼/수수료 변경본·즐겨찾기·즐겨찾기 그룹·맛집·관할 아파트·수정 이력은 유지됩니다.';
       if(!confirm(delMsg)) return;
       if(purge && !confirm('최종 확인: 모든 저장 데이터가 영구 삭제됩니다. 계속 진행할까요?')) return;
       const r=await fetch('/api/auth',{method:'DELETE',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({userId:currentUser,password:pw,purgeData:purge})});
@@ -2300,42 +2353,93 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     document.getElementById('favMakeQrBtn')?.addEventListener('click',generateFavoritesQr);
     document.getElementById('favPrintSheetBtn')?.addEventListener('click',openFavoritesQrSheet);
     document.getElementById('favCsvBtn')?.addEventListener('click',downloadFavCSV);
+    document.getElementById('favGroupViewBtn')?.addEventListener('click',()=>{
+      const panel=document.getElementById('favGroupView');
+      panel.style.display=panel.style.display==='none'?'block':'none';
+      if(panel.style.display==='block') renderFavGroupView();
+    });
+    document.getElementById('favCreateGroupBtn')?.addEventListener('click',createFavoriteGroup);
+    document.getElementById('favGroupFilter')?.addEventListener('change',renderFavGroupView);
+    document.getElementById('favGroupQrBtn')?.addEventListener('click',()=>{
+      const groupName=document.getElementById('favGroupFilter').value;
+      if(!groupName){ toast('먼저 그룹을 선택해 주세요.'); return; }
+      const items=favItems.filter(it=>(it.groupName||'')===groupName);
+      if(!items.length){ toast('이 그룹에 등록된 즐겨찾기가 없습니다.'); return; }
+      openFavoritesQrSheet(items,groupName);
+    });
+    document.getElementById('favAddGroupBtn')?.addEventListener('click',createFavoriteGroup);
 
     document.getElementById('tabCenterBtn')?.addEventListener('click',()=>{ mobileActiveTab='center'; panelsEverOpened=true; syncMobilePanels(); });
     document.getElementById('tabAptBtn')?.addEventListener('click',()=>{ mobileActiveTab='apt'; panelsEverOpened=true; syncMobilePanels(); });
     window.addEventListener('resize',syncMobilePanels);
 
     const favMask=document.getElementById('favModalMask'), favModal=document.getElementById('favModal');
-    const closeFav=()=>{ favMask.style.display='none'; favModal.style.display='none'; editingFavId=null; };
-    document.getElementById('openFavAddBtn')?.addEventListener('click',()=>{
+    const closeFav=()=>{ favMask.style.display='none'; favModal.style.display='none'; editingFavId=null; selectedFavDrafts=[]; };
+    document.getElementById('openFavAddBtn')?.addEventListener('click',async()=>{
       if(!currentUser){ toast('로그인 후 추가할 수 있습니다.'); return; }
-      favMenu.style.display='none'; editingFavId=null; selectedFavDraft=null;
+      favMenu.style.display='none'; editingFavId=null; selectedFavDrafts=[];
       document.getElementById('favModalTitle').firstChild.textContent='즐겨찾기 등록';
       document.getElementById('favSearchSection').style.display='block'; document.getElementById('favSearchInput').value=''; document.getElementById('favSearchResults').style.display='none'; document.getElementById('favFormStep').style.display='none';
       document.getElementById('favNameInput').value=''; document.getElementById('favCategory').value=''; document.getElementById('favMemo').value='';
+      document.getElementById('favNameInput').parentElement.style.display='';
+      try{ await loadFavoriteGroups(); }catch(e){ toast(e.message||'그룹을 불러오지 못했습니다.'); return; }
       favMask.style.display='block'; favModal.style.display='block'; document.getElementById('favSearchInput').focus();
     });
     document.getElementById('favModalClose')?.addEventListener('click',closeFav); document.getElementById('favCancelBtn')?.addEventListener('click',closeFav); favMask?.addEventListener('click',closeFav);
+    let favSearchResultsData=[], favSearchSelected=new Set();
     const doFavSearch=async()=>{
       const q=document.getElementById('favSearchInput').value.trim(); if(!q) return;
       const list=await restKeyword((currentArea.sigungu?currentArea.sigungu+' ':'')+q,10);
+      favSearchResultsData=list; favSearchSelected=new Set();
       const box=document.getElementById('favSearchResults'); box.style.display='block';
-      box.innerHTML=list.length?list.map((it,i)=>`<div class="sl-item" data-idx="${i}"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name)}</div></div>`).join(''):'<div style="padding:10px;text-align:center;font-size:12px">검색 결과 없음</div>';
-      box.querySelectorAll('.sl-item').forEach(el=>el.addEventListener('click',()=>{ const it=list[parseInt(el.dataset.idx,10)]; selectedFavDraft=it; box.style.display='none'; document.getElementById('favSelectedSummary').textContent=it.place_name+' · '+(it.road_address_name||it.address_name); document.getElementById('favNameInput').value=it.place_name||''; document.getElementById('favFormStep').style.display='block'; }));
+      box.innerHTML=list.length?list.map((it,i)=>`<label class="sl-item" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="fav-search-chk" data-idx="${i}"><div style="min-width:0"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name)}</div></div></label>`).join('')+'<div style="padding:8px;display:flex;justify-content:flex-end"><button type="button" class="mbtn primary" id="favChooseSearchResultsBtn" disabled>선택한 장소 추가 (0)</button></div>':'<div style="padding:10px;text-align:center;font-size:12px">검색 결과 없음</div>';
+      const chooseBtn=box.querySelector('#favChooseSearchResultsBtn');
+      box.querySelectorAll('.fav-search-chk').forEach(chk=>chk.addEventListener('change',()=>{
+        const idx=Number(chk.dataset.idx);
+        if(chk.checked) favSearchSelected.add(idx); else favSearchSelected.delete(idx);
+        if(chooseBtn){ chooseBtn.disabled=!favSearchSelected.size; chooseBtn.textContent=`선택한 장소 추가 (${favSearchSelected.size})`; }
+      }));
+      chooseBtn?.addEventListener('click',()=>{
+        selectedFavDrafts=[...favSearchSelected].map(i=>favSearchResultsData[i]).filter(Boolean);
+        if(!selectedFavDrafts.length) return;
+        const multi=selectedFavDrafts.length>1;
+        document.getElementById('favSelectedSummary').textContent=multi
+          ? `${selectedFavDrafts.length}개 장소 선택됨: ${selectedFavDrafts.slice(0,3).map(it=>it.place_name).join(', ')}${selectedFavDrafts.length>3?' 외':''}`
+          : `${selectedFavDrafts[0].place_name} · ${selectedFavDrafts[0].road_address_name||selectedFavDrafts[0].address_name}`;
+        document.getElementById('favNameInput').parentElement.style.display=multi?'none':'';
+        document.getElementById('favNameInput').value=multi?'':selectedFavDrafts[0].place_name||'';
+        document.getElementById('favCategory').value='장소';
+        document.getElementById('favMemo').value='';
+        document.getElementById('favFormStep').style.display='block';
+      });
     };
     document.getElementById('favSearchBtn')?.addEventListener('click',doFavSearch);
     document.getElementById('favSearchInput')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doFavSearch(); });
     document.getElementById('favSaveBtn')?.addEventListener('click',async()=>{
       if(!currentUser) return;
       const nameVal=document.getElementById('favNameInput').value.trim(), catVal=document.getElementById('favCategory').value.trim()||'장소', memoVal=document.getElementById('favMemo').value.trim().slice(0,100);
+      const groupName=document.getElementById('favGroupSelect').value;
       if(editingFavId){
-        const r=await fetch(`/api/favorites/${encodeURIComponent(editingFavId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,category:catVal,memo:memoVal})});
+        const r=await fetch(`/api/favorites/${encodeURIComponent(editingFavId)}`,{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal,category:catVal,groupName,memo:memoVal})});
+        const result=await r.json().catch(()=>({}));
         if(r.ok){ closeFav(); await loadFavorites(); toast('수정되었습니다.'); }
+        else toast(result.error||'수정에 실패했습니다.');
         return;
       }
-      if(!selectedFavDraft) return;
-      const r=await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:nameVal||selectedFavDraft.place_name,category:catVal,address:selectedFavDraft.address_name||'',road_address:selectedFavDraft.road_address_name||'',phone:selectedFavDraft.phone||'',memo:memoVal,lat:selectedFavDraft.y,lng:selectedFavDraft.x,url:selectedFavDraft.place_url||'',sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
-      if(r.ok){ const saved=await r.json(); checkedFavIds.add(saved.id); closeFav(); await loadFavorites(); revealMap(); showFavOverlay(saved); toast('저장되었습니다.'); }
+      if(!selectedFavDrafts.length) return;
+      const results=await Promise.all(selectedFavDrafts.map(async draft=>{
+        try{
+          const r=await fetch('/api/favorites',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({ownerId:currentUser,name:selectedFavDrafts.length===1?(nameVal||draft.place_name):draft.place_name,category:catVal,groupName,address:draft.address_name||'',road_address:draft.road_address_name||'',phone:draft.phone||'',memo:memoVal,lat:draft.y,lng:draft.x,url:draft.place_url||'',sido:currentArea.sido,sigungu:currentArea.sigungu,dong:currentArea.dong})});
+          const result=await r.json().catch(()=>({}));
+          return r.ok?{ok:true,item:result}:{ok:false,error:result.error||'저장 요청에 실패했습니다.'};
+        }catch(e){ return {ok:false,error:e.message||'요청 중 오류가 발생했습니다.'}; }
+      }));
+      const saved=results.filter(result=>result.ok&&result.item).map(result=>result.item);
+      saved.forEach(item=>checkedFavIds.add(item.id));
+      closeFav(); await loadFavorites();
+      if(saved.length){ revealMap(); saved.forEach(showFavOverlay); }
+      const failed=results.find(result=>!result.ok);
+      toast(saved.length===results.length?`${saved.length}곳을 즐겨찾기에 추가했습니다.`:`${saved.length}곳 추가, ${results.length-saved.length}곳 실패했습니다.${failed?.error?' '+failed.error:''}`);
     });
 
     const restMask=document.getElementById('restModalMask'), restModal=document.getElementById('restModal');
@@ -3706,43 +3810,6 @@ window.addEventListener('click', function(ev){
   }
   setInterval(ensureRecoveryBox, 1000);
 
-  // 4. 즐겨찾기 그룹별 보기 및 A4 출력 버튼 추가
-  function ensureFavGroupPrint(){
-    const favHdr = document.querySelector('#favPanel .fav-actions, #favBox .fav-actions, #favQrPreview')?.parentElement;
-    if (!favHdr || document.getElementById('dcFavGroupPrintBtn')) return;
-    const btn = document.createElement('button');
-    btn.id = 'dcFavGroupPrintBtn';
-    btn.type = 'button';
-    btn.textContent = '그룹별 A4 출력';
-    btn.className = 'mini-btn';
-    btn.style.marginLeft = '4px';
-    btn.addEventListener('click', () => {
-      const items = Array.isArray(window.favItems) ? window.favItems : [];
-      if (!items.length) { if (typeof toast === 'function') toast('출력할 즐겨찾기가 없습니다.'); return; }
-      const groups = {};
-      items.forEach(it => {
-        const g = (it.category || '기타').trim() || '기타';
-        if (!groups[g]) groups[g] = [];
-        groups[g].push(it);
-      });
-      const win = window.open('', '_blank', 'width=900,height=1000');
-      if (!win) return;
-      const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-      const sections = Object.entries(groups).map(([g, arr]) => `
-        <div style="margin-bottom:18px;break-inside:avoid">
-          <h3 style="margin:0 0 8px;padding:6px 10px;background:#eff6ff;border-left:4px solid #2563eb;font-size:14px">${esc(g)} (${arr.length})</h3>
-          <table style="width:100%;border-collapse:collapse;font-size:12px">
-            <thead><tr><th style="border:1px solid #cbd5e1;padding:6px;text-align:left">장소명</th><th style="border:1px solid #cbd5e1;padding:6px;text-align:left">주소</th><th style="border:1px solid #cbd5e1;padding:6px;text-align:left">메모</th></tr></thead>
-            <tbody>${arr.map(x => `<tr><td style="border:1px solid #cbd5e1;padding:6px"><b>${esc(x.name)}</b></td><td style="border:1px solid #cbd5e1;padding:6px">${esc(x.road_address||x.address||'')}</td><td style="border:1px solid #cbd5e1;padding:6px">${esc(x.memo||'')}</td></tr>`).join('')}</tbody>
-          </table>
-        </div>
-      `).join('');
-      win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>즐겨찾기 그룹별 A4 출력</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:'Malgun Gothic',sans-serif;color:#0f172a}@media print{button{display:none}}</style></head><body><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">즐겨찾기 그룹별 목록</h2><button onclick="window.print()">A4 인쇄</button></div>${sections}</body></html>`);
-      win.document.close();
-    });
-    favHdr.appendChild(btn);
-  }
-  setInterval(ensureFavGroupPrint, 1500);
 })();
 </script>
 

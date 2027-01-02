@@ -41,3 +41,8 @@
 - 복구 코드 기반 비밀번호 찾기/재설정 (`POST /api/auth/reset-password`, `supabase_schema.sql` `recovery_code_hash` 컬럼 추가)
 - 맛집 리스트 UI 개선('전체보기' 모달, 메모칸 초기화) 및 Enter 키 일괄 제출 연결
 - 작은 모니터(공공기관 민원대 1280px~1920px·반 분할 화면) 잘림 방지 (`flex-wrap`, `예상 거리` `km` 단위 보정)
+
+## 즐겨찾기 그룹 기능
+- 즐겨찾기 등록/수정에서 그룹명을 추가하고, 만든 그룹을 즐겨찾기에 지정할 수 있습니다. 검색 결과는 여러 장소를 한 번에 선택해 같은 분류·그룹으로 등록할 수 있습니다.
+- 즐겨찾기 메뉴의 **그룹별 보기**에서 그룹을 선택해 목록을 확인하고, 해당 그룹의 QR 시트를 A4로 출력할 수 있습니다.
+- Supabase 사용 환경에서는 `supabase_schema.sql`을 실행해 `dc_favorites.group_name` 및 `dc_favorite_groups` 테이블을 추가해야 합니다. 로컬 JSON 저장 환경은 별도 작업 없이 새 파일을 생성합니다.

@@ -208,6 +208,11 @@ if (!fs.existsSync(FAV_JSON)) fs.writeFileSync(FAV_JSON, '[]', 'utf8');
 function readFavoritesLocal(){ try { const p = safeParseJSON(fs.readFileSync(FAV_JSON,'utf8')); return Array.isArray(p)?p:[]; } catch { return []; } }
 function writeFavoritesLocal(list){ writeFileAtomic(FAV_JSON, JSON.stringify(list, null, 2)); }
 
+const FAV_GROUPS_JSON = path.join(DATA_DIR, 'favorite-groups.json');
+if (!fs.existsSync(FAV_GROUPS_JSON)) fs.writeFileSync(FAV_GROUPS_JSON, '[]', 'utf8');
+function readFavoriteGroupsLocal(){ try { const p = safeParseJSON(fs.readFileSync(FAV_GROUPS_JSON,'utf8')); return Array.isArray(p)?p:[]; } catch { return []; } }
+function writeFavoriteGroupsLocal(list){ writeFileAtomic(FAV_GROUPS_JSON, JSON.stringify(list, null, 2)); }
+
 const REST_JSON = path.join(DATA_DIR, 'restaurants.json');
 if (!fs.existsSync(REST_JSON)) fs.writeFileSync(REST_JSON, '[]', 'utf8');
 function readRestaurantsLocal(){ try { const d = safeParseJSON(fs.readFileSync(REST_JSON,'utf8')); return Array.isArray(d)?d:[]; } catch { return []; } }
@@ -236,6 +241,7 @@ function readNoticeLocal(){ try { return safeParseJSON(fs.readFileSync(NOTICE_JS
 function favFromDb(r){
   return {
     id: r.id, ownerId: r.owner_id, name: r.name, category: r.category || '기관',
+    groupName: r.group_name || '',
     address: r.address || '', road_address: r.road_address || '', phone: r.phone || '',
     memo: r.memo || '', lat: r.lat, lng: r.lng, url: r.url || '',
     sido: r.sido || '', sigungu: r.sigungu || '', dong: r.dong || '',
@@ -588,6 +594,7 @@ app.delete('/api/auth', async (req, res) => {
       if (purgeData) {
         try { await sb.delete('/dc_guide_user_data', { params: { user_id: 'eq.' + normId } }); } catch (ge) { console.warn('[dc_guide_user_data delete]', ge.message); }
         await sb.delete('/dc_favorites', { params: { owner_id: 'eq.' + normId } });
+        await sb.delete('/dc_favorite_groups', { params: { owner_id: 'eq.' + normId } });
         await sb.delete('/dc_restaurants', { params: { owner_id: 'eq.' + normId } });
         await sb.delete('/dc_custom_apartments', { params: { owner_id: 'eq.' + normId } });
         try { await sb.delete('/dc_guide_history', { params: { user_id: 'eq.' + normId } }); } catch (ghe) { console.warn('[dc_guide_history delete]', ghe.message); }
@@ -610,6 +617,7 @@ app.delete('/api/auth', async (req, res) => {
       }
       if (purgeData) {
         writeFavoritesLocal(readFavoritesLocal().filter(it => it && normalizeId(it.ownerId) !== found.key));
+        writeFavoriteGroupsLocal(readFavoriteGroupsLocal().filter(it => it && normalizeId(it.ownerId) !== found.key));
         writeRestaurantsLocal(readRestaurantsLocal().filter(it => it && normalizeId(it.ownerId || it.author) !== found.key));
         writeCustomAptsLocal(readCustomAptsLocal().filter(it => it && normalizeId(it.ownerId) !== found.key));
       }
@@ -620,6 +628,44 @@ app.delete('/api/auth', async (req, res) => {
 });
 
 /* -------------------- 2) 즐겨찾기 -------------------- */
+app.get('/api/favorite-groups', async (req, res) => {
+  try {
+    const ownerId = normalizeId(req.query.ownerId);
+    if (!ownerId) return res.json([]);
+    if (HAS_SUPABASE) {
+      const { data } = await sb.get('/dc_favorite_groups', { params: { owner_id: 'eq.' + ownerId, order: 'created_at.asc', select: '*' } });
+      return res.json((Array.isArray(data) ? data : []).map(r => ({ id: r.id, ownerId: r.owner_id, name: r.name, createdAt: r.created_at })));
+    }
+    return res.json(readFavoriteGroupsLocal().filter(it => it && normalizeId(it.ownerId) === ownerId));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/favorite-groups', async (req, res) => {
+  try {
+    const ownerId = normalizeId(req.body?.ownerId);
+    const name = String(req.body?.name || '').trim().slice(0, 40);
+    if (!ownerId) return res.status(401).json({ error: 'login_required' });
+    if (!name) return res.status(400).json({ error: 'group_name_required' });
+    if (HAS_SUPABASE) {
+      const { data: existing } = await sb.get('/dc_favorite_groups', { params: { owner_id: 'eq.' + ownerId, name: 'eq.' + name, select: '*' } });
+      if (Array.isArray(existing) && existing[0]) {
+        const row = existing[0];
+        return res.json({ id: row.id, ownerId: row.owner_id, name: row.name, createdAt: row.created_at });
+      }
+      const group = { id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6), owner_id: ownerId, name, created_at: new Date().toISOString() };
+      await sb.post('/dc_favorite_groups', group, { headers: { Prefer: 'return=representation' } });
+      return res.status(201).json({ id: group.id, ownerId, name, createdAt: group.created_at });
+    }
+    const groups = readFavoriteGroupsLocal();
+    const existing = groups.find(it => it && normalizeId(it.ownerId) === ownerId && it.name === name);
+    if (existing) return res.json(existing);
+    const group = { id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6), ownerId, name, createdAt: new Date().toISOString() };
+    groups.push(group);
+    writeFavoriteGroupsLocal(groups);
+    return res.status(201).json(group);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/favorites', async (req, res) => {
   try {
     const ownerId = normalizeId(req.query.ownerId);
@@ -634,13 +680,14 @@ app.get('/api/favorites', async (req, res) => {
 
 app.post('/api/favorites', async (req, res) => {
   try {
-    const { ownerId, name, category, address, road_address, phone, memo, lat, lng, url, sido, sigungu, dong } = req.body || {};
+    const { ownerId, name, category, groupName, address, road_address, phone, memo, lat, lng, url, sido, sigungu, dong } = req.body || {};
     const normOwner = normalizeId(ownerId);
     if (!normOwner) return res.status(401).json({ error: 'login_required' });
     const id = Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6);
     const now = new Date().toISOString();
     const newItem = {
       id, ownerId: normOwner, name: String(name || '').trim(), category: String(category || '기관').trim(),
+      groupName: String(groupName || '').trim().slice(0, 40),
       address: String(address || '').trim(), road_address: String(road_address || '').trim(),
       phone: String(phone || '').trim(), memo: String(memo || '').trim().slice(0, 100),
       lat: parseFloat(lat), lng: parseFloat(lng), url: String(url || '').trim(),
@@ -649,7 +696,7 @@ app.post('/api/favorites', async (req, res) => {
     };
     if (HAS_SUPABASE) {
       await sb.post('/dc_favorites', {
-        id, owner_id: normOwner, name: newItem.name, category: newItem.category,
+        id, owner_id: normOwner, name: newItem.name, category: newItem.category, group_name: newItem.groupName,
         address: newItem.address, road_address: newItem.road_address, phone: newItem.phone,
         memo: newItem.memo, lat: isFinite(newItem.lat) ? newItem.lat : null, lng: isFinite(newItem.lng) ? newItem.lng : null,
         url: newItem.url, sido: newItem.sido, sigungu: newItem.sigungu, dong: newItem.dong, created_at: now
@@ -671,6 +718,7 @@ app.patch('/api/favorites/:id', async (req, res) => {
       const patch = { updated_at: new Date().toISOString() };
       if (req.body?.name !== undefined) patch.name = String(req.body.name).trim() || cur.name;
       if (req.body?.category !== undefined) patch.category = String(req.body.category).trim() || '장소';
+      if (req.body?.groupName !== undefined) patch.group_name = String(req.body.groupName).trim().slice(0, 40);
       if (req.body?.memo !== undefined) patch.memo = String(req.body.memo).trim().slice(0, 100);
       const { data: updated } = await sb.patch('/dc_favorites', patch, { params: { id: 'eq.' + id }, headers: { Prefer: 'return=representation' } });
       return res.json(favFromDb(updated[0] || { ...cur, ...patch }));
@@ -680,6 +728,7 @@ app.patch('/api/favorites/:id', async (req, res) => {
     if (ownerId && normalizeId(list[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
     if (req.body?.name !== undefined) list[idx].name = String(req.body.name).trim() || list[idx].name;
     if (req.body?.category !== undefined) list[idx].category = String(req.body.category).trim() || '장소';
+    if (req.body?.groupName !== undefined) list[idx].groupName = String(req.body.groupName).trim().slice(0, 40);
     if (req.body?.memo !== undefined) list[idx].memo = String(req.body.memo).trim().slice(0, 100);
     list[idx].updatedAt = new Date().toISOString(); writeFavoritesLocal(list); return res.json(list[idx]);
   } catch (e) { res.status(500).json({ error: e.message }); }

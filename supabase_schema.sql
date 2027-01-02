@@ -30,6 +30,18 @@ create table if not exists public.dc_favorites (
   updated_at timestamptz
 );
 create index if not exists idx_dc_favorites_owner on public.dc_favorites (owner_id);
+alter table public.dc_favorites add column if not exists group_name text default '';
+
+-- 2-1. 계정별 즐겨찾기 그룹
+create table if not exists public.dc_favorite_groups (
+  id text primary key,
+  owner_id text not null,
+  name text not null,
+  created_at timestamptz not null default now(),
+  unique (owner_id, name)
+);
+create index if not exists idx_dc_favorite_groups_owner on public.dc_favorite_groups (owner_id);
+alter table public.dc_favorite_groups enable row level security;
 
 -- 3. 계정별 내 맛집 테이블
 create table if not exists public.dc_restaurants (
