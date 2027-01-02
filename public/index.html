@@ -1035,164 +1035,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   <\/script>
 
 
-<!-- === v2.3.3 UI/UX 개선 패치 === -->
-<style id="v233-responsive-style">
-  /* 작은 모니터(공공기관 민원대 1280~1920px 및 반 분할) 잘림 방지 */
-  #topbar, .topbar, header { flex-wrap: wrap !important; row-gap: 4px; }
-  .smallpill { white-space: nowrap; }
-  #routeMetrics { flex-wrap: wrap; gap: 6px; padding-right: 4px; }
-  #distTxt { white-space: nowrap; }
-  @media (max-width: 1440px) {
-    .smallpill { padding: 4px 8px !important; font-size: 12px !important; }
-  }
-  @media (max-width: 1100px) {
-    .smallpill { padding: 3px 7px !important; font-size: 11.5px !important; }
-  }
-  .v233-rest-pager { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:8px; font-size:12px; color:#334155; }
-  .v233-rest-pager button { border:1px solid #cbd5e1; background:#fff; border-radius:6px; padding:2px 8px; cursor:pointer; font-size:12px; }
-  .v233-rest-pager button:disabled { opacity:.4; cursor:default; }
-  #v233RestAllMask { display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:12010; }
-  #v233RestAllModal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(720px,94vw); max-height:86vh; overflow:auto; background:#fff; border-radius:14px; box-shadow:0 20px 50px rgba(0,0,0,.28); z-index:12011; padding:18px; font-size:13px; color:#0f172a; }
-  #v233ResetPwMask { display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:12020; }
-  #v233ResetPwModal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px,92vw); background:#fff; border-radius:14px; box-shadow:0 20px 50px rgba(0,0,0,.28); z-index:12021; padding:18px; font-size:13px; color:#0f172a; }
-</style>
-
-<!-- 맛집 전체보기 모달 -->
-<div id="v233RestAllMask"></div>
-<div id="v233RestAllModal">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-    <b style="font-size:15px">내 맛집 전체보기</b>
-    <button type="button" id="v233RestAllClose" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer">닫기</button>
-  </div>
-  <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-    <input id="v233RestSearch" type="text" placeholder="식당명·메모 검색" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px">
-    <select id="v233RestSort" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px">
-      <option value="latest">최신순</option>
-      <option value="rating">별점순</option>
-      <option value="name">이름순</option>
-    </select>
-  </div>
-  <div id="v233RestAllList" style="display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto"></div>
-</div>
-
-<!-- 복구 코드 기반 비밀번호 찾기/재설정 모달 -->
-<div id="v233ResetPwMask"></div>
-<div id="v233ResetPwModal">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-    <b style="font-size:15px">비밀번호 찾기 · 재설정</b>
-    <button type="button" id="v233ResetPwClose" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer">닫기</button>
-  </div>
-  <div style="font-size:12px;color:#64748b;margin-bottom:10px">개인정보 없이 <b>아이디 + 가입 시 발급된 복구 코드</b>로 새 비밀번호를 재설정합니다.</div>
-  <div style="display:flex;flex-direction:column;gap:8px">
-    <input id="v233ResetUserId" type="text" placeholder="아이디" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px">
-    <input id="v233ResetCode" type="text" placeholder="복구 코드 (예: ABCD-1234)" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;text-transform:uppercase">
-    <input id="v233ResetNewPw" type="password" placeholder="새 비밀번호 (4자 이상)" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px">
-    <button type="button" id="v233ResetSubmit" style="padding:8px 12px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">비밀번호 재설정</button>
-    <div id="v233ResetMsg" style="font-size:12px;color:#0f172a"></div>
-  </div>
-</div>
-
-<script id="v233-enhancements">
-(function(){
-  // 1) 맛집 추가 완료 및 창 열기 시 메모 입력칸 초기화
-  function clearRestMemo() {
-    var memo = document.getElementById('restMemo');
-    var cnt = document.getElementById('restMemoCnt');
-    if (memo) memo.value = '';
-    if (cnt) cnt.textContent = '0/100';
-  }
-  document.addEventListener('click', function(e){
-    var t = e.target;
-    if (!t) return;
-    if (t.id === 'restSubmitBtn') setTimeout(clearRestMemo, 350);
-    if (t.id === 'restCancelBtn' || t.id === 'addRestBtn' || t.textContent === '+') {
-      var info = document.getElementById('restSelectedInfo');
-      if (info && !String(info.textContent || '').startsWith('수정 대상:')) clearRestMemo();
-    }
-  }, true);
-
-  // 2) 예상 거리 단위(km) 노출 보정
-  var distEl = document.getElementById('distTxt');
-  if (distEl && window.MutationObserver) {
-    new MutationObserver(function(){
-      var v = String(distEl.textContent || '').trim();
-      if (/^\d+(\.\d+)?$/.test(v)) distEl.textContent = v + ' km';
-    }).observe(distEl, { childList: true, characterData: true, subtree: true });
-  }
-
-  // 3) 한 줄 입력(input) Enter 키 제출 동작 일괄 연결 (textarea는 줄바꿈 유지)
-  document.addEventListener('keydown', function(e){
-    if (e.key !== 'Enter') return;
-    var el = e.target;
-    if (!el || el.tagName !== 'INPUT') return;
-    if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file') return;
-    if (el.id === 'v233ResetUserId' || el.id === 'v233ResetCode' || el.id === 'v233ResetNewPw') {
-      e.preventDefault();
-      document.getElementById('v233ResetSubmit')?.click();
-      return;
-    }
-    if (el.id === 'restMemo' || el.id === 'restNameInput') {
-      e.preventDefault();
-      document.getElementById('restSubmitBtn')?.click();
-      return;
-    }
-    var modal = el.closest('[id$="Modal"], .wcard');
-    if (modal) {
-      var primary = modal.querySelector('#restSubmitBtn, #favSaveBtn, #loginBtn, #admLoginBtn, button.primary, button[type="submit"]');
-      if (primary && primary.offsetParent !== null) {
-        e.preventDefault();
-        primary.click();
-      }
-    }
-  });
-
-  // 4) 비밀번호 찾기 버튼/모달 연결
-  function openResetModal(){
-    document.getElementById('v233ResetPwMask').style.display = 'block';
-    document.getElementById('v233ResetPwModal').style.display = 'block';
-  }
-  function closeResetModal(){
-    document.getElementById('v233ResetPwMask').style.display = 'none';
-    document.getElementById('v233ResetPwModal').style.display = 'none';
-  }
-  document.getElementById('v233ResetPwClose')?.addEventListener('click', closeResetModal);
-  document.getElementById('v233ResetPwMask')?.addEventListener('click', closeResetModal);
-  document.getElementById('v233ResetSubmit')?.addEventListener('click', async function(){
-    var userId = (document.getElementById('v233ResetUserId').value || '').trim();
-    var recoveryCode = (document.getElementById('v233ResetCode').value || '').trim();
-    var newPassword = (document.getElementById('v233ResetNewPw').value || '').trim();
-    var msg = document.getElementById('v233ResetMsg');
-    msg.textContent = '처리 중...';
-    try {
-      var r = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, recoveryCode, newPassword })
-      });
-      var j = await r.json();
-      if (!r.ok || !j.ok) { msg.style.color = '#dc2626'; msg.textContent = j.error || '재설정 실패'; return; }
-      msg.style.color = '#059669';
-      msg.textContent = '완료! 새 복구 코드: ' + (j.recoveryCode || '') + ' (꼭 복사·보관하세요)';
-    } catch (err) {
-      msg.style.color = '#dc2626';
-      msg.textContent = '네트워크 오류: ' + err.message;
-    }
-  });
-
-  // 5) 맛집 전체보기 모달 열기/닫기
-  function closeRestAll(){
-    document.getElementById('v233RestAllMask').style.display = 'none';
-    document.getElementById('v233RestAllModal').style.display = 'none';
-  }
-  document.getElementById('v233RestAllClose')?.addEventListener('click', closeRestAll);
-  document.getElementById('v233RestAllMask')?.addEventListener('click', closeRestAll);
-  window.__v233OpenRestAllModal = function(){
-    document.getElementById('v233RestAllMask').style.display = 'block';
-    document.getElementById('v233RestAllModal').style.display = 'block';
-  };
-})();
-</script>
-
 </body></html>`);
     win.document.close();
   }
@@ -3526,6 +3368,165 @@ window.addEventListener('click', function(ev){
 })();
 </script>
 
+
+
+<!-- === v2.3.3 UI/UX 개선 패치 === -->
+<style id="v233-responsive-style">
+  /* 작은 모니터(공공기관 민원대 1280~1920px 및 반 분할) 잘림 방지 */
+  #topbar, .topbar, header { flex-wrap: wrap !important; row-gap: 4px; }
+  .smallpill { white-space: nowrap; }
+  #routeMetrics { flex-wrap: wrap; gap: 6px; padding-right: 4px; }
+  #distTxt { white-space: nowrap; }
+  @media (max-width: 1440px) {
+    .smallpill { padding: 4px 8px !important; font-size: 12px !important; }
+  }
+  @media (max-width: 1100px) {
+    .smallpill { padding: 3px 7px !important; font-size: 11.5px !important; }
+  }
+  .v233-rest-pager { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:8px; font-size:12px; color:#334155; }
+  .v233-rest-pager button { border:1px solid #cbd5e1; background:#fff; border-radius:6px; padding:2px 8px; cursor:pointer; font-size:12px; }
+  .v233-rest-pager button:disabled { opacity:.4; cursor:default; }
+  #v233RestAllMask { display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:12010; }
+  #v233RestAllModal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(720px,94vw); max-height:86vh; overflow:auto; background:#fff; border-radius:14px; box-shadow:0 20px 50px rgba(0,0,0,.28); z-index:12011; padding:18px; font-size:13px; color:#0f172a; }
+  #v233ResetPwMask { display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:12020; }
+  #v233ResetPwModal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px,92vw); background:#fff; border-radius:14px; box-shadow:0 20px 50px rgba(0,0,0,.28); z-index:12021; padding:18px; font-size:13px; color:#0f172a; }
+</style>
+
+<!-- 맛집 전체보기 모달 -->
+<div id="v233RestAllMask"></div>
+<div id="v233RestAllModal">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <b style="font-size:15px">내 맛집 전체보기</b>
+    <button type="button" id="v233RestAllClose" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer">닫기</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+    <input id="v233RestSearch" type="text" placeholder="식당명·메모 검색" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px">
+    <select id="v233RestSort" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px">
+      <option value="latest">최신순</option>
+      <option value="rating">별점순</option>
+      <option value="name">이름순</option>
+    </select>
+  </div>
+  <div id="v233RestAllList" style="display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto"></div>
+</div>
+
+<!-- 복구 코드 기반 비밀번호 찾기/재설정 모달 -->
+<div id="v233ResetPwMask"></div>
+<div id="v233ResetPwModal">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <b style="font-size:15px">비밀번호 찾기 · 재설정</b>
+    <button type="button" id="v233ResetPwClose" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer">닫기</button>
+  </div>
+  <div style="font-size:12px;color:#64748b;margin-bottom:10px">개인정보 없이 <b>아이디 + 가입 시 발급된 복구 코드</b>로 새 비밀번호를 재설정합니다.</div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <input id="v233ResetUserId" type="text" placeholder="아이디" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px">
+    <input id="v233ResetCode" type="text" placeholder="복구 코드 (예: ABCD-1234)" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;text-transform:uppercase">
+    <input id="v233ResetNewPw" type="password" placeholder="새 비밀번호 (4자 이상)" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px">
+    <button type="button" id="v233ResetSubmit" style="padding:8px 12px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">비밀번호 재설정</button>
+    <div id="v233ResetMsg" style="font-size:12px;color:#0f172a"></div>
+  </div>
+</div>
+
+<script id="v233-enhancements">
+(function(){
+  // 1) 맛집 추가 완료 및 창 열기 시 메모 입력칸 초기화
+  function clearRestMemo() {
+    var memo = document.getElementById('restMemo');
+    var cnt = document.getElementById('restMemoCnt');
+    if (memo) memo.value = '';
+    if (cnt) cnt.textContent = '0/100';
+  }
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    if (!t) return;
+    if (t.id === 'restSubmitBtn') setTimeout(clearRestMemo, 350);
+    if (t.id === 'restCancelBtn' || t.id === 'addRestBtn' || t.textContent === '+') {
+      var info = document.getElementById('restSelectedInfo');
+      if (info && !String(info.textContent || '').startsWith('수정 대상:')) clearRestMemo();
+    }
+  }, true);
+
+  // 2) 예상 거리 단위(km) 노출 보정
+  var distEl = document.getElementById('distTxt');
+  if (distEl && window.MutationObserver) {
+    new MutationObserver(function(){
+      var v = String(distEl.textContent || '').trim();
+      if (/^\d+(\.\d+)?$/.test(v)) distEl.textContent = v + ' km';
+    }).observe(distEl, { childList: true, characterData: true, subtree: true });
+  }
+
+  // 3) 한 줄 입력(input) Enter 키 제출 동작 일괄 연결 (textarea는 줄바꿈 유지)
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter') return;
+    var el = e.target;
+    if (!el || el.tagName !== 'INPUT') return;
+    if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file') return;
+    if (el.id === 'v233ResetUserId' || el.id === 'v233ResetCode' || el.id === 'v233ResetNewPw') {
+      e.preventDefault();
+      document.getElementById('v233ResetSubmit')?.click();
+      return;
+    }
+    if (el.id === 'restMemo' || el.id === 'restNameInput') {
+      e.preventDefault();
+      document.getElementById('restSubmitBtn')?.click();
+      return;
+    }
+    var modal = el.closest('[id$="Modal"], .wcard');
+    if (modal) {
+      var primary = modal.querySelector('#restSubmitBtn, #favSaveBtn, #loginBtn, #admLoginBtn, button.primary, button[type="submit"]');
+      if (primary && primary.offsetParent !== null) {
+        e.preventDefault();
+        primary.click();
+      }
+    }
+  });
+
+  // 4) 비밀번호 찾기 버튼/모달 연결
+  function openResetModal(){
+    document.getElementById('v233ResetPwMask').style.display = 'block';
+    document.getElementById('v233ResetPwModal').style.display = 'block';
+  }
+  function closeResetModal(){
+    document.getElementById('v233ResetPwMask').style.display = 'none';
+    document.getElementById('v233ResetPwModal').style.display = 'none';
+  }
+  document.getElementById('v233ResetPwClose')?.addEventListener('click', closeResetModal);
+  document.getElementById('v233ResetPwMask')?.addEventListener('click', closeResetModal);
+  document.getElementById('v233ResetSubmit')?.addEventListener('click', async function(){
+    var userId = (document.getElementById('v233ResetUserId').value || '').trim();
+    var recoveryCode = (document.getElementById('v233ResetCode').value || '').trim();
+    var newPassword = (document.getElementById('v233ResetNewPw').value || '').trim();
+    var msg = document.getElementById('v233ResetMsg');
+    msg.textContent = '처리 중...';
+    try {
+      var r = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, recoveryCode, newPassword })
+      });
+      var j = await r.json();
+      if (!r.ok || !j.ok) { msg.style.color = '#dc2626'; msg.textContent = j.error || '재설정 실패'; return; }
+      msg.style.color = '#059669';
+      msg.textContent = '완료! 새 복구 코드: ' + (j.recoveryCode || '') + ' (꼭 복사·보관하세요)';
+    } catch (err) {
+      msg.style.color = '#dc2626';
+      msg.textContent = '네트워크 오류: ' + err.message;
+    }
+  });
+
+  // 5) 맛집 전체보기 모달 열기/닫기
+  function closeRestAll(){
+    document.getElementById('v233RestAllMask').style.display = 'none';
+    document.getElementById('v233RestAllModal').style.display = 'none';
+  }
+  document.getElementById('v233RestAllClose')?.addEventListener('click', closeRestAll);
+  document.getElementById('v233RestAllMask')?.addEventListener('click', closeRestAll);
+  window.__v233OpenRestAllModal = function(){
+    document.getElementById('v233RestAllMask').style.display = 'block';
+    document.getElementById('v233RestAllModal').style.display = 'block';
+  };
+})();
+</script>
 
 </body>
 </html>
