@@ -255,13 +255,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                 <div class="dm-title">내 즐겨찾기</div>
                 <div class="dm-sub" id="favScopeLabel">로그인 필요</div>
               </div>
-              <div style="display:flex;gap:4px;flex-wrap:wrap">
-                <button id="favMakeQrBtn" class="btn sm">QR 만들기</button>
-                <button id="favPrintSheetBtn" class="btn sm" style="background:#0f172a;color:#fff;border-color:#0f172a">A4 인쇄</button>
-                <button id="favCsvBtn" class="btn sm" style="background:#fff;color:#1e3a8a;border-color:#bfdbfe">CSV</button>
-                <button id="favGroupViewBtn" class="btn sm">그룹별 보기</button>
-                <button id="favCreateGroupBtn" class="btn sm">+ 그룹명</button>
-                <button id="openFavAddBtn" class="btn primary sm">+ 추가</button>
+              <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%">
+                <button id="favMakeQrBtn" class="btn sm" title="QR 미리보기" style="min-width:0;padding:0 4px;font-size:10px">QR</button>
+                <button id="favPrintSheetBtn" class="btn sm" title="A4 인쇄" style="background:#0f172a;color:#fff;border-color:#0f172a;min-width:0;padding:0 4px;font-size:10px">인쇄</button>
+                <button id="favCsvBtn" class="btn sm" title="CSV 다운로드" style="background:#fff;color:#1e3a8a;border-color:#bfdbfe;min-width:0;padding:0 4px;font-size:10px">CSV</button>
+                <button id="favGroupViewBtn" class="btn sm" title="그룹별 즐겨찾기 보기" style="min-width:0;padding:0 4px;font-size:10px">그룹</button>
+                <button id="favCreateGroupBtn" class="btn sm" title="그룹명 추가" style="min-width:0;padding:0 4px;font-size:10px">+그룹</button>
+                <button id="openFavAddBtn" class="btn primary sm" title="즐겨찾기 추가" style="min-width:0;padding:0 4px;font-size:10px">+추가</button>
               </div>
             </div>
             <div class="dm-body" id="favList"><div class="fav-empty">등록된 즐겨찾기가 없습니다.</div></div>
@@ -759,7 +759,10 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   window.loadFavorites = loadFavorites;
   async function loadFavoriteGroups(){
     const r=await fetch('/api/favorite-groups?ownerId='+encodeURIComponent(currentUser));
-    if(!r.ok) throw new Error('즐겨찾기 그룹을 불러오지 못했습니다.');
+    if(!r.ok){
+      const result=await r.json().catch(()=>({}));
+      throw new Error(result.error||'즐겨찾기 그룹을 불러오지 못했습니다.');
+    }
     favGroups=await r.json();
     const select=document.getElementById('favGroupSelect');
     const current=select?.value||'';

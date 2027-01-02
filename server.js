@@ -637,7 +637,7 @@ app.get('/api/favorite-groups', async (req, res) => {
       return res.json((Array.isArray(data) ? data : []).map(r => ({ id: r.id, ownerId: r.owner_id, name: r.name, createdAt: r.created_at })));
     }
     return res.json(readFavoriteGroupsLocal().filter(it => it && normalizeId(it.ownerId) === ownerId));
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(e.response?.status || 500).json({ error: e.response?.data?.message || e.message }); }
 });
 
 app.post('/api/favorite-groups', async (req, res) => {
@@ -663,7 +663,7 @@ app.post('/api/favorite-groups', async (req, res) => {
     groups.push(group);
     writeFavoriteGroupsLocal(groups);
     return res.status(201).json(group);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(e.response?.status || 500).json({ error: e.response?.data?.message || e.message }); }
 });
 
 app.get('/api/favorites', async (req, res) => {

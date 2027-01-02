@@ -45,4 +45,4 @@
 ## 즐겨찾기 그룹 기능
 - 즐겨찾기 등록/수정에서 그룹명을 추가하고, 만든 그룹을 즐겨찾기에 지정할 수 있습니다. 검색 결과는 여러 장소를 한 번에 선택해 같은 분류·그룹으로 등록할 수 있습니다.
 - 즐겨찾기 메뉴의 **그룹별 보기**에서 그룹을 선택해 목록을 확인하고, 해당 그룹의 QR 시트를 A4로 출력할 수 있습니다.
-- Supabase 사용 환경에서는 `supabase_schema.sql`을 실행해 `dc_favorites.group_name` 및 `dc_favorite_groups` 테이블을 추가해야 합니다. 로컬 JSON 저장 환경은 별도 작업 없이 새 파일을 생성합니다.
+- Supabase 사용 환경에서는 최신 `supabase_schema.sql`을 실행해 `dc_favorites.group_name` 및 `dc_favorite_groups` 테이블·서버 권한을 적용해야 합니다. Render의 `SUPABASE_SERVICE_ROLE_KEY`에는 Supabase 서버용 service-role 비밀 키를 설정합니다(anon/publishable 키는 사용하지 마세요). 키를 클라이언트나 채팅에 공개하지 마세요. 로컬 JSON 저장 환경은 별도 작업 없이 새 파일을 생성합니다.

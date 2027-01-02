@@ -158,7 +158,7 @@ grant select, insert, update, delete
   on public.dc_guide_user_data, public.dc_guide_history
   to service_role;
 
-  lter table public.dc_favorites
+alter table public.dc_favorites
   add column if not exists group_name text default '';
 
 create table if not exists public.dc_favorite_groups (
@@ -173,3 +173,6 @@ create index if not exists idx_dc_favorite_groups_owner
   on public.dc_favorite_groups (owner_id);
 
 alter table public.dc_favorite_groups enable row level security;
+grant select, insert, update, delete
+  on public.dc_favorites, public.dc_favorite_groups
+  to service_role;
