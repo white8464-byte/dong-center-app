@@ -3777,25 +3777,6 @@
   </div>
   <div class="wrap">${bodyHtml}</div>
 
-<script id="dc-guide-backup-guard">
-(function(){
-  const origFetch = window.fetch;
-  window.fetch = async function(input, init){
-    const url = typeof input === 'string' ? input : (input?.url || '');
-    const res = await origFetch.apply(this, arguments);
-    if (url.includes('/api/guide') && (init?.method === 'POST' || init?.method === 'PUT')) {
-      try {
-        const key = 'dc_guide_local_backups_' + (localStorage.getItem('dc_user') || 'guest');
-        const list = JSON.parse(localStorage.getItem(key) || '[]');
-        list.unshift({ ts: new Date().toISOString(), status: res.status, body: init.body || '' });
-        localStorage.setItem(key, JSON.stringify(list.slice(0, 15)));
-      } catch(_){}
-    }
-    return res;
-  };
-})();
-</script>
-
 
 <script id="dc-manual-quota-guard">
 (function(){
@@ -3821,7 +3802,7 @@
       (pct >= 90 ? 'bg-rose-50 border-rose-200 text-rose-700' :
        pct >= 80 ? 'bg-amber-50 border-amber-200 text-amber-800' :
        'bg-slate-50 border-slate-200 text-slate-600');
-    note.textContent = `매뉴얼 저장 한도: 파일당 20MB · 계정/브라우저 총 30MB (현재 ${(used/1048576).toFixed(1)}MB / ${pct}% 사용 · 1,000명 동시 적재 가정 시 약 30GB 상한, 실사용 15~20% 기준 약 20~30GB)`;
+    note.textContent = '매뉴얼 저장 한도: 파일당 20MB · 계정/브라우저 총 30MB (현재 ' + (used/1048576).toFixed(1) + 'MB / ' + pct + '% 사용 · 1,000명 동시 적재 가정 시 약 30GB 상한, 실사용 15~20% 기준 약 20~30GB)';
     kpi.parentNode?.insertBefore(note, kpi.nextSibling);
   }
 
@@ -3852,7 +3833,7 @@
   setInterval(renderQuotaBanner, 2000);
   window.addEventListener('DOMContentLoaded', renderQuotaBanner);
 })();
-</script>
+<\/script>
 
 
 <script id="dc-manual-visibility-guard">
@@ -3877,7 +3858,7 @@
     const wrap = document.createElement('div');
     wrap.id = 'dcManualVisWrap';
     wrap.className = 'sm:col-span-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50 space-y-1.5';
-    wrap.innerHTML = `
+    wrap.innerHTML = \`
       <div class="text-xs font-semibold text-slate-700">공개 범위 (일반 계정 기준)</div>
       <div class="flex flex-wrap gap-3 text-xs">
         <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="private" checked> 본인만 보기</label>
@@ -3885,7 +3866,7 @@
         <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="public"> 전체 공개</label>
       </div>
       <input id="dcManualSharedIds" type="text" placeholder="공유할 아이디 (쉼표 구분, 예: user1, team_a)" class="hidden w-full px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white">
-    `;
+    \`;
     target.parentNode.insertBefore(wrap, target.nextSibling);
     wrap.querySelectorAll('input[name="dcManualVis"]').forEach(r => {
       r.addEventListener('change', () => {
@@ -3930,7 +3911,7 @@
 
   setInterval(() => { ensureVisField(); applyVisibilityFilter(); }, 1200);
 })();
-</script>
+<\/script>
 
 </body>
 </html>`;
