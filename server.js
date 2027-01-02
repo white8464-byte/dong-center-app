@@ -245,45 +245,290 @@ function customAptFromDb(r){
   };
 }
 
-/* -------------------- 1) 계정 인증 -------------------- */
+/* -------------------- 1) 계정 인증 & Stage 1 승인제/활동추적 -------------------- */
+const SETTINGS_JSON = path.join(DATA_DIR, 'app_settings.json');
+const DEFAULT_APP_SETTINGS = { signupApprovalRequired: false, approvalThreshold: 100 };
+
+function readAppSettingsLocal() {
+  try {
+    if (fs.existsSync(SETTINGS_JSON)) {
+      return { ...DEFAULT_APP_SETTINGS, ...safeParseJSON(fs.readFileSync(SETTINGS_JSON, 'utf8')) };
+    }
+  } catch {}
+  return { ...DEFAULT_APP_SETTINGS };
+}
+
+async function getSignupApprovalSetting() {
+  if (HAS_SUPABASE) {
+    try {
+      const { data } = await sb.get('/dc_app_settings', {
+        params: { key: 'eq.signup_approval_required', select: 'value' }
+      });
+      const val = Array.isArray(data) && data[0]?.value ? data[0].value : {};
+      return {
+        signupApprovalRequired: Boolean(val.enabled),
+        approvalThreshold: Number(val.threshold) || 100
+      };
+    } catch {}
+  }
+  return readAppSettingsLocal();
+}
+
+async function setSignupApprovalSetting(enabled, threshold = 100) {
+  const next = { enabled: Boolean(enabled), threshold: Number(threshold) || 100 };
+  if (HAS_SUPABASE) {
+    await sb.post(
+      '/dc_app_settings',
+      { key: 'signup_approval_required', value: next, updated_at: new Date().toISOString() },
+      { headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }
+    );
+    return { signupApprovalRequired: next.enabled, approvalThreshold: next.threshold };
+  }
+  const saved = { signupApprovalRequired: next.enabled, approvalThreshold: next.threshold };
+  writeFileAtomic(SETTINGS_JSON, JSON.stringify(saved, null, 2));
+  return saved;
+}
+
+async function isValidReferrer(rawRef) {
+  const refNorm = normalizeId(rawRef);
+  if (!refNorm) return false;
+  if (ADMIN_ID && refNorm === normalizeId(ADMIN_ID)) return true;
+  if (HAS_SUPABASE) {
+    const { data } = await sb.get('/dc_users', {
+      params: { user_id: 'eq.' + refNorm, select: 'user_id,status' }
+    });
+    const row = Array.isArray(data) && data[0] ? data[0] : null;
+    return Boolean(row && (row.status || 'active') === 'active');
+  }
+  const found = findUserEntry(readUsersLocal(), refNorm);
+  return Boolean(found.entry && (found.entry.status || 'active') === 'active');
+}
+
+async function ensureActiveUser(userId) {
+  const norm = normalizeId(userId);
+  if (!norm) return { ok: false, status: 401, error: 'login_required' };
+  if (HAS_SUPABASE) {
+    const { data } = await sb.get('/dc_users', {
+      params: { user_id: 'eq.' + norm, select: 'user_id,status' }
+    });
+    const row = Array.isArray(data) && data[0] ? data[0] : null;
+    if (!row) return { ok: false, status: 401, error: 'login_required' };
+    if ((row.status || 'active') !== 'active') {
+      return { ok: false, status: 403, error: 'account_' + row.status };
+    }
+    return { ok: true, userId: norm };
+  }
+  const found = findUserEntry(readUsersLocal(), norm);
+  if (!found.entry) return { ok: false, status: 401, error: 'login_required' };
+  const st = found.entry.status || 'active';
+  if (st !== 'active') return { ok: false, status: 403, error: 'account_' + st };
+  return { ok: true, userId: found.key };
+}
+
+async function touchUserActivity(userId, offline = false) {
+  const norm = normalizeId(userId);
+  if (!norm) return;
+  const ts = offline ? null : new Date().toISOString();
+  if (HAS_SUPABASE) {
+    await sb.patch(
+      '/dc_users',
+      { last_active_at: ts },
+      { params: { user_id: 'eq.' + norm }, headers: { Prefer: 'return=minimal' } }
+    ).catch(() => {});
+    return;
+  }
+  await runAuthSerialized(() => {
+    const users = readUsersLocal();
+    const found = findUserEntry(users, norm);
+    if (found.entry) {
+      found.entry.lastActiveAt = ts;
+      users[found.key] = found.entry;
+      saveUsersLocal(users);
+    }
+  });
+}
+
 app.post('/api/auth', async (req, res) => {
   try {
     const rawId = String(req.body?.userId || '').trim();
     const password = String(req.body?.password || '').trim();
     const mode = String(req.body?.mode || 'auto').trim();
+    const referrerId = normalizeId(req.body?.referrerId || '');
     if (!rawId || !password) return res.status(400).json({ error: '아이디와 비밀번호를 입력하세요.' });
     if (rawId.length > 30) return res.status(400).json({ error: '아이디는 30자 이하로 입력하세요.' });
     if (password.length < 4) return res.status(400).json({ error: '비밀번호는 4자 이상 입력하세요.' });
     const normId = normalizeId(rawId);
+    const settings = await getSignupApprovalSetting();
+    const now = new Date().toISOString();
 
     if (HAS_SUPABASE) {
       const { data: rows } = await sb.get('/dc_users', { params: { user_id: 'eq.' + normId, select: '*' } });
       const found = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (!found) {
         if (mode === 'login') return res.status(404).json({ error: '존재하지 않는 아이디입니다.' });
-        await sb.post('/dc_users', { user_id: normId, display_id: rawId, pw_hash: hashPw(password), created_at: new Date().toISOString() }, { headers: { Prefer: 'return=minimal' } });
-        return res.json({ ok: true, userId: normId, displayId: rawId, isNew: true });
+        if (!referrerId) return res.status(400).json({ error: '가입 시 추천인 ID가 필요합니다.', code: 'REFERRER_REQUIRED' });
+        if (!(await isValidReferrer(referrerId))) return res.status(400).json({ error: '유효하지 않은 추천인 ID입니다.' });
+
+        const initialStatus = settings.signupApprovalRequired ? 'pending' : 'active';
+        await sb.post('/dc_users', {
+          user_id: normId,
+          display_id: rawId,
+          pw_hash: hashPw(password),
+          status: initialStatus,
+          referrer_id: referrerId,
+          last_active_at: initialStatus === 'active' ? now : null,
+          approved_at: initialStatus === 'active' ? now : null,
+          created_at: now
+        }, { headers: { Prefer: 'return=minimal' } });
+
+        return res.json({
+          ok: true,
+          userId: normId,
+          displayId: rawId,
+          isNew: true,
+          status: initialStatus,
+          pendingApproval: initialStatus === 'pending',
+          message: initialStatus === 'pending'
+            ? '가입 신청이 완료되었습니다. 관리자 승인 후 이용할 수 있습니다.'
+            : '가입이 완료되었습니다.'
+        });
       }
       if (mode === 'register') return res.status(409).json({ error: '이미 존재하는 아이디입니다.' });
       if (!verifyPw(password, found.pw_hash)) return res.status(403).json({ error: '이미 등록된 아이디이거나 비밀번호가 일치하지 않습니다.' });
-      return res.json({ ok: true, userId: found.user_id, displayId: found.display_id || found.user_id, isNew: false });
+      const userStatus = found.status || 'active';
+      if (userStatus === 'pending') return res.status(403).json({ error: '관리자 승인 대기 중인 계정입니다.', code: 'ACCOUNT_PENDING' });
+      if (userStatus === 'suspended') return res.status(403).json({ error: '사용이 정지되었거나 반려된 계정입니다.', code: 'ACCOUNT_SUSPENDED' });
+      await touchUserActivity(found.user_id, false);
+      return res.json({ ok: true, userId: found.user_id, displayId: found.display_id || found.user_id, isNew: false, status: userStatus });
     }
 
-    const result = await runAuthSerialized(() => {
+    const result = await runAuthSerialized(async () => {
       const users = readUsersLocal();
       const found = findUserEntry(users, normId);
       if (!found.entry) {
         if (mode === 'login') return { status: 404, body: { error: '존재하지 않는 아이디입니다.' } };
-        users[normId] = { displayId: rawId, pw: hashPw(password), createdAt: new Date().toISOString() };
+        if (!referrerId) return { status: 400, body: { error: '가입 시 추천인 ID가 필요합니다.', code: 'REFERRER_REQUIRED' } };
+        if (!(await isValidReferrer(referrerId))) return { status: 400, body: { error: '유효하지 않은 추천인 ID입니다.' } };
+
+        const initialStatus = settings.signupApprovalRequired ? 'pending' : 'active';
+        users[normId] = {
+          displayId: rawId,
+          pw: hashPw(password),
+          status: initialStatus,
+          referrerId,
+          lastActiveAt: initialStatus === 'active' ? now : null,
+          createdAt: now
+        };
         saveUsersLocal(users);
-        return { status: 200, body: { ok: true, userId: normId, displayId: rawId, isNew: true } };
+        return {
+          status: 200,
+          body: {
+            ok: true,
+            userId: normId,
+            displayId: rawId,
+            isNew: true,
+            status: initialStatus,
+            pendingApproval: initialStatus === 'pending',
+            message: initialStatus === 'pending'
+              ? '가입 신청이 완료되었습니다. 관리자 승인 후 이용할 수 있습니다.'
+              : '가입이 완료되었습니다.'
+          }
+        };
       }
       if (mode === 'register') return { status: 409, body: { error: '이미 존재하는 아이디입니다.' } };
       if (!verifyPw(password, found.entry.pw)) return { status: 403, body: { error: '이미 등록된 아이디이거나 비밀번호가 일치하지 않습니다.' } };
-      return { status: 200, body: { ok: true, userId: found.key, displayId: found.entry.displayId || found.key, isNew: false } };
+      const userStatus = found.entry.status || 'active';
+      if (userStatus === 'pending') return { status: 403, body: { error: '관리자 승인 대기 중인 계정입니다.', code: 'ACCOUNT_PENDING' } };
+      if (userStatus === 'suspended') return { status: 403, body: { error: '사용이 정지되었거나 반려된 계정입니다.', code: 'ACCOUNT_SUSPENDED' } };
+      found.entry.lastActiveAt = now;
+      users[found.key] = found.entry;
+      saveUsersLocal(users);
+      return { status: 200, body: { ok: true, userId: found.key, displayId: found.entry.displayId || found.key, isNew: false, status: userStatus } };
     });
     return res.status(result.status).json(result.body);
   } catch (e) { res.status(500).json({ error: e.response?.data?.message || e.message }); }
+});
+
+app.post('/api/ping', async (req, res) => {
+  const userId = normalizeId(req.body?.userId || req.headers['x-user-id'] || '');
+  if (!userId) return res.json({ ok: false });
+  await touchUserActivity(userId, false);
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/logout', async (req, res) => {
+  const userId = normalizeId(req.body?.userId || req.headers['x-user-id'] || '');
+  if (userId) await touchUserActivity(userId, true);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/users/overview', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const settings = await getSignupApprovalSetting();
+    const nowMs = Date.now();
+    const onlineCutoff = nowMs - 5 * 60 * 1000;
+    const dayCutoff = nowMs - 24 * 60 * 60 * 1000;
+    let users = [];
+    if (HAS_SUPABASE) {
+      const { data } = await sb.get('/dc_users', {
+        params: { order: 'created_at.desc', select: 'user_id,display_id,status,referrer_id,last_active_at,created_at,approved_at' }
+      });
+      users = (Array.isArray(data) ? data : []).map(r => ({
+        userId: r.user_id, displayId: r.display_id || r.user_id, status: r.status || 'active',
+        referrerId: r.referrer_id || '', lastActiveAt: r.last_active_at || null, createdAt: r.created_at || null
+      }));
+    } else {
+      users = Object.entries(readUsersLocal()).map(([k, v]) => ({
+        userId: k, displayId: v.displayId || k, status: v.status || 'active',
+        referrerId: v.referrerId || '', lastActiveAt: v.lastActiveAt || null, createdAt: v.createdAt || null
+      })).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    }
+    const summary = {
+      total: users.length,
+      active: users.filter(u => u.status === 'active').length,
+      pending: users.filter(u => u.status === 'pending').length,
+      suspended: users.filter(u => u.status === 'suspended').length,
+      onlineNow: users.filter(u => u.lastActiveAt && new Date(u.lastActiveAt).getTime() >= onlineCutoff).length,
+      active24h: users.filter(u => u.lastActiveAt && new Date(u.lastActiveAt).getTime() >= dayCutoff).length
+    };
+    res.json({ ok: true, settings, summary, users });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+app.put('/api/admin/settings/approval', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const enabled = Boolean(req.body?.enabled);
+    const threshold = Number(req.body?.threshold) || 100;
+    const settings = await setSignupApprovalSetting(enabled, threshold);
+    res.json({ ok: true, settings });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+app.patch('/api/admin/users/:userId/status', async (req, res) => {
+  try {
+    if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const targetId = normalizeId(req.params.userId);
+    const status = String(req.body?.status || '').trim();
+    if (!['active', 'pending', 'suspended'].includes(status)) return res.status(400).json({ ok: false, error: 'invalid_status' });
+    const now = new Date().toISOString();
+    if (HAS_SUPABASE) {
+      const patch = { status, updated_at: now };
+      if (status === 'active') { patch.approved_at = now; patch.approved_by = ADMIN_ID || 'admin'; }
+      await sb.patch('/dc_users', patch, { params: { user_id: 'eq.' + targetId }, headers: { Prefer: 'return=minimal' } });
+    } else {
+      await runAuthSerialized(() => {
+        const users = readUsersLocal();
+        const found = findUserEntry(users, targetId);
+        if (found.entry) {
+          found.entry.status = status; found.entry.updatedAt = now;
+          users[found.key] = found.entry; saveUsersLocal(users);
+        }
+      });
+    }
+    res.json({ ok: true, userId: targetId, status });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 app.patch('/api/auth/password', async (req, res) => {
@@ -448,6 +693,10 @@ app.delete('/api/favorites/:id', async (req, res) => {
 /* -------------------- 3) 맛집 -------------------- */
 app.get('/api/restaurants', async (req, res) => {
   try {
+    const _restOwnerCheck = normalizeId(req.query.ownerId || req.body?.ownerId || req.headers['x-user-id'] || '');
+    const _restAuth = await ensureActiveUser(_restOwnerCheck);
+    if (!_restAuth.ok) return res.status(_restAuth.status).json({ error: _restAuth.error });
+    await touchUserActivity(_restAuth.userId, false);
     const dong = String(req.query.dong || '').trim(), ownerId = normalizeId(req.query.ownerId);
     if (HAS_SUPABASE) {
       const params = { order: 'created_at.asc', select: '*' };
@@ -465,6 +714,10 @@ app.get('/api/restaurants', async (req, res) => {
 
 app.post('/api/restaurants', async (req, res) => {
   try {
+    const _restOwnerCheck = normalizeId(req.query.ownerId || req.body?.ownerId || req.headers['x-user-id'] || '');
+    const _restAuth = await ensureActiveUser(_restOwnerCheck);
+    if (!_restAuth.ok) return res.status(_restAuth.status).json({ error: _restAuth.error });
+    await touchUserActivity(_restAuth.userId, false);
     const { dong, name, ownerId, author, lat, lng, address, url, rating, memo } = req.body || {};
     const normOwner = normalizeId(ownerId);
     if (!dong || !name || !normOwner) return res.status(400).json({ error: 'bad' });
@@ -489,6 +742,10 @@ app.post('/api/restaurants', async (req, res) => {
 
 app.patch('/api/restaurants/:id', async (req, res) => {
   try {
+    const _restOwnerCheck = normalizeId(req.query.ownerId || req.body?.ownerId || req.headers['x-user-id'] || '');
+    const _restAuth = await ensureActiveUser(_restOwnerCheck);
+    if (!_restAuth.ok) return res.status(_restAuth.status).json({ error: _restAuth.error });
+    await touchUserActivity(_restAuth.userId, false);
     const id = String(req.params.id || ''), ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
     if (HAS_SUPABASE) {
       const { data: rows } = await sb.get('/dc_restaurants', { params: { id: 'eq.' + id, select: '*' } });
@@ -514,6 +771,10 @@ app.patch('/api/restaurants/:id', async (req, res) => {
 
 app.delete('/api/restaurants/:id', async (req, res) => {
   try {
+    const _restOwnerCheck = normalizeId(req.query.ownerId || req.body?.ownerId || req.headers['x-user-id'] || '');
+    const _restAuth = await ensureActiveUser(_restOwnerCheck);
+    if (!_restAuth.ok) return res.status(_restAuth.status).json({ error: _restAuth.error });
+    await touchUserActivity(_restAuth.userId, false);
     const id = String(req.params.id || ''), ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
     if (HAS_SUPABASE) {
       const { data: rows } = await sb.get('/dc_restaurants', { params: { id: 'eq.' + id, select: 'id,owner_id' } });

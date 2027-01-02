@@ -124,15 +124,27 @@ create table if not exists public.dc_guide_user_data (
   updated_at timestamptz not null default now()
 );
 
--- (기존 dc_guide_history 테이블이 없으면 생성)
-create table if not exists public.dc_guide_history (
-  id text primary key,
-  user_id text not null,
-  action text not null default '수정',
-  summary text default '',
-  created_at timestamptz not null default now()
-);
-create index if not exists idx_dc_guide_history_created on public.dc_guide_history (created_at desc);
-
 alter table public.dc_guide_user_data enable row level security;
-alter table public.dc_guide_history enable row level security;
+
+-- 10. [v2.2 Stage 1] 계정 상태·추천인·접속 시각 확장 및 승인제 설정 테이블
+alter table public.dc_users
+  add column if not exists status text not null default 'active',
+  add column if not exists referrer_id text default '',
+  add column if not exists last_active_at timestamptz,
+  add column if not exists approved_at timestamptz,
+  add column if not exists approved_by text default '';
+
+create index if not exists idx_dc_users_status on public.dc_users (status);
+create index if not exists idx_dc_users_last_active on public.dc_users (last_active_at);
+
+create table if not exists public.dc_app_settings (
+  key text primary key,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.dc_app_settings enable row level security;
+
+insert into public.dc_app_settings (key, value)
+values ('signup_approval_required', '{"enabled": false, "threshold": 100}'::jsonb)
+on conflict (key) do nothing;
