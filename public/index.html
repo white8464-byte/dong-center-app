@@ -959,7 +959,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         const pageCards=cards.slice(start,start+8);
         const grid=page.querySelector('.grid');
         grid.style.gridTemplateRows = pageCount === 1
-          ? `repeat(${Math.max(1,Math.ceil(pageCards.length/2))}, minmax(150px, 1fr))`
+          ? \`repeat(\${Math.max(1,Math.ceil(pageCards.length/2))}, minmax(150px, 1fr))\`
           : 'repeat(4, minmax(150px, 1fr))';
         grid.innerHTML=pageCards.map((c,localIdx) => {
           const idx=start+localIdx;
