@@ -240,7 +240,7 @@ function favFromDb(r){
 function restFromDb(r){
   return {
     id: r.id, ownerId: r.owner_id, author: r.author || r.owner_id, dong: r.dong,
-    name: r.name, lat: r.lat, lng: r.lng, address: r.address || '', url: r.url || '',
+    name: r.name, lat: r.lat, lng: r.lng, address: r.address || '', phone: r.phone || '', url: r.url || '',
     rating: Number(r.rating) || 5, memo: r.memo || '',
     createdAt: r.created_at, updatedAt: r.updated_at || undefined
   };
@@ -699,12 +699,22 @@ app.delete('/api/favorites/:id', async (req, res) => {
 });
 
 /* -------------------- 3) 맛집 -------------------- */
+async function ensureRestActor(req) {
+  const _restOwnerCheck = normalizeId(req.query.ownerId || req.body?.ownerId || req.headers['x-user-id'] || '');
+  const adminOk = isAdminAuthorized(req) || (typeof ADMIN_ID !== 'undefined' && ADMIN_ID && _restOwnerCheck === normalizeId(ADMIN_ID)) || _restOwnerCheck === 'admin';
+  if (adminOk) {
+    return { ok: true, userId: _restOwnerCheck || (typeof ADMIN_ID !== 'undefined' && ADMIN_ID ? normalizeId(ADMIN_ID) : 'admin'), isAdmin: true };
+  }
+  const _restAuth = await ensureActiveUser(_restOwnerCheck);
+  if (!_restAuth.ok) return _restAuth;
+  await touchUserActivity(_restAuth.userId, false);
+  return { ok: true, userId: _restAuth.userId, isAdmin: false };
+}
+
 app.get('/api/restaurants', async (req, res) => {
   try {
-    const _restOwnerCheck = normalizeId(req.query.ownerId || req.body?.ownerId || req.headers['x-user-id'] || '');
-    const _restAuth = await ensureActiveUser(_restOwnerCheck);
+    const _restAuth = await ensureRestActor(req);
     if (!_restAuth.ok) return res.status(_restAuth.status).json({ error: _restAuth.error });
-    await touchUserActivity(_restAuth.userId, false);
     const dong = String(req.query.dong || '').trim(), ownerId = normalizeId(req.query.ownerId);
     if (HAS_SUPABASE) {
       const params = { order: 'created_at.asc', select: '*' };
@@ -722,25 +732,23 @@ app.get('/api/restaurants', async (req, res) => {
 
 app.post('/api/restaurants', async (req, res) => {
   try {
-    const _restOwnerCheck = normalizeId(req.query.ownerId || req.body?.ownerId || req.headers['x-user-id'] || '');
-    const _restAuth = await ensureActiveUser(_restOwnerCheck);
+    const _restAuth = await ensureRestActor(req);
     if (!_restAuth.ok) return res.status(_restAuth.status).json({ error: _restAuth.error });
-    await touchUserActivity(_restAuth.userId, false);
-    const { dong, name, ownerId, author, lat, lng, address, url, rating, memo } = req.body || {};
-    const normOwner = normalizeId(ownerId);
+    const { dong, name, ownerId, author, lat, lng, address, phone, url, rating, memo } = req.body || {};
+    const normOwner = normalizeId(ownerId) || _restAuth.userId;
     if (!dong || !name || !normOwner) return res.status(400).json({ error: 'bad' });
     const id = Date.now().toString();
     const now = new Date().toISOString();
     const newItem = {
       id, dong, name: String(name).trim(), ownerId: normOwner, author: normalizeId(author || normOwner),
-      lat: parseFloat(lat), lng: parseFloat(lng), address: String(address || ''), url: String(url || ''),
+      lat: parseFloat(lat), lng: parseFloat(lng), address: String(address || ''), phone: String(phone || '').trim(), url: String(url || ''),
       rating: Number(rating) || 5, memo: String(memo || '').trim().slice(0, 100), createdAt: now
     };
     if (HAS_SUPABASE) {
       await sb.post('/dc_restaurants', {
         id, owner_id: normOwner, author: newItem.author, dong, name: newItem.name,
         lat: isFinite(newItem.lat) ? newItem.lat : null, lng: isFinite(newItem.lng) ? newItem.lng : null,
-        address: newItem.address, url: newItem.url, rating: newItem.rating, memo: newItem.memo, created_at: now
+        address: newItem.address, phone: newItem.phone, url: newItem.url, rating: newItem.rating, memo: newItem.memo, created_at: now
       }, { headers: { Prefer: 'return=minimal' } });
       return res.json(newItem);
     }
@@ -750,51 +758,51 @@ app.post('/api/restaurants', async (req, res) => {
 
 app.patch('/api/restaurants/:id', async (req, res) => {
   try {
-    const _restOwnerCheck = normalizeId(req.query.ownerId || req.body?.ownerId || req.headers['x-user-id'] || '');
-    const _restAuth = await ensureActiveUser(_restOwnerCheck);
+    const _restAuth = await ensureRestActor(req);
     if (!_restAuth.ok) return res.status(_restAuth.status).json({ error: _restAuth.error });
-    await touchUserActivity(_restAuth.userId, false);
     const id = String(req.params.id || ''), ownerId = normalizeId(req.body?.ownerId || req.query.ownerId);
     if (HAS_SUPABASE) {
       const { data: rows } = await sb.get('/dc_restaurants', { params: { id: 'eq.' + id, select: '*' } });
       const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (!cur) return res.status(404).json({ error: 'not_found' });
-      if (ownerId && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      if (!_restAuth.isAdmin && ownerId && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
       const patch = { updated_at: new Date().toISOString() };
       if (req.body?.name !== undefined) patch.name = String(req.body.name).trim() || cur.name;
       if (req.body?.rating !== undefined) patch.rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
       if (req.body?.memo !== undefined) patch.memo = String(req.body.memo).trim().slice(0, 100);
+      if (req.body?.phone !== undefined) patch.phone = String(req.body.phone).trim();
+      if (req.body?.address !== undefined) patch.address = String(req.body.address).trim();
       const { data: updated } = await sb.patch('/dc_restaurants', patch, { params: { id: 'eq.' + id }, headers: { Prefer: 'return=representation' } });
       return res.json(restFromDb(updated[0] || { ...cur, ...patch }));
     }
     const data = readRestaurantsLocal(); const idx = data.findIndex(d => d.id === id);
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
-    if (ownerId && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (!_restAuth.isAdmin && ownerId && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
     if (req.body?.name !== undefined) data[idx].name = String(req.body.name).trim() || data[idx].name;
     if (req.body?.rating !== undefined) data[idx].rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
     if (req.body?.memo !== undefined) data[idx].memo = String(req.body.memo).trim().slice(0, 100);
+    if (req.body?.phone !== undefined) data[idx].phone = String(req.body.phone).trim();
+    if (req.body?.address !== undefined) data[idx].address = String(req.body.address).trim();
     data[idx].updatedAt = new Date().toISOString(); writeRestaurantsLocal(data); return res.json(data[idx]);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/restaurants/:id', async (req, res) => {
   try {
-    const _restOwnerCheck = normalizeId(req.query.ownerId || req.body?.ownerId || req.headers['x-user-id'] || '');
-    const _restAuth = await ensureActiveUser(_restOwnerCheck);
+    const _restAuth = await ensureRestActor(req);
     if (!_restAuth.ok) return res.status(_restAuth.status).json({ error: _restAuth.error });
-    await touchUserActivity(_restAuth.userId, false);
     const id = String(req.params.id || ''), ownerId = normalizeId(req.query.ownerId || req.body?.ownerId);
     if (HAS_SUPABASE) {
       const { data: rows } = await sb.get('/dc_restaurants', { params: { id: 'eq.' + id, select: 'id,owner_id' } });
       const cur = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (!cur) return res.status(404).json({ error: 'not_found' });
-      if (ownerId && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+      if (!_restAuth.isAdmin && ownerId && normalizeId(cur.owner_id) !== ownerId) return res.status(403).json({ error: 'forbidden' });
       await sb.delete('/dc_restaurants', { params: { id: 'eq.' + id } });
       return res.json({ ok: true });
     }
     const data = readRestaurantsLocal(); const idx = data.findIndex(d => d.id === id);
     if (idx === -1) return res.status(404).json({ error: 'not_found' });
-    if (ownerId && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
+    if (!_restAuth.isAdmin && ownerId && normalizeId(data[idx].ownerId) !== ownerId) return res.status(403).json({ error: 'forbidden' });
     data.splice(idx, 1); writeRestaurantsLocal(data); return res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
