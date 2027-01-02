@@ -3538,7 +3538,8 @@ window.addEventListener('click', function(ev){
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0">
           ${u.status==='pending'?`<button type="button" data-uid="${escapeHtml(u.userId)}" data-st="active" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:6px;cursor:pointer">승인</button>`:''}
-          ${showActivitySearch?`<button type="button" data-uid="${escapeHtml(u.userId)}" data-st="suspended" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer">정지</button>`:''}
+          ${showActivitySearch&&u.status==='active'?`<button type="button" data-uid="${escapeHtml(u.userId)}" data-st="suspended" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer">정지</button>`:''}
+          ${showActivitySearch&&u.status==='suspended'?`<button type="button" data-uid="${escapeHtml(u.userId)}" data-st="active" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:6px;cursor:pointer">재활성화</button>`:''}
         </div>
       </div>`;
     }).join('') || '<div style="color:#64748b;font-size:12px">등록된 사용자가 없습니다.</div>';
