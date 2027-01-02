@@ -210,6 +210,10 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 .tab-mini{display:flex;gap:6px;margin-bottom:12px}
 .tab-mini button{flex:1;height:34px;border-radius:9px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;cursor:pointer}
 .tab-mini button.active{background:#0f172a;border-color:#0f172a;color:#fff}
+.admin-pill-track{width:42px;height:24px;border-radius:999px;background:#cbd5e1;position:relative;box-shadow:inset 0 0 0 1px rgba(15,23,42,.08);transition:.18s ease}
+.admin-pill-knob{position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(15,23,42,.18);transition:.18s ease}
+.admin-pill-switch input:checked + .admin-pill-track{background:#2563eb}
+.admin-pill-switch input:checked + .admin-pill-track .admin-pill-knob{transform:translateX(18px)}
 
 @media (max-width:768px){
   .btn{height:34px;padding:0 9px;font-size:12px}
@@ -257,9 +261,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
                 <div class="dm-title">내 즐겨찾기</div>
                 <div class="dm-sub" id="favScopeLabel">로그인 필요</div>
               </div>
-              <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%">
-                <button id="favMakeQrBtn" class="btn sm" title="QR 미리보기" style="min-width:0;padding:0 4px;font-size:10px">QR</button>
-                <button id="favPrintSheetBtn" class="btn sm" title="A4 인쇄" style="background:#0f172a;color:#fff;border-color:#0f172a;min-width:0;padding:0 4px;font-size:10px">인쇄</button>
+              <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%">
                 <button id="favCsvBtn" class="btn sm" title="CSV 다운로드" aria-label="즐겨찾기 CSV 다운로드" style="background:#fff;color:#1e3a8a;border-color:#bfdbfe;min-width:0;padding:0 4px"><svg class="download-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></button>
                 <button id="favGroupViewBtn" class="btn sm" title="그룹별 즐겨찾기 보기" style="min-width:0;padding:0 4px;font-size:10px">그룹</button>
                 <button id="favCreateGroupBtn" class="btn sm" title="그룹명 추가" style="min-width:0;padding:0 4px;font-size:10px">+그룹</button>
@@ -306,7 +308,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="chkSavePw"> 비밀번호 저장</label>
       </div>
       <div style="font-size:11.5px;color:#64748b;margin-bottom:10px;line-height:1.4">
-        처음 오셨나요? 아이디와 비밀번호를 입력하고 <b>[새 계정 만들기]</b>를 누른 뒤 추천인 ID를 입력해 가입하세요. <span style="color:#1d4ed8">(기존 사용자 또는 관리자 ID 필요)</span>
+        처음 오셨나요? <b>[새 계정 만들기]</b>를 누르면 추천인 ID 입력창이 열립니다.
       </div>
       <div id="registerFields" style="display:none;margin:0 0 10px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px">
         <label for="registerReferrerId" style="display:block;margin-bottom:5px;font-size:12px;font-weight:700;color:#334155">추천인 ID</label>
@@ -528,17 +530,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
  <div id="adminLoginMask" class="modal-mask"></div>
  <div id="adminLoginModal" class="modal">
  <h3><span>관리자 로그인</span><button id="adminLoginClose" class="close-x">×</button></h3>
- <div class="tab-mini">
- <button type="button" id="admTabToken" class="active">토큰 로그인</button>
- <button type="button" id="admTabIdPw">ID + PW 로그인</button>
- </div>
- <div id="admPaneToken">
- <div class="field">
- <label>관리자 토큰</label>
- <input id="admTokenInput" type="password" placeholder="ADMIN_TOKEN 입력" autocomplete="off">
- </div>
- </div>
- <div id="admPaneIdPw" style="display:none">
  <div class="field">
  <label>관리자 아이디</label>
  <input id="admIdInput" type="text" placeholder="ADMIN_ID 입력" autocomplete="username">
@@ -546,7 +537,6 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
  <div class="field">
  <label>관리자 비밀번호</label>
  <input id="admPwInput" type="password" placeholder="ADMIN_PASSWORD 입력" autocomplete="current-password">
- </div>
  </div>
  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
  <button type="button" id="adminLoginCancelBtn" class="mbtn">취소</button>
@@ -935,6 +925,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     .toolbar,.cell-tools,.guide-block-tools,.note-cnt{display:none !important}
     body{background:#fff}
     .sheet{margin:0;box-shadow:none;width:100%;min-height:auto;padding:0}
+    .grid{grid-template-rows:repeat(5, 126px)}
+    .cell:nth-child(10n){break-after:page}
   }
 </style></head><body>
   <div class="toolbar">
@@ -2306,58 +2298,33 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const closeAdm = ()=>{ if(mask) mask.style.display='none'; if(modal) modal.style.display='none'; };
       document.getElementById('secretAdminBtn')?.addEventListener('click', ()=>{
         if(!mask || !modal) return;
-        document.getElementById('admTabToken')?.classList.add('active');
-        document.getElementById('admTabIdPw')?.classList.remove('active');
-        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='block';
-        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='none';
-        if(document.getElementById('admTokenInput')) document.getElementById('admTokenInput').value='';
         if(document.getElementById('admIdInput')) document.getElementById('admIdInput').value='';
         if(document.getElementById('admPwInput')) document.getElementById('admPwInput').value='';
         mask.style.display='block'; modal.style.display='block';
-        setTimeout(()=>document.getElementById('admTokenInput')?.focus(), 40);
+        setTimeout(()=>document.getElementById('admIdInput')?.focus(), 40);
       });
       document.getElementById('adminLoginClose')?.addEventListener('click', closeAdm);
       document.getElementById('adminLoginCancelBtn')?.addEventListener('click', closeAdm);
       mask?.addEventListener('click', closeAdm);
-      document.getElementById('admTabToken')?.addEventListener('click', ()=>{
-        document.getElementById('admTabToken')?.classList.add('active');
-        document.getElementById('admTabIdPw')?.classList.remove('active');
-        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='block';
-        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='none';
-      });
-      document.getElementById('admTabIdPw')?.addEventListener('click', ()=>{
-        document.getElementById('admTabIdPw')?.classList.add('active');
-        document.getElementById('admTabToken')?.classList.remove('active');
-        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='none';
-        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='block';
-      });
       document.getElementById('adminLoginSubmitBtn')?.addEventListener('click', async ()=>{
-        const isIdPw = document.getElementById('admTabIdPw')?.classList.contains('active');
-        let r = null, cleanTok = '';
-        if(isIdPw){
-          const adminId = (document.getElementById('admIdInput')?.value || '').trim();
-          const adminPassword = (document.getElementById('admPwInput')?.value || '').trim();
-          if(!adminId || !adminPassword){ toast('관리자 아이디와 비밀번호를 입력하세요.'); return; }
-          r = await fetch('/api/admin/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ adminId, adminPassword })
-          });
-        } else {
-          cleanTok = (document.getElementById('admTokenInput')?.value || '').trim();
-          if(!cleanTok){ toast('관리자 토큰을 입력하세요.'); return; }
-          r = await fetch('/api/admin/verify?token=' + encodeURIComponent(cleanTok));
-        }
+        const adminId = (document.getElementById('admIdInput')?.value || '').trim();
+        const adminPassword = (document.getElementById('admPwInput')?.value || '').trim();
+        if(!adminId || !adminPassword){ toast('관리자 아이디와 비밀번호를 입력하세요.'); return; }
+        const r = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ adminId, adminPassword })
+        });
         if(r.status === 401 || r.status === 403){
           adminToken=''; isAdminMode=false;
           sessionStorage.removeItem('dc_admin_token'); sessionStorage.removeItem('dc_admin_mode'); sessionStorage.removeItem('dc_admin_user_id'); sessionStorage.removeItem('dc_admin_standalone');
-          toast(isIdPw ? '관리자 아이디 또는 비밀번호가 일치하지 않습니다.' : '관리자 토큰이 일치하지 않습니다.');
+          toast('관리자 아이디 또는 비밀번호가 일치하지 않습니다.');
           return;
         }
         if(!r.ok){ toast('서버 연결 확인 필요 (' + r.status + ')'); return; }
         let loginData = {};
         try{ loginData = await r.json(); }catch{}
-        const grantedToken = isIdPw ? String(loginData.token || '').trim() : cleanTok;
+        const grantedToken = String(loginData.token || '').trim();
         if(!grantedToken){ toast('관리자 토큰 발급에 실패했습니다.'); return; }
         adminToken = grantedToken;
         sessionStorage.setItem('dc_admin_token', adminToken);
@@ -2464,22 +2431,32 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const closeFav=()=>{ favMask.style.display='none'; favModal.style.display='none'; editingFavId=null; selectedFavDrafts=[]; };
     document.getElementById('openFavAddBtn')?.addEventListener('click',()=>openFavoriteRegistration());
     document.getElementById('favModalClose')?.addEventListener('click',closeFav); document.getElementById('favCancelBtn')?.addEventListener('click',closeFav); favMask?.addEventListener('click',closeFav);
-    let favSearchResultsData=[], favSearchSelected=new Set();
+    let favSearchResultsData=[], favSearchSelected=new Set(), favSearchPage=1;
     const chooseBtn=document.getElementById('favChooseSearchResultsBtn');
     const searchActions=document.getElementById('favSearchActions');
     const doFavSearch=async()=>{
       const q=document.getElementById('favSearchInput').value.trim(); if(!q) return;
-      const list=await restKeyword((currentArea.sigungu?currentArea.sigungu+' ':'')+q,15);
-      favSearchResultsData=list; favSearchSelected=new Set();
+      const list=(await restKeyword((currentArea.sigungu?currentArea.sigungu+' ':'')+q,30)).slice(0,30);
+      favSearchResultsData=list; favSearchSelected=new Set(); favSearchPage=1;
       const box=document.getElementById('favSearchResults'); box.style.display='block';
-      box.innerHTML=list.length?list.map((it,i)=>`<label class="sl-item" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="fav-search-chk" data-idx="${i}"><div style="min-width:0"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name)}</div></div></label>`).join(''):'<div style="padding:10px;text-align:center;font-size:12px">검색 결과 없음</div>';
+      const renderPage=()=>{
+        const start=(favSearchPage-1)*5;
+        const pageItems=list.slice(start,start+5);
+        box.innerHTML=pageItems.length?pageItems.map((it,i)=>{
+          const idx=start+i;
+          return `<label class="sl-item" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="fav-search-chk" data-idx="${idx}" ${favSearchSelected.has(idx)?'checked':''}><div style="min-width:0"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name)}</div></div></label>`;
+        }).join('')+`<div style="display:flex;align-items:center;justify-content:center;gap:5px;padding:8px;background:#f8fafc"><button type="button" class="mini-btn fav-search-prev" ${favSearchPage===1?'disabled':''}>이전</button><span style="font-size:11px;color:#64748b">${favSearchPage} / ${Math.ceil(list.length/5)}</span><button type="button" class="mini-btn fav-search-next" ${favSearchPage>=Math.ceil(list.length/5)?'disabled':''}>다음</button></div>`:'<div style="padding:10px;text-align:center;font-size:12px">검색 결과 없음</div>';
+        box.querySelectorAll('.fav-search-chk').forEach(chk=>chk.addEventListener('change',()=>{
+          const idx=Number(chk.dataset.idx);
+          if(chk.checked) favSearchSelected.add(idx); else favSearchSelected.delete(idx);
+          chooseBtn.disabled=!favSearchSelected.size; chooseBtn.textContent=`선택한 장소 추가 (${favSearchSelected.size})`;
+        }));
+        box.querySelector('.fav-search-prev')?.addEventListener('click',()=>{ if(favSearchPage>1){ favSearchPage--; renderPage(); } });
+        box.querySelector('.fav-search-next')?.addEventListener('click',()=>{ if(favSearchPage<Math.ceil(list.length/5)){ favSearchPage++; renderPage(); } });
+      };
+      renderPage();
       searchActions.style.display=list.length?'flex':'none';
       chooseBtn.disabled=true; chooseBtn.textContent='선택한 장소 추가 (0)';
-      box.querySelectorAll('.fav-search-chk').forEach(chk=>chk.addEventListener('change',()=>{
-        const idx=Number(chk.dataset.idx);
-        if(chk.checked) favSearchSelected.add(idx); else favSearchSelected.delete(idx);
-        chooseBtn.disabled=!favSearchSelected.size; chooseBtn.textContent=`선택한 장소 추가 (${favSearchSelected.size})`;
-      }));
     };
     chooseBtn?.addEventListener('click',()=>{
       const drafts=[...favSearchSelected].map(i=>favSearchResultsData[i]).filter(Boolean);
@@ -3467,9 +3444,15 @@ window.addEventListener('click', function(ev){
       <b>신규 가입 관리자 승인제</b>
       <div style="font-size:11.5px;color:#64748b">OFF: 추천인 검증 후 즉시 활성 / ON: 가입 시 승인대기(pending)</div>
     </div>
-    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700">
-      <input type="checkbox" id="admApprovalToggle"> <span id="admApprovalStateTxt">OFF</span>
+    <label class="admin-pill-switch" style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:800">
+      <span id="admApprovalStateTxt">OFF</span>
+      <input type="checkbox" id="admApprovalToggle" style="position:absolute;opacity:0;width:1px;height:1px">
+      <span class="admin-pill-track" aria-hidden="true"><span class="admin-pill-knob"></span></span>
     </label>
+  </div>
+  <div style="display:flex;gap:7px;margin-bottom:8px">
+    <input id="admUserSearch" type="search" placeholder="아이디 검색" style="flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px">
+    <button type="button" id="admUserActivityBtn" class="mini-btn" style="height:34px;padding:0 10px">최근 활동 조회</button>
   </div>
   <div id="admUsersList" style="display:flex;flex-direction:column;gap:6px"></div>
 </div>
@@ -3478,6 +3461,8 @@ window.addEventListener('click', function(ev){
   const mask = document.getElementById('admUsersMask');
   const modal = document.getElementById('admUsersModal');
   const close = ()=>{ if(mask) mask.style.display='none'; if(modal) modal.style.display='none'; };
+  let overviewUsers = [];
+  let showActivitySearch = false;
   document.getElementById('admUsersClose')?.addEventListener('click', close);
   mask?.addEventListener('click', close);
 
@@ -3498,7 +3483,22 @@ window.addEventListener('click', function(ev){
     if(tog) tog.checked = enabled;
     if(txt) txt.textContent = enabled ? 'ON' : 'OFF';
     const box = document.getElementById('admUsersList');
-    box.innerHTML = (j.users||[]).map(u=>{
+    overviewUsers = Array.from(j.users||[]);
+    renderUserRows();
+  }
+
+  function renderUserRows(){
+    const box = document.getElementById('admUsersList');
+    const tok = sessionStorage.getItem('dc_admin_token') || '';
+    const q = (document.getElementById('admUserSearch')?.value||'').trim().toLowerCase();
+    let users = showActivitySearch
+      ? overviewUsers.filter(u => q ? String(u.displayId||u.userId||'').toLowerCase().includes(q) : true)
+      : overviewUsers.filter(u => u.status==='pending');
+    if(!users.length){
+      box.innerHTML = `<div style="padding:18px;text-align:center;color:#64748b;border:1px solid #e2e8f0;border-radius:8px">${showActivitySearch?'검색 결과가 없습니다.':'승인 대기 중인 계정이 없습니다.'}</div>`;
+      return;
+    }
+    box.innerHTML = users.map(u=>{
       const badge = u.status==='active'?'#16a34a':(u.status==='pending'?'#d97706':'#dc2626');
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px">
         <div style="min-width:0">
@@ -3506,8 +3506,8 @@ window.addEventListener('click', function(ev){
           <div style="font-size:11px;color:#64748b">추천인: ${(window.escHtml?window.escHtml(u.referrerId||'-'):(u.referrerId||'-'))} · 최근활동: ${u.lastActiveAt?new Date(u.lastActiveAt).toLocaleString('ko-KR'):'-'}</div>
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0">
-          <button type="button" data-uid="${(window.escHtml?window.escHtml(u.userId):u.userId)}" data-st="active" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:6px;cursor:pointer">승인</button>
-          <button type="button" data-uid="${(window.escHtml?window.escHtml(u.userId):u.userId)}" data-st="suspended" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer">정지</button>
+          ${u.status==='pending'?`<button type="button" data-uid="${(window.escHtml?window.escHtml(u.userId):u.userId)}" data-st="active" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:6px;cursor:pointer">승인</button>`:''}
+          ${showActivitySearch?`<button type="button" data-uid="${(window.escHtml?window.escHtml(u.userId):u.userId)}" data-st="suspended" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer">정지</button>`:''}
         </div>
       </div>`;
     }).join('') || '<div style="color:#64748b;font-size:12px">등록된 사용자가 없습니다.</div>';
@@ -3525,16 +3525,26 @@ window.addEventListener('click', function(ev){
   document.getElementById('admApprovalToggle')?.addEventListener('change', async (e)=>{
     const tok = sessionStorage.getItem('dc_admin_token') || '';
     const enabled = Boolean(e.target.checked);
+    e.target.disabled = true;
     const r = await fetch('/api/admin/settings/approval',{
       method:'PUT', headers:{'Content-Type':'application/json','x-admin-token':tok},
       body:JSON.stringify({enabled, threshold:100})
     });
+    e.target.disabled = false;
     if(r.ok){
       document.getElementById('admApprovalStateTxt').textContent = enabled ? 'ON' : 'OFF';
+      const track = e.target.nextElementSibling;
+      if(track) track.setAttribute('aria-label', enabled ? '가입 승인 ON' : '가입 승인 OFF');
     } else {
       e.target.checked = !enabled;
       alert('설정 변경 실패');
     }
+  });
+  document.getElementById('admUserSearch')?.addEventListener('input', ()=>renderUserRows());
+  document.getElementById('admUserActivityBtn')?.addEventListener('click', ()=>{
+    showActivitySearch = !showActivitySearch;
+    document.getElementById('admUserActivityBtn').textContent = showActivitySearch ? '승인 대기만 보기' : '최근 활동 조회';
+    renderUserRows();
   });
 
   document.getElementById('admUsersBtn')?.addEventListener('click', ()=>{
