@@ -47,9 +47,10 @@
 - 관리자 회원·승인 버튼을 상단에 노출하고, Render 환경변수의 관리자 ID를 관리자 개인 저장 데이터 ID로 사용
 - 가입 및 비밀번호 변경/재설정 때 서버에서 복구 코드를 발급하고 해시로 저장; 새 코드는 발급 시에만 화면에 표시
 - 관리자 인증은 Render 환경변수로 유지하며, 토큰 미설정 시 관리자 ID/비밀번호에서 서버 측 토큰을 도출하고 하드코딩된 기본 토큰은 사용하지 않음
+- 관리자 회원 현황에서 가입일과 마지막 활동 시각을 확인하고, 전체 가입 회원 목록을 10명씩 페이지로 탐색하거나 CSV로 내려받을 수 있음
 
 ## 즐겨찾기 그룹 기능
 - 즐겨찾기 등록/수정에서 그룹명을 추가하고, 만든 그룹을 즐겨찾기에 지정할 수 있습니다. 검색 결과는 여러 장소를 한 번에 선택해 같은 분류·그룹으로 등록할 수 있습니다.
-- 즐겨찾기 메뉴의 **그룹 선택**에서 목록을 그룹별로 필터링하고, 선택한 그룹의 QR 시트를 A4로 출력할 수 있습니다. QR 시트는 페이지마다 최대 10곳씩 출력됩니다.
+- 즐겨찾기 메뉴의 **그룹 선택**에서 목록을 그룹별로 필터링하고, 선택한 그룹의 QR 시트를 A4로 출력할 수 있습니다. QR 시트는 페이지마다 최대 8곳씩 출력되며, 한 페이지에 들어가는 경우 QR 개수에 맞춰 칸 크기를 조정합니다.
 - Supabase 사용 환경에서는 최신 `supabase_schema.sql`을 실행해 `dc_favorites.group_name` 및 `dc_favorite_groups` 테이블·서버 권한을 적용해야 합니다. Render의 `SUPABASE_SERVICE_ROLE_KEY`에는 Supabase 서버용 service-role 비밀 키를 설정합니다(anon/publishable 키는 사용하지 마세요). 키를 클라이언트나 채팅에 공개하지 마세요. 로컬 JSON 저장 환경은 별도 작업 없이 새 파일을 생성합니다.
-- 가입 승인 설정 저장 권한도 `supabase_schema.sql`에 포함되어 있습니다. 기존 Supabase DB를 사용 중이면 SQL Editor에서 `grant select, insert, update, delete on public.dc_app_settings to service_role;`을 한 번 실행해 주세요.
+- 가입 승인 설정 저장 권한도 `supabase_schema.sql`에 포함되어 있습니다. `permission denied for table dc_app_settings`가 발생하면 Render의 `SUPABASE_SERVICE_ROLE_KEY`가 Supabase 서버용 `service_role` 비밀 키인지 확인하고, 기존 Supabase DB의 SQL Editor에서 `grant select, insert, update, delete on public.dc_app_settings to service_role;`을 실행하세요. anon/publishable 키에 이 권한을 부여하지 마세요.

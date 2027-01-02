@@ -870,13 +870,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   .guide-block-text{font-size:calc(11px * var(--fs, 1));line-height:1.45;outline:none;min-height:28px;word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap}
   .guide-block-img{width:100%;max-height:84px;object-fit:contain;border-radius:6px;border:1px solid #e2e8f0;display:none}
   .guide-block-img.show{display:block}
-  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1;width:100%;max-width:100%}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(150px,1fr));gap:8px;flex:1;width:100%;max-width:100%}
   .cell{
     border:1.5px solid #cbd5e1;border-radius:10px;padding:8px;display:flex;gap:10px;align-items:center;
-    position:relative;background:#fff;min-height:126px;min-width:0;max-width:100%;overflow:hidden
+    position:relative;background:#fff;min-height:150px;min-width:0;max-width:100%;overflow:hidden
   }
   .qr-box{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px}
-  .qr-img{width:104px;height:104px;border:1px solid #e2e8f0;border-radius:6px}
+  .qr-img{width:128px;height:128px;border:1px solid #e2e8f0;border-radius:6px}
   .qr-cap{font-size:calc(9px * var(--fs, 1));color:#64748b}
   .meta{flex:1;min-width:0;max-width:100%;overflow:hidden;word-break:break-word;overflow-wrap:anywhere}
   .tag{font-size:calc(10.5px * var(--fs, 1));font-weight:700;color:#2563eb;outline:none;word-break:break-word;overflow-wrap:anywhere}
@@ -892,8 +892,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   @media print{
     .toolbar,.cell-tools,.guide-block-tools,.note-cnt{display:none !important}
     body{background:#fff}
-    .sheet{margin:0;box-shadow:none;width:100%;min-height:auto;padding:0}
-    .grid{grid-template-rows:repeat(5, 126px)}
+    .sheet{margin:0;box-shadow:none;width:100%;height:276mm;min-height:276mm;padding:0}
   }
 </style></head><body>
   <div class="toolbar">
@@ -934,7 +933,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
     function render(){
-      const pageCount = Math.max(1, Math.ceil(cards.length / 10));
+      const pageCount = Math.max(1, Math.ceil(cards.length / 8));
       while(sheetsEl.children.length > pageCount) sheetsEl.lastElementChild.remove();
       while(sheetsEl.children.length < pageCount){
         const page = document.createElement('section');
@@ -956,9 +955,13 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         sheetsEl.appendChild(page);
       }
       Array.from(sheetsEl.children).forEach((page,pageIndex)=>{
-        const start=pageIndex*10;
+        const start=pageIndex*8;
+        const pageCards=cards.slice(start,start+8);
         const grid=page.querySelector('.grid');
-        grid.innerHTML=cards.slice(start,start+10).map((c,localIdx) => {
+        grid.style.gridTemplateRows = pageCount === 1
+          ? `repeat(${Math.max(1,Math.ceil(pageCards.length/2))}, minmax(150px, 1fr))`
+          : 'repeat(4, minmax(150px, 1fr))';
+        grid.innerHTML=pageCards.map((c,localIdx) => {
           const idx=start+localIdx;
           return \`
         <div class="cell" data-idx="\${idx}">
@@ -3452,9 +3455,11 @@ window.addEventListener('click', function(ev){
   </div>
   <div style="display:flex;gap:7px;margin-bottom:8px">
     <input id="admUserSearch" type="search" placeholder="아이디 검색" style="flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px">
-    <button type="button" id="admUserActivityBtn" class="mini-btn" style="height:34px;padding:0 10px">최근 활동 조회</button>
+    <button type="button" id="admUserActivityBtn" class="mini-btn" style="height:34px;padding:0 10px">가입 회원 목록</button>
+    <button type="button" id="admUserCsvBtn" class="mini-btn" style="display:none;height:34px;padding:0 10px">CSV 다운로드</button>
   </div>
   <div id="admUsersList" style="display:flex;flex-direction:column;gap:6px"></div>
+  <div id="admUsersPager" style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:10px"></div>
 </div>
 <script>
 (function(){
@@ -3463,6 +3468,14 @@ window.addEventListener('click', function(ev){
   const close = ()=>{ if(mask) mask.style.display='none'; if(modal) modal.style.display='none'; };
   let overviewUsers = [];
   let showActivitySearch = false;
+  let userPage = 1;
+  const USERS_PER_PAGE = 10;
+  const escapeHtml = value => window.escHtml ? window.escHtml(String(value ?? '')) : String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const formatDate = value => {
+    if(!value) return '-';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString('ko-KR');
+  };
   document.getElementById('admUsersClose')?.addEventListener('click', close);
   mask?.addEventListener('click', close);
 
@@ -3475,7 +3488,7 @@ window.addEventListener('click', function(ev){
     const s = j.summary || {};
     document.getElementById('admUsersSummary').innerHTML =
       `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">총 가입</div><b style="font-size:16px">${s.total||0}명</b><div style="font-size:10.5px;color:#64748b">활성 ${s.active||0} · 대기 ${s.pending||0} · 정지 ${s.suspended||0}</div></div>`+
-      `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">현재 접속 (5분)</div><b style="font-size:16px;color:#16a34a">${s.onlineNow||0}명</b></div>`+
+      `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">최근 5분 활동</div><b style="font-size:16px;color:#16a34a">${s.onlineNow||0}명</b></div>`+
       `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><div style="font-size:11px;color:#64748b">최근 24시간</div><b style="font-size:16px;color:#2563eb">${s.active24h||0}명</b></div>`;
     const tog = document.getElementById('admApprovalToggle');
     const txt = document.getElementById('admApprovalStateTxt');
@@ -3489,28 +3502,39 @@ window.addEventListener('click', function(ev){
 
   function renderUserRows(){
     const box = document.getElementById('admUsersList');
+    const pager = document.getElementById('admUsersPager');
+    const csvBtn = document.getElementById('admUserCsvBtn');
     const tok = sessionStorage.getItem('dc_admin_token') || '';
     const q = (document.getElementById('admUserSearch')?.value||'').trim().toLowerCase();
     let users = showActivitySearch
-      ? overviewUsers.filter(u => q ? String(u.displayId||u.userId||'').toLowerCase().includes(q) : true)
+      ? overviewUsers.filter(u => q ? [u.displayId,u.userId,u.referrerId].some(value => String(value||'').toLowerCase().includes(q)) : true)
       : overviewUsers.filter(u => u.status==='pending');
+    if(csvBtn) csvBtn.style.display = showActivitySearch ? 'inline-flex' : 'none';
     if(!users.length){
       box.innerHTML = `<div style="padding:18px;text-align:center;color:#64748b;border:1px solid #e2e8f0;border-radius:8px">${showActivitySearch?'검색 결과가 없습니다.':'승인 대기 중인 계정이 없습니다.'}</div>`;
+      if(pager) pager.innerHTML = '';
       return;
     }
-    box.innerHTML = users.map(u=>{
+    const pageCount = Math.max(1, Math.ceil(users.length / USERS_PER_PAGE));
+    userPage = Math.min(Math.max(1, userPage), pageCount);
+    const pageUsers = users.slice((userPage - 1) * USERS_PER_PAGE, userPage * USERS_PER_PAGE);
+    box.innerHTML = pageUsers.map(u=>{
       const badge = u.status==='active'?'#16a34a':(u.status==='pending'?'#d97706':'#dc2626');
       return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px">
         <div style="min-width:0">
-          <b>${(window.escHtml?window.escHtml(u.displayId):u.displayId)}</b> <span style="font-size:11px;color:${badge};font-weight:700">[${(window.escHtml?window.escHtml(u.status):u.status)}]</span>
-          <div style="font-size:11px;color:#64748b">추천인: ${(window.escHtml?window.escHtml(u.referrerId||'-'):(u.referrerId||'-'))} · 최근활동: ${u.lastActiveAt?new Date(u.lastActiveAt).toLocaleString('ko-KR'):'-'}</div>
+          <b>${escapeHtml(u.displayId||u.userId)}</b> <span style="font-size:11px;color:${badge};font-weight:700">[${escapeHtml(u.status)}]</span>
+          <div style="font-size:11px;color:#64748b">가입일: ${formatDate(u.createdAt)} · 최근활동: ${formatDate(u.lastActiveAt)} · 추천인: ${escapeHtml(u.referrerId||'-')}</div>
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0">
-          ${u.status==='pending'?`<button type="button" data-uid="${(window.escHtml?window.escHtml(u.userId):u.userId)}" data-st="active" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:6px;cursor:pointer">승인</button>`:''}
-          ${showActivitySearch?`<button type="button" data-uid="${(window.escHtml?window.escHtml(u.userId):u.userId)}" data-st="suspended" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer">정지</button>`:''}
+          ${u.status==='pending'?`<button type="button" data-uid="${escapeHtml(u.userId)}" data-st="active" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:6px;cursor:pointer">승인</button>`:''}
+          ${showActivitySearch?`<button type="button" data-uid="${escapeHtml(u.userId)}" data-st="suspended" class="adm-ust-btn" style="font-size:11px;padding:3px 7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer">정지</button>`:''}
         </div>
       </div>`;
     }).join('') || '<div style="color:#64748b;font-size:12px">등록된 사용자가 없습니다.</div>';
+    if(pager) pager.innerHTML = pageCount > 1
+      ? `<button type="button" class="mini-btn" data-page="${userPage-1}" ${userPage<=1?'disabled':''}>이전</button><span style="font-size:12px;color:#64748b">${userPage} / ${pageCount}페이지 · ${users.length}명</span><button type="button" class="mini-btn" data-page="${userPage+1}" ${userPage>=pageCount?'disabled':''}>다음</button>`
+      : `<span style="font-size:12px;color:#64748b">${users.length}명</span>`;
+    pager?.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('click',()=>{ userPage=Number(btn.dataset.page); renderUserRows(); }));
     box.querySelectorAll('.adm-ust-btn').forEach(btn=>{
       btn.addEventListener('click', async ()=>{
         const rr = await fetch('/api/admin/users/'+encodeURIComponent(btn.dataset.uid)+'/status',{
@@ -3543,11 +3567,28 @@ window.addEventListener('click', function(ev){
       e.target.disabled = false;
     }
   });
-  document.getElementById('admUserSearch')?.addEventListener('input', ()=>renderUserRows());
+  document.getElementById('admUserSearch')?.addEventListener('input', ()=>{ userPage=1; renderUserRows(); });
   document.getElementById('admUserActivityBtn')?.addEventListener('click', ()=>{
     showActivitySearch = !showActivitySearch;
-    document.getElementById('admUserActivityBtn').textContent = showActivitySearch ? '승인 대기만 보기' : '최근 활동 조회';
+    userPage=1;
+    document.getElementById('admUserActivityBtn').textContent = showActivitySearch ? '승인 대기만 보기' : '가입 회원 목록';
     renderUserRows();
+  });
+  document.getElementById('admUserCsvBtn')?.addEventListener('click', ()=>{
+    const q=(document.getElementById('admUserSearch')?.value||'').trim().toLowerCase();
+    const users=overviewUsers.filter(u=>!q||[u.displayId,u.userId,u.referrerId].some(value=>String(value||'').toLowerCase().includes(q)));
+    const quote=value=>{
+      let text=String(value??'');
+      if(/^[\s]*[=+\-@]/.test(text)) text="'"+text;
+      return `"${text.replace(/"/g,'""')}"`;
+    };
+    const rows=[['아이디','상태','가입일','최근 활동','추천인'],...users.map(u=>[u.displayId||u.userId,u.status,formatDate(u.createdAt),formatDate(u.lastActiveAt),u.referrerId||''])];
+    const csv='\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n');
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    link.download=`가입회원_${new Date().toISOString().slice(0,10)}.csv`;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   });
 
   document.getElementById('admUsersBtn')?.addEventListener('click', ()=>{

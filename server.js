@@ -169,6 +169,16 @@ app.get('/api/geojson/:sido', (req, res) => {
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const SUPABASE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || '').trim();
 const HAS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
+const SUPABASE_KEY_ROLE = (() => {
+  if (SUPABASE_KEY.startsWith('sb_publishable_')) return 'publishable';
+  if (SUPABASE_KEY.startsWith('sb_secret_')) return 'service_role';
+  try {
+    const payload = SUPABASE_KEY.split('.')[1];
+    return payload ? JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')).role || 'unknown' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+})();
 
 const sbHeaders = {
   apikey: SUPABASE_KEY,
@@ -184,6 +194,9 @@ const sb = HAS_SUPABASE ? axios.create({
 }) : null;
 
 console.log('[OK] Storage mode:', HAS_SUPABASE ? ('supabase (' + SUPABASE_URL + ')') : 'local_json');
+if (HAS_SUPABASE && SUPABASE_KEY_ROLE !== 'service_role') {
+  console.warn('[WARN] Supabase server storage requires a service-role key; configured key role:', SUPABASE_KEY_ROLE);
+}
 
 app.get('/api/storage/status', (req, res) => {
   const keyType = !SUPABASE_KEY ? 'none' : (SUPABASE_KEY.startsWith('sb_secret_') ? 'sb_secret' : (SUPABASE_KEY.startsWith('sb_publishable_') ? 'sb_publishable_WRONG_KEY' : (SUPABASE_KEY.startsWith('eyJ') ? 'legacy_jwt' : 'unknown')));
@@ -354,14 +367,16 @@ async function ensureActiveUser(userId) {
 
 async function touchUserActivity(userId, offline = false) {
   const norm = normalizeId(userId);
-  if (!norm) return;
-  const ts = offline ? null : new Date().toISOString();
+  if (!norm || offline) return;
+  const ts = new Date().toISOString();
   if (HAS_SUPABASE) {
     await sb.patch(
       '/dc_users',
       { last_active_at: ts },
       { params: { user_id: 'eq.' + norm }, headers: { Prefer: 'return=minimal' } }
-    ).catch(() => {});
+    ).catch(e => {
+      console.warn('[dc_users activity update]', e.response?.data?.message || e.message);
+    });
     return;
   }
   await runAuthSerialized(() => {
@@ -537,7 +552,10 @@ app.put('/api/admin/settings/approval', async (req, res) => {
     const settings = await setSignupApprovalSetting(enabled, threshold);
     res.json({ ok: true, settings });
   } catch (e) {
-    const detail = e.response?.data?.message || e.response?.data?.details || e.message;
+    const rawDetail = e.response?.data?.message || e.response?.data?.details || e.message;
+    const detail = /permission denied.*dc_app_settings/i.test(String(rawDetail))
+      ? 'Supabase 권한이 없습니다. Render의 SUPABASE_SERVICE_ROLE_KEY에 service_role 비밀 키를 설정하고 최신 supabase_schema.sql의 권한 구문을 적용해 주세요.'
+      : rawDetail;
     res.status(500).json({ ok: false, error: detail || 'approval_setting_save_failed' });
   }
 });
