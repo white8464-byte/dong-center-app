@@ -2262,6 +2262,11 @@ function summarizeGuideChanges(before, after) {
     feeKiosk: '무인 수수료',
     feeOnline: '온라인 수수료',
     channel: '발급 경로',
+    options: '세부 옵션',
+    period: '발급 기간',
+    qty: '수량',
+    note: '비고',
+    required: '필수 여부',
     deadline: '처리 기한',
     tip: '안내 사항',
     target: '대상',
@@ -2281,6 +2286,73 @@ function summarizeGuideChanges(before, after) {
   );
   if (changed.length > details.length) details.push(`외 ${changed.length - details.length}개 항목`);
   return details.join(' · ') || '변경 내용 없음';
+}
+
+function describeGuideStateChanges(before, after) {
+  const sections = [
+    { key: 'masterDocs', label: '발급서류', title: item => item.name || item.title || item.id || '이름 없는 서류' },
+    { key: 'purposes', label: '목적별 안내', title: item => item.title || item.name || item.id || '이름 없는 목적' },
+    { key: 'manuals', label: '매뉴얼', title: item => item.title || item.fileName || item.id || '이름 없는 매뉴얼' }
+  ];
+  const details = [];
+  const itemKey = item => String(item?.id || item?.name || item?.title || item?.fileName || '');
+  const push = value => {
+    if (details.length < 40) details.push(value);
+  };
+
+  for (const section of sections) {
+    const previous = Array.isArray(before?.[section.key]) ? before[section.key] : [];
+    const current = Array.isArray(after?.[section.key]) ? after[section.key] : [];
+    const oldById = new Map(previous.map(item => [itemKey(item), item]).filter(([id]) => id));
+    const newById = new Map(current.map(item => [itemKey(item), item]).filter(([id]) => id));
+
+    for (const [id, item] of oldById) {
+      if (!newById.has(id)) push(`${section.label}에서 "${section.title(item)}" 삭제`);
+    }
+    for (const [id, item] of newById) {
+      if (!oldById.has(id)) {
+        push(`${section.label}에 "${section.title(item)}" 추가`);
+        continue;
+      }
+
+      const oldItem = oldById.get(id);
+      if (section.key === 'purposes') {
+        const oldDocs = Array.isArray(oldItem.items) ? oldItem.items : [];
+        const newDocs = Array.isArray(item.items) ? item.items : [];
+        const docName = doc => String(doc?.name || doc?.title || doc?.docName || doc?.docId || doc?.id || '이름 없는 서류');
+        const oldDocKeys = new Set(oldDocs.map(doc => String(doc?.docId || doc?.id || doc?.name || doc?.title || '')));
+        const newDocKeys = new Set(newDocs.map(doc => String(doc?.docId || doc?.id || doc?.name || doc?.title || '')));
+        for (const doc of oldDocs) {
+          const key = String(doc?.docId || doc?.id || doc?.name || doc?.title || '');
+          if (key && !newDocKeys.has(key)) push(`"${section.title(item)}" 목적별 서류에서 "${docName(doc)}" 제외`);
+        }
+        for (const doc of newDocs) {
+          const key = String(doc?.docId || doc?.id || doc?.name || doc?.title || '');
+          if (key && !oldDocKeys.has(key)) push(`"${section.title(item)}" 목적별 서류에 "${docName(doc)}" 추가`);
+        }
+        const oldDocsById = new Map(oldDocs.map(doc => [String(doc?.docId || doc?.id || doc?.name || doc?.title || ''), doc]).filter(([key]) => key));
+        for (const doc of newDocs) {
+          const key = String(doc?.docId || doc?.id || doc?.name || doc?.title || '');
+          const oldDoc = oldDocsById.get(key);
+          if (!oldDoc) continue;
+          const summary = summarizeGuideChanges(oldDoc, doc);
+          if (summary !== '변경 내용 없음') {
+            push(`"${section.title(item)}" 목적별 서류 "${docName(doc)}" 수정: ${summary}`);
+          }
+        }
+      }
+
+      const summary = summarizeGuideChanges(oldItem, item);
+      if (summary !== '변경 내용 없음') {
+        push(`${section.label} "${section.title(item)}" 수정: ${summary}`);
+      }
+    }
+  }
+
+  if (!details.length && JSON.stringify(before) !== JSON.stringify(after)) {
+    return ['가이드 설정 또는 기타 항목 변경'];
+  }
+  return details.length ? details : ['변경 내용 없음'];
 }
 
 async function resolveGuideCaller(req) {
@@ -2654,14 +2726,14 @@ app.put('/api/guide/user', async (req, res) => {
     // 덮어쓰기 전 이전 데이터 자동 스냅샷 백업 (복구용)
     try {
       const luPrev = readLocalGuideUsers()[caller.userId];
-      if (luPrev && luPrev.data) saveUserGuideSnapshot(caller.userId, luPrev.data, '저장 전 자동 백업');
+      if (luPrev && luPrev.data) saveUserGuideSnapshot(caller.userId, luPrev.data, '저장 전 자동 백업', data);
     } catch {}
 
     if (HAS_SUPABASE) {
       try {
         const prevR = await sb.get('/dc_guide_user_data', { params: { select: 'data', user_id: 'eq.' + caller.userId, limit: 1 } });
         const prevRow = Array.isArray(prevR.data) ? prevR.data[0] : null;
-        if (prevRow && prevRow.data) saveUserGuideSnapshot(caller.userId, prevRow.data, '저장 전 자동 백업');
+        if (prevRow && prevRow.data) saveUserGuideSnapshot(caller.userId, prevRow.data, '저장 전 자동 백업', data);
       } catch {}
       await sb.post('/dc_guide_user_data', {
         user_id: caller.userId,
@@ -2787,14 +2859,18 @@ function writeLocalGuideBackups(obj) {
     writeFileAtomic(GUIDE_BACKUP_JSON, JSON.stringify(obj, null, 2));
   } catch (e) { console.error('[guide_backups write]', e.message); }
 }
-function saveUserGuideSnapshot(userId, prevData, label) {
+function saveUserGuideSnapshot(userId, prevData, label, nextData) {
   if (!userId || !prevData || typeof prevData !== 'object') return;
   const all = readLocalGuideBackups();
   const list = Array.isArray(all[userId]) ? all[userId] : [];
+  const changes = nextData && typeof nextData === 'object'
+    ? describeGuideStateChanges(prevData, nextData)
+    : ['변경 내용 미기록'];
   list.unshift({
     id: 'bk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     label: String(label || '자동 백업').slice(0, 60),
     created_at: new Date().toISOString(),
+    changes,
     data: prevData
   });
   all[userId] = list.slice(0, 15); // 아이디당 최근 15개 스냅샷 유지
@@ -2810,7 +2886,8 @@ app.get('/api/guide/backups', async (req, res) => {
     const list = (Array.isArray(all[caller.userId]) ? all[caller.userId] : []).map(it => ({
       id: it.id,
       label: it.label,
-      created_at: it.created_at
+      created_at: it.created_at,
+      changes: Array.isArray(it.changes) ? it.changes : []
     }));
     return res.json({ ok: true, user_id: caller.userId, items: list });
   } catch (e) {
@@ -2833,6 +2910,9 @@ app.post('/api/guide/restore', async (req, res) => {
 
     const nowIso = new Date().toISOString();
     const histId = 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const current = await readGuideUserData(caller.userId);
+    if (current?.data) saveUserGuideSnapshot(caller.userId, current.data, '복구 전 자동 백업', target.data);
+    const restoreDetails = describeGuideStateChanges(current?.data || {}, target.data);
 
     if (HAS_SUPABASE) {
       try {
@@ -2851,7 +2931,7 @@ app.post('/api/guide/restore', async (req, res) => {
           id: histId,
           user_id: caller.userId,
           action: '복구',
-          summary: '백업에서 복구 (' + target.label + ')',
+          summary: '백업에서 복구 (' + target.label + '): ' + restoreDetails.join(' · ').slice(0, 160),
           created_at: nowIso
         });
       } catch {}
@@ -2862,7 +2942,7 @@ app.post('/api/guide/restore', async (req, res) => {
     }
 
     const hist = readLocalGuideHistory();
-    hist.unshift({ id: histId, user_id: caller.userId, action: '복구', summary: '백업에서 복구 (' + target.label + ')', created_at: nowIso });
+    hist.unshift({ id: histId, user_id: caller.userId, action: '복구', summary: '백업에서 복구 (' + target.label + '): ' + restoreDetails.join(' · ').slice(0, 160), created_at: nowIso });
     writeLocalGuideHistory(hist);
 
     return res.json({ ok: true, user_id: caller.userId, updated_at: nowIso, data: target.data });
