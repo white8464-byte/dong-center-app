@@ -571,9 +571,8 @@ app.delete('/api/auth', async (req, res) => {
       if (!found) return res.status(404).json({ error: '아이디를 찾을 수 없습니다.' });
       if (!verifyPw(password, found.pw_hash)) return res.status(403).json({ error: '비밀번호가 일치하지 않습니다.' });
       await sb.delete('/dc_users', { params: { user_id: 'eq.' + normId } });
-      // 아이디 삭제 시 해당 아이디 전용 가이드 데이터(매뉴얼/수수료 변경본)도 삭제
-      try { await sb.delete('/dc_guide_user_data', { params: { user_id: 'eq.' + normId } }); } catch (ge) { console.warn('[dc_guide_user_data delete]', ge.message); }
       if (purgeData) {
+        try { await sb.delete('/dc_guide_user_data', { params: { user_id: 'eq.' + normId } }); } catch (ge) { console.warn('[dc_guide_user_data delete]', ge.message); }
         await sb.delete('/dc_favorites', { params: { owner_id: 'eq.' + normId } });
         await sb.delete('/dc_restaurants', { params: { owner_id: 'eq.' + normId } });
         await sb.delete('/dc_custom_apartments', { params: { owner_id: 'eq.' + normId } });
@@ -587,14 +586,14 @@ app.delete('/api/auth', async (req, res) => {
       if (!found.entry) return { status: 404, body: { error: '아이디를 찾을 수 없습니다.' } };
       if (!verifyPw(password, found.entry.pw)) return { status: 403, body: { error: '비밀번호가 일치하지 않습니다.' } };
       delete users[found.key]; saveUsersLocal(users);
-      try {
-        const gAll = readLocalGuideUsers();
-        if (gAll && gAll[normId]) { delete gAll[normId]; writeLocalGuideUsers(gAll); }
-        if (purgeData) {
+      if (purgeData) {
+        try {
+          const gAll = readLocalGuideUsers();
+          if (gAll && gAll[normId]) { delete gAll[normId]; writeLocalGuideUsers(gAll); }
           const gHist = readLocalGuideHistory().filter(it => normalizeId(it.user_id) !== normId);
           writeLocalGuideHistory(gHist);
-        }
-      } catch (gle) {}
+        } catch (gle) {}
+      }
       if (purgeData) {
         writeFavoritesLocal(readFavoritesLocal().filter(it => it && normalizeId(it.ownerId) !== found.key));
         writeRestaurantsLocal(readRestaurantsLocal().filter(it => it && normalizeId(it.ownerId || it.author) !== found.key));

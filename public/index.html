@@ -340,8 +340,9 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     </div>
     <div id="acctDelPane" style="display:none">
       <div class="field"><label>확인용 비밀번호</label><input id="acctDelPw" type="password"></div>
+      <div style="margin:6px 0 8px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;font-size:12px;line-height:1.45;text-align:left"><b>주의:</b> 아래 항목에 체크하면 <b>개인 매뉴얼·수수료 변경본</b>, 즐겨찾기·맛집·관할 아파트(추가/수정/숨김), 민원서류 안내 수정 이력 등 <b>모든 저장 데이터가 즉시 함께 영구 삭제</b>됩니다. 체크하지 않으면 아이디만 삭제되고 기존 저장 데이터는 유지됩니다. (복구 불가)</div>
       <label class="smallpill" style="border-radius:8px;width:100%;height:auto;padding:9px 12px;margin-bottom:12px;display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left">
-        <input type="checkbox" id="acctPurgeChk"> 이 아이디에 저장된 즐겨찾기·맛집 데이터도 함께 삭제
+        <input type="checkbox" id="acctPurgeChk"> 이 아이디에 저장된 <b>모든 데이터(개인 매뉴얼·수수료 변경본·즐겨찾기·맛집·관할 아파트 추가/수정/숨김·민원서류 안내 수정 이력)</b>도 함께 영구 삭제
       </label>
       <div style="display:flex;justify-content:flex-end;gap:8px">
         <button id="acctDeleteBtn" class="mbtn danger">아이디 영구 삭제</button>
@@ -2262,7 +2263,11 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     });
     document.getElementById('acctDeleteBtn')?.addEventListener('click',async()=>{
       const pw=document.getElementById('acctDelPw').value.trim(), purge=document.getElementById('acctPurgeChk').checked;
-      if(!confirm('정말 이 아이디를 삭제할까요?')) return;
+      const delMsg = purge
+        ? '정말 이 아이디와 모든 데이터를 영구 삭제할까요?\n\n[삭제 대상]\n- 계정 및 개인 매뉴얼/수수료 변경본\n- 즐겨찾기·맛집·관할 아파트(추가/수정/숨김)\n- 민원서류 안내 수정 이력\n\n※ 삭제 후 복구할 수 없습니다.'
+        : '정말 이 아이디를 삭제할까요?\n\n- 계정만 삭제됩니다.\n- 체크하지 않아 개인 매뉴얼/수수료 변경본·즐겨찾기·맛집·관할 아파트·수정 이력은 유지됩니다.';
+      if(!confirm(delMsg)) return;
+      if(purge && !confirm('최종 확인: 모든 저장 데이터가 영구 삭제됩니다. 계속 진행할까요?')) return;
       const r=await fetch('/api/auth',{method:'DELETE',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({userId:currentUser,password:pw,purgeData:purge})});
       const j=await r.json(); if(!r.ok){ toast(j.error||'삭제 실패'); return; }
       closeAcct(); logoutUser(); toast('아이디가 삭제되었습니다.');
