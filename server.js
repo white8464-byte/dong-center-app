@@ -26,6 +26,11 @@ if (!REST_KEY) console.warn('[WARN] Missing KAKAO_REST_KEY in .env');
 const app = express();
 app.use(express.json({ limit: '5mb' }));
 
+// 매뉴얼/가이드 API 용량·권한 검증 상수 (Render 공용 기준 계정당 30MB, 파일당 20MB)
+const MANUAL_FILE_LIMIT_BYTES = 20 * 1024 * 1024;
+const MANUAL_USER_QUOTA_BYTES = 30 * 1024 * 1024;
+
+
 function safeParseJSON(raw){
   try{ return JSON.parse(raw); }catch(e){
     let t = raw.replace(/^\uFEFF/, '');

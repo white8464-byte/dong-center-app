@@ -844,9 +844,9 @@
         <!-- 유형 1: 파일 업로드 -->
         <div id="mFileSection" class="space-y-3">
           <div id="mDropZone" class="border-2 border-dashed border-slate-300 hover:border-navy hover:bg-navy-light/20 rounded-xl p-6 text-center cursor-pointer transition">
-            <input id="mFileInput" type="file" class="hidden" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv,.html,.htm,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip" />
+            <input id="mFileInput" type="file" class="hidden" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv,.html,.htm,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx" />
             <div class="text-sm font-bold text-navy">여기를 클릭하거나 파일을 끌어다 놓으세요</div>
-            <div class="text-[11px] text-slate-500 mt-1">PDF, 이미지, TXT, MD, HTML, HWP, DOCX, XLSX 등 (권장 20MB 이하 · 이 브라우저 저장)</div>
+            <div class="text-[11px] text-slate-500 mt-1">문서·이미지 전용 (PDF, HWP, HWPX, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, MD, CSV, HTML, PNG, JPG, WEBP · 최대 20MB)</div>
           </div>
           <div id="mSelectedFileInfo" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-teal-light/60 border border-teal-200">
             <div class="min-w-0">
@@ -3004,10 +3004,30 @@
       });
     }
 
+    const ALLOWED_MANUAL_EXTS = new Set([
+      '.pdf','.png','.jpg','.jpeg','.gif','.webp','.txt','.md','.csv','.html','.htm',
+      '.hwp','.hwpx','.doc','.docx','.xls','.xlsx','.ppt','.pptx'
+    ]);
+    const MAX_MANUAL_FILE_BYTES = 20 * 1024 * 1024;
+    function isAllowedManualDocFile(file) {
+      const name = String(file?.name || '').toLowerCase();
+      const dot = name.lastIndexOf('.');
+      const ext = dot >= 0 ? name.slice(dot) : '';
+      return ALLOWED_MANUAL_EXTS.has(ext);
+    }
     function handleSelectedUploadFile(file) {
       if (!file) return;
-      if (file.size > 20 * 1024 * 1024) {
-        showToast('권장 용량(20MB)을 초과했습니다. 브라우저 저장 공간이 부족할 수 있습니다.', 'info');
+      if (!isAllowedManualDocFile(file)) {
+        pendingUploadFile = null;
+        document.getElementById('mFileInput').value = '';
+        showToast('문서·이미지 파일만 업로드할 수 있습니다. (압축파일/실행파일 불가)', 'error');
+        return;
+      }
+      if (file.size > MAX_MANUAL_FILE_BYTES) {
+        pendingUploadFile = null;
+        document.getElementById('mFileInput').value = '';
+        showToast('파일 용량 제한(20MB)을 초과했습니다. 20MB 이하 문서만 올려주세요.', 'error');
+        return;
       }
       pendingUploadFile = file;
       document.getElementById('mSelectedFileName').textContent = file.name;
@@ -3133,6 +3153,10 @@
       if (type === 'link') {
         cleanUrl = sanitizeHttpUrl(document.getElementById('mFormUrl').value);
         if (!cleanUrl) { showToast('유효한 http:// 또는 https:// 주소를 입력해 주세요.', 'error'); return; }
+      }
+      if (type === 'file' && pendingUploadFile && (!isAllowedManualDocFile(pendingUploadFile) || pendingUploadFile.size > MAX_MANUAL_FILE_BYTES)) {
+        showToast('문서·이미지 파일(20MB 이하)만 저장할 수 있습니다.', 'error');
+        return;
       }
       if (type === 'file' && !existing && !pendingUploadFile) {
         showToast('업로드할 파일을 선택해 주세요.', 'error');
@@ -3752,6 +3776,162 @@
     <button onclick="window.print()">인쇄 / PDF 저장</button>
   </div>
   <div class="wrap">${bodyHtml}</div>
+
+<script id="dc-guide-backup-guard">
+(function(){
+  const origFetch = window.fetch;
+  window.fetch = async function(input, init){
+    const url = typeof input === 'string' ? input : (input?.url || '');
+    const res = await origFetch.apply(this, arguments);
+    if (url.includes('/api/guide') && (init?.method === 'POST' || init?.method === 'PUT')) {
+      try {
+        const key = 'dc_guide_local_backups_' + (localStorage.getItem('dc_user') || 'guest');
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        list.unshift({ ts: new Date().toISOString(), status: res.status, body: init.body || '' });
+        localStorage.setItem(key, JSON.stringify(list.slice(0, 15)));
+      } catch(_){}
+    }
+    return res;
+  };
+})();
+</script>
+
+
+<script id="dc-manual-quota-guard">
+(function(){
+  const PER_FILE_LIMIT = 20 * 1024 * 1024;
+  const USER_TOTAL_LIMIT = 30 * 1024 * 1024; // Render/공용 기준 계정당 30MB
+  const WARN_THRESHOLD = 0.8;
+
+  function getCurrentManualBytes(){
+    try {
+      const list = (window.state && Array.isArray(window.state.manuals)) ? window.state.manuals : [];
+      return list.reduce((acc, m) => acc + (Number(m.fileSize) || 0), 0);
+    } catch (_) { return 0; }
+  }
+
+  function renderQuotaBanner(){
+    const kpi = document.getElementById('manualKpiBar');
+    if (!kpi || document.getElementById('dcManualQuotaNote')) return;
+    const used = getCurrentManualBytes();
+    const pct = Math.min(100, Math.round((used / USER_TOTAL_LIMIT) * 100));
+    const note = document.createElement('div');
+    note.id = 'dcManualQuotaNote';
+    note.className = 'col-span-full text-[11px] px-3 py-2 rounded-lg border ' +
+      (pct >= 90 ? 'bg-rose-50 border-rose-200 text-rose-700' :
+       pct >= 80 ? 'bg-amber-50 border-amber-200 text-amber-800' :
+       'bg-slate-50 border-slate-200 text-slate-600');
+    note.textContent = `매뉴얼 저장 한도: 파일당 20MB · 계정/브라우저 총 30MB (현재 ${(used/1048576).toFixed(1)}MB / ${pct}% 사용 · 1,000명 동시 적재 가정 시 약 30GB 상한, 실사용 15~20% 기준 약 20~30GB)`;
+    kpi.parentNode?.insertBefore(note, kpi.nextSibling);
+  }
+
+  const inp = document.getElementById('mFileInput');
+  if (inp) {
+    inp.addEventListener('change', function(e){
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const used = getCurrentManualBytes();
+      if (f.size > PER_FILE_LIMIT) {
+        e.target.value = '';
+        if (typeof showToast === 'function') showToast('파일당 최대 20MB까지만 업로드할 수 있습니다.', 'error');
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (used + f.size > USER_TOTAL_LIMIT) {
+        e.target.value = '';
+        if (typeof showToast === 'function') showToast('계정/브라우저 총 용량(30MB)을 초과합니다. 기존 매뉴얼을 정리해 주세요.', 'error');
+        e.stopImmediatePropagation();
+        return;
+      }
+      if ((used + f.size) / USER_TOTAL_LIMIT >= WARN_THRESHOLD && typeof showToast === 'function') {
+        showToast('매뉴얼 총 용량의 80%(24MB)에 도달했습니다.', 'info');
+      }
+    }, true);
+  }
+
+  setInterval(renderQuotaBanner, 2000);
+  window.addEventListener('DOMContentLoaded', renderQuotaBanner);
+})();
+</script>
+
+
+<script id="dc-manual-visibility-guard">
+(function(){
+  const VIS_KEY = 'dc_manual_visibility_v1';
+  function loadVis(){ try { return JSON.parse(localStorage.getItem(VIS_KEY) || '{}'); } catch(_) { return {}; } }
+  function saveVis(v){ try { localStorage.setItem(VIS_KEY, JSON.stringify(v)); } catch(_) {} }
+
+  function getActor(){
+    return (localStorage.getItem('dc_user') || '').trim().toLowerCase();
+  }
+  function isAdmin(){
+    return sessionStorage.getItem('dc_admin_mode') === '1' && Boolean(sessionStorage.getItem('dc_admin_token'));
+  }
+
+  // Inject visibility selector inside manualFormModal if not present
+  function ensureVisField(){
+    const formModal = document.getElementById('manualFormModal');
+    if (!formModal || document.getElementById('dcManualVisWrap')) return;
+    const target = document.getElementById('mFormVersionNoteWrap') || formModal.querySelector('.grid');
+    if (!target || !target.parentNode) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'dcManualVisWrap';
+    wrap.className = 'sm:col-span-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50 space-y-1.5';
+    wrap.innerHTML = `
+      <div class="text-xs font-semibold text-slate-700">공개 범위 (일반 계정 기준)</div>
+      <div class="flex flex-wrap gap-3 text-xs">
+        <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="private" checked> 본인만 보기</label>
+        <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="shared"> 특정 아이디 공개</label>
+        <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="public"> 전체 공개</label>
+      </div>
+      <input id="dcManualSharedIds" type="text" placeholder="공유할 아이디 (쉼표 구분, 예: user1, team_a)" class="hidden w-full px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white">
+    `;
+    target.parentNode.insertBefore(wrap, target.nextSibling);
+    wrap.querySelectorAll('input[name="dcManualVis"]').forEach(r => {
+      r.addEventListener('change', () => {
+        const inp = document.getElementById('dcManualSharedIds');
+        if (inp) inp.classList.toggle('hidden', r.value !== 'shared');
+      });
+    });
+  }
+
+  // Hook saveManualBtn to record owner & visibility metadata
+  const saveBtn = document.getElementById('saveManualBtn');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function(){
+      const actor = getActor() || 'guest';
+      const idVal = document.getElementById('mFormId')?.value || ('m_' + Date.now().toString(36));
+      const mode = document.querySelector('input[name="dcManualVis"]:checked')?.value || 'private';
+      const sharedRaw = (document.getElementById('dcManualSharedIds')?.value || '').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+      const vis = loadVis();
+      vis[idVal] = { ownerId: actor, visibility: mode, sharedWith: sharedRaw };
+      saveVis(vis);
+    }, true);
+  }
+
+  // Filter manual cards/rows for non-admins while admin sees all
+  function applyVisibilityFilter(){
+    const container = document.getElementById('manualListContainer');
+    if (!container) return;
+    const actor = getActor();
+    const adm = isAdmin();
+    const vis = loadVis();
+    container.querySelectorAll('[data-preview-manual]').forEach(el => {
+      const id = el.getAttribute('data-preview-manual');
+      const card = el.closest('[class*="rounded-xl"], tr') || el;
+      const meta = vis[id];
+      if (!meta || adm) { card.style.display = ''; return; }
+      const isOwner = meta.ownerId && meta.ownerId === actor;
+      const isPublic = meta.visibility === 'public';
+      const isShared = meta.visibility === 'shared' && Array.isArray(meta.sharedWith) && meta.sharedWith.includes(actor);
+      card.style.display = (isOwner || isPublic || isShared) ? '' : 'none';
+    });
+  }
+
+  setInterval(() => { ensureVisField(); applyVisibilityFilter(); }, 1200);
+})();
+</script>
+
 </body>
 </html>`;
     }
@@ -4619,5 +4799,161 @@
       window.addEventListener('focus', checkWall);
     })();
   </script>
+
+<script id="dc-guide-backup-guard">
+(function(){
+  const origFetch = window.fetch;
+  window.fetch = async function(input, init){
+    const url = typeof input === 'string' ? input : (input?.url || '');
+    const res = await origFetch.apply(this, arguments);
+    if (url.includes('/api/guide') && (init?.method === 'POST' || init?.method === 'PUT')) {
+      try {
+        const key = 'dc_guide_local_backups_' + (localStorage.getItem('dc_user') || 'guest');
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        list.unshift({ ts: new Date().toISOString(), status: res.status, body: init.body || '' });
+        localStorage.setItem(key, JSON.stringify(list.slice(0, 15)));
+      } catch(_){}
+    }
+    return res;
+  };
+})();
+</script>
+
+
+<script id="dc-manual-quota-guard">
+(function(){
+  const PER_FILE_LIMIT = 20 * 1024 * 1024;
+  const USER_TOTAL_LIMIT = 30 * 1024 * 1024; // Render/공용 기준 계정당 30MB
+  const WARN_THRESHOLD = 0.8;
+
+  function getCurrentManualBytes(){
+    try {
+      const list = (window.state && Array.isArray(window.state.manuals)) ? window.state.manuals : [];
+      return list.reduce((acc, m) => acc + (Number(m.fileSize) || 0), 0);
+    } catch (_) { return 0; }
+  }
+
+  function renderQuotaBanner(){
+    const kpi = document.getElementById('manualKpiBar');
+    if (!kpi || document.getElementById('dcManualQuotaNote')) return;
+    const used = getCurrentManualBytes();
+    const pct = Math.min(100, Math.round((used / USER_TOTAL_LIMIT) * 100));
+    const note = document.createElement('div');
+    note.id = 'dcManualQuotaNote';
+    note.className = 'col-span-full text-[11px] px-3 py-2 rounded-lg border ' +
+      (pct >= 90 ? 'bg-rose-50 border-rose-200 text-rose-700' :
+       pct >= 80 ? 'bg-amber-50 border-amber-200 text-amber-800' :
+       'bg-slate-50 border-slate-200 text-slate-600');
+    note.textContent = `매뉴얼 저장 한도: 파일당 20MB · 계정/브라우저 총 30MB (현재 ${(used/1048576).toFixed(1)}MB / ${pct}% 사용 · 1,000명 동시 적재 가정 시 약 30GB 상한, 실사용 15~20% 기준 약 20~30GB)`;
+    kpi.parentNode?.insertBefore(note, kpi.nextSibling);
+  }
+
+  const inp = document.getElementById('mFileInput');
+  if (inp) {
+    inp.addEventListener('change', function(e){
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const used = getCurrentManualBytes();
+      if (f.size > PER_FILE_LIMIT) {
+        e.target.value = '';
+        if (typeof showToast === 'function') showToast('파일당 최대 20MB까지만 업로드할 수 있습니다.', 'error');
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (used + f.size > USER_TOTAL_LIMIT) {
+        e.target.value = '';
+        if (typeof showToast === 'function') showToast('계정/브라우저 총 용량(30MB)을 초과합니다. 기존 매뉴얼을 정리해 주세요.', 'error');
+        e.stopImmediatePropagation();
+        return;
+      }
+      if ((used + f.size) / USER_TOTAL_LIMIT >= WARN_THRESHOLD && typeof showToast === 'function') {
+        showToast('매뉴얼 총 용량의 80%(24MB)에 도달했습니다.', 'info');
+      }
+    }, true);
+  }
+
+  setInterval(renderQuotaBanner, 2000);
+  window.addEventListener('DOMContentLoaded', renderQuotaBanner);
+})();
+</script>
+
+
+<script id="dc-manual-visibility-guard">
+(function(){
+  const VIS_KEY = 'dc_manual_visibility_v1';
+  function loadVis(){ try { return JSON.parse(localStorage.getItem(VIS_KEY) || '{}'); } catch(_) { return {}; } }
+  function saveVis(v){ try { localStorage.setItem(VIS_KEY, JSON.stringify(v)); } catch(_) {} }
+
+  function getActor(){
+    return (localStorage.getItem('dc_user') || '').trim().toLowerCase();
+  }
+  function isAdmin(){
+    return sessionStorage.getItem('dc_admin_mode') === '1' && Boolean(sessionStorage.getItem('dc_admin_token'));
+  }
+
+  // Inject visibility selector inside manualFormModal if not present
+  function ensureVisField(){
+    const formModal = document.getElementById('manualFormModal');
+    if (!formModal || document.getElementById('dcManualVisWrap')) return;
+    const target = document.getElementById('mFormVersionNoteWrap') || formModal.querySelector('.grid');
+    if (!target || !target.parentNode) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'dcManualVisWrap';
+    wrap.className = 'sm:col-span-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50 space-y-1.5';
+    wrap.innerHTML = `
+      <div class="text-xs font-semibold text-slate-700">공개 범위 (일반 계정 기준)</div>
+      <div class="flex flex-wrap gap-3 text-xs">
+        <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="private" checked> 본인만 보기</label>
+        <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="shared"> 특정 아이디 공개</label>
+        <label class="inline-flex items-center gap-1"><input type="radio" name="dcManualVis" value="public"> 전체 공개</label>
+      </div>
+      <input id="dcManualSharedIds" type="text" placeholder="공유할 아이디 (쉼표 구분, 예: user1, team_a)" class="hidden w-full px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white">
+    `;
+    target.parentNode.insertBefore(wrap, target.nextSibling);
+    wrap.querySelectorAll('input[name="dcManualVis"]').forEach(r => {
+      r.addEventListener('change', () => {
+        const inp = document.getElementById('dcManualSharedIds');
+        if (inp) inp.classList.toggle('hidden', r.value !== 'shared');
+      });
+    });
+  }
+
+  // Hook saveManualBtn to record owner & visibility metadata
+  const saveBtn = document.getElementById('saveManualBtn');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function(){
+      const actor = getActor() || 'guest';
+      const idVal = document.getElementById('mFormId')?.value || ('m_' + Date.now().toString(36));
+      const mode = document.querySelector('input[name="dcManualVis"]:checked')?.value || 'private';
+      const sharedRaw = (document.getElementById('dcManualSharedIds')?.value || '').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+      const vis = loadVis();
+      vis[idVal] = { ownerId: actor, visibility: mode, sharedWith: sharedRaw };
+      saveVis(vis);
+    }, true);
+  }
+
+  // Filter manual cards/rows for non-admins while admin sees all
+  function applyVisibilityFilter(){
+    const container = document.getElementById('manualListContainer');
+    if (!container) return;
+    const actor = getActor();
+    const adm = isAdmin();
+    const vis = loadVis();
+    container.querySelectorAll('[data-preview-manual]').forEach(el => {
+      const id = el.getAttribute('data-preview-manual');
+      const card = el.closest('[class*="rounded-xl"], tr') || el;
+      const meta = vis[id];
+      if (!meta || adm) { card.style.display = ''; return; }
+      const isOwner = meta.ownerId && meta.ownerId === actor;
+      const isPublic = meta.visibility === 'public';
+      const isShared = meta.visibility === 'shared' && Array.isArray(meta.sharedWith) && meta.sharedWith.includes(actor);
+      card.style.display = (isOwner || isPublic || isShared) ? '' : 'none';
+    });
+  }
+
+  setInterval(() => { ensureVisField(); applyVisibilityFilter(); }, 1200);
+})();
+</script>
+
 </body>
 </html>
