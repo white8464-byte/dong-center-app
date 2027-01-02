@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>전국 관할 행정복지센터 · v2.3</title>
+<title>전국 관할 행정복지센터 · v2.3.7</title>
 <link rel="preconnect" href="https://dapi.kakao.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -1031,7 +1031,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     });
     renderGuideBlocks();
     render();
-  <\/script>
+  <\x2fscript>
 
 <script>
 (function(){
@@ -2649,7 +2649,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
   }
 
   function bootMap(){
-    map=new kakao.maps.Map(document.getElementById('map'),{center:new kakao.maps.LatLng(37.5665,126.9780),level:5});
+    const mapEl = document.getElementById('map'); if(!mapEl || !window.kakao || !kakao.maps) return; map=new kakao.maps.Map(mapEl,{center:new kakao.maps.LatLng(37.5665,126.9780),level:5});
     window.map = map;
     map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.BOTTOMRIGHT);
     map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
@@ -3604,7 +3604,7 @@ window.addEventListener('click', function(ev){
 // v2.3.5: 관리자 가입 승인제 대기자 리스트 UI
 (function(){
   function getAdminHeaders(){
-    const token = (window.__adminToken || localStorage.getItem('adminToken') || '').trim();
+    const token = (window.__adminToken || sessionStorage.getItem('dc_admin_token') || localStorage.getItem('adminToken') || '').trim();
     const h = { 'Content-Type': 'application/json' };
     if (token) h['x-admin-token'] = token;
     return h;

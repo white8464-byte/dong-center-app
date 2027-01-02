@@ -2344,6 +2344,8 @@ app.post('/api/auth/reset-password', async (req, res) => {
   }
 });
 
+app.use((err, req, res, next) => { if (err) return res.status(err.status || 400).json({ ok: false, error: err.message || 'bad_request' }); next(); });
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log('[OK] v1.1.1 on http://localhost:' + PORT);
 });
