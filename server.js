@@ -1,4 +1,4 @@
-/* === server.js (배포용 v1.1.2) ===
+/* === server.js (배포용 v1.1.1) ===
    1) 간편 공용 계정 인증 (/api/auth), 비밀번호 변경 (/api/auth/password), 계정 삭제 (/api/auth DELETE)
    2) 즐겨찾기 (/api/favorites): 조회, 등록, 수정(PATCH), 삭제(DELETE)
    3) 맛집 (/api/restaurants): 조회, 등록, 수정(PATCH), 삭제(DELETE)
@@ -1451,8 +1451,8 @@ app.get('/api/admin/verify', (req, res) => {
   return res.json({ ok: true });
 });
 
-app.get('/api/health', (req,res)=>res.json({ok:true, version:'v1.1.2'}));
-app.get('/api/version', (req,res)=>res.json({version:'v1.1.2', updatedAt:'2026-12-31'}));
+app.get('/api/health', (req,res)=>res.json({ok:true, version:'v1.1.1'}));
+app.get('/api/version', (req,res)=>res.json({version:'v1.1.1', updatedAt:'2026-12-31'}));
 app.get('/api/geocode', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); if(!q) return res.status(400).json({error:'query required'}); const {data}=await kakao.get('/v2/local/search/address.json',{params:{query:q,analyze_type:'similar'}}); const doc=data.documents?.[0]; if(!doc) return res.status(404).json({error:'not_found'}); res.json({x:parseFloat(doc.x),y:parseFloat(doc.y),address_type:doc.address_type,address_name:doc.address?.address_name||'',road_address_name:doc.road_address?.address_name||''}); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
 app.get('/api/geocode-list', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); if(!q) return res.status(400).json({error:'query required'}); const {data}=await kakao.get('/v2/local/search/address.json',{params:{query:q,analyze_type:'similar'}}); const docs=(data.documents||[]).slice(0,12).map(d=>({x:parseFloat(d.x),y:parseFloat(d.y),address_type:d.address_type,road_address_name:d.road_address?.address_name||'',address_name:d.address?.address_name||''})); if(!docs.length) return res.status(404).json([]); res.json(docs); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
 app.get('/api/keyword', async (req,res)=>{ try{ const q=(req.query.query||'').toString().trim(); let size=parseInt(req.query.size||'12',10); if(!q) return res.status(400).json({error:'query required'}); if(isNaN(size)||size<1) size=12; if(size>15) size=15; let out=[]; if(req.query.all==='true'){ for(let p=1;p<=8;p++){ const {data}=await kakao.get('/v2/local/search/keyword.json',{params:{query:q,size:15,page:p}}); out.push(...(data.documents||[]).map(d=>({x:parseFloat(d.x),y:parseFloat(d.y),place_name:d.place_name,address_name:d.address_name||'',road_address_name:d.road_address_name||'',phone:d.phone||'',place_url:d.place_url||'',category_name:d.category_name||''}))); if(data.meta&&data.meta.is_end) break; } }else{ const {data}=await kakao.get('/v2/local/search/keyword.json',{params:{query:q,size}}); out=(data.documents||[]).map(d=>({x:parseFloat(d.x),y:parseFloat(d.y),place_name:d.place_name,address_name:d.address_name||'',road_address_name:d.road_address_name||'',phone:d.phone||'',place_url:d.place_url||'',category_name:d.category_name||''})); } res.json(out); }catch(e){ res.status(e.response?.status||500).json({error:'kakao_rest_error',detail:e.message}); }});
@@ -1467,7 +1467,7 @@ app.get(['/', '/index.html'], (req, res) => {
   return res.send(fs.readFileSync(INDEX_HTML, 'utf8').replace(/__KAKAO_JS_KEY__/g, JS_KEY));
 });
 app.use(express.static(PUBLIC_DIR));
-app.get('/version', (req, res) => res.json({ version:'v1.1.2', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
+app.get('/version', (req, res) => res.json({ version:'v1.1.1', lastUpdated, centers:CENTER_DB.length, official:OFFICIAL_CENTER_COUNT }));
 
 /* -------------------- 관할 아파트 자동 갱신 & 캐시 (data/apartments) -------------------- */
 const APT_DIR = path.join(DATA_DIR, 'apartments');
@@ -2345,5 +2345,5 @@ app.post('/api/auth/reset-password', async (req, res) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log('[OK] v1.1.2 on http://localhost:' + PORT);
+  console.log('[OK] v1.1.1 on http://localhost:' + PORT);
 });
