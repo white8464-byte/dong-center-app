@@ -267,6 +267,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
           </div>
         </span>
         <a id="dongGuideBtn" href="/dong-guide.html" target="_blank" rel="noopener noreferrer" class="smallpill" style="text-decoration:none;background:#0f766e;border-color:#0f766e;color:#fff;font-weight:700" title="행정복지센터 민원서류 마스터 & 목적별 안내 보드 열기">민원서류 안내</a>
+        <button id="topAdminBtn" class="smallpill" style="color:#1d4ed8;border-color:#bfdbfe;background:#eff6ff">관리자</button>
         <button id="noticeBtn" class="smallpill">공지·안내</button>
         <button id="userBtn" class="smallpill">로그인</button>
         <button id="logoutBtn" class="smallpill" style="display:none;background:#fff;color:#dc2626;border-color:#fecaca">로그아웃</button>
@@ -800,6 +801,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const win = window.open('', '_blank', 'width=1080,height=1180');
     if(!win){ toast('팝업 차단을 해제해 주세요.'); return; }
 
+    const openScript = '<' + 'script>'; const closeScript = '</' + 'script>';
     win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>즐겨찾기 QR 시트 편집·인쇄</title>
 <style>
   @page{size:A4 portrait;margin:8mm}
@@ -905,7 +907,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   <input type="file" id="cellImgInput" accept="image/*" style="display:none">
 
-  <script>
+  ${openScript}
     let cards = ${payloadJson};
     let activeImgTargetIdx = null;
     const gridEl = document.getElementById('grid');
@@ -1033,7 +1035,8 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     render();
   <\/script>
 
-<script>
+
+${openScript}
 (function(){
   window.v233LoadAllRestaurants = async function(){
     const modal = document.getElementById('v233RestAllModal');
@@ -1082,8 +1085,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     }
   };
 })();
-</script>
-
+${closeScript}
 </body></html>`);
     win.document.close();
   }
@@ -2235,6 +2237,18 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const mask = document.getElementById('adminLoginMask');
       const modal = document.getElementById('adminLoginModal');
       const closeAdm = ()=>{ if(mask) mask.style.display='none'; if(modal) modal.style.display='none'; };
+      document.getElementById('topAdminBtn')?.addEventListener('click', ()=>{
+        if(!mask || !modal) return;
+        document.getElementById('admTabToken')?.classList.add('active');
+        document.getElementById('admTabIdPw')?.classList.remove('active');
+        if(document.getElementById('admPaneToken')) document.getElementById('admPaneToken').style.display='block';
+        if(document.getElementById('admPaneIdPw')) document.getElementById('admPaneIdPw').style.display='none';
+        if(document.getElementById('admTokenInput')) document.getElementById('admTokenInput').value='';
+        if(document.getElementById('admIdInput')) document.getElementById('admIdInput').value='';
+        if(document.getElementById('admPwInput')) document.getElementById('admPwInput').value='';
+        mask.style.display='block'; modal.style.display='block';
+        setTimeout(()=>document.getElementById('admTokenInput')?.focus(), 40);
+      });
       document.getElementById('secretAdminBtn')?.addEventListener('click', ()=>{
         if(!mask || !modal) return;
         document.getElementById('admTabToken')?.classList.add('active');
