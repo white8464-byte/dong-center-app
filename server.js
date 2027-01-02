@@ -79,6 +79,11 @@ const CENTERS_SOURCE_URL = process.env.CENTERS_SOURCE_URL || '';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const ADMIN_ID = process.env.ADMIN_ID || '';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const ADMIN_AUTH_TOKEN = ADMIN_TOKEN || (
+  ADMIN_ID && ADMIN_PASSWORD
+    ? crypto.createHmac('sha256', ADMIN_PASSWORD).update(ADMIN_ID).digest('hex')
+    : ''
+);
 const REFRESH_INTERVAL_MINUTES = parseInt(process.env.REFRESH_INTERVAL_MINUTES || '1440', 10);
 const OFFICIAL_CENTER_COUNT = 3551;
 
@@ -126,9 +131,8 @@ if(CENTERS_SOURCE_URL && REFRESH_INTERVAL_MINUTES>0){
 }
 
 function isAdminAuthorized(req){
-  const secret = ADMIN_TOKEN || '1234';
   const token = String(req.query.token || req.headers['x-admin-token'] || req.body?.token || '').trim();
-  if (token && token === secret) return true;
+  if (ADMIN_AUTH_TOKEN && token && token === ADMIN_AUTH_TOKEN) return true;
   const adminId = String(req.headers['x-admin-id'] || req.body?.adminId || '').trim();
   const adminPw = String(req.headers['x-admin-password'] || req.body?.adminPassword || '').trim();
   if (ADMIN_ID && ADMIN_PASSWORD && adminId === ADMIN_ID && adminPw === ADMIN_PASSWORD) return true;
@@ -390,10 +394,12 @@ app.post('/api/auth', async (req, res) => {
         if (!(await isValidReferrer(referrerId))) return res.status(400).json({ error: '유효하지 않은 추천인 ID입니다.' });
 
         const initialStatus = settings.signupApprovalRequired ? 'pending' : 'active';
+        const recoveryCode = generateRecoveryCode();
         await sb.post('/dc_users', {
           user_id: normId,
           display_id: rawId,
           pw_hash: hashPw(password),
+          recovery_code_hash: hashPw(recoveryCode),
           status: initialStatus,
           referrer_id: referrerId,
           last_active_at: initialStatus === 'active' ? now : null,
@@ -408,6 +414,7 @@ app.post('/api/auth', async (req, res) => {
           isNew: true,
           status: initialStatus,
           pendingApproval: initialStatus === 'pending',
+          recoveryCode,
           message: initialStatus === 'pending'
             ? '가입 신청이 완료되었습니다. 관리자 승인 후 이용할 수 있습니다.'
             : '가입이 완료되었습니다.'
@@ -431,9 +438,11 @@ app.post('/api/auth', async (req, res) => {
         if (!(await isValidReferrer(referrerId))) return { status: 400, body: { error: '유효하지 않은 추천인 ID입니다.' } };
 
         const initialStatus = settings.signupApprovalRequired ? 'pending' : 'active';
+        const recoveryCode = generateRecoveryCode();
         users[normId] = {
           displayId: rawId,
           pw: hashPw(password),
+          recoveryCodeHash: hashPw(recoveryCode),
           status: initialStatus,
           referrerId,
           lastActiveAt: initialStatus === 'active' ? now : null,
@@ -449,6 +458,7 @@ app.post('/api/auth', async (req, res) => {
             isNew: true,
             status: initialStatus,
             pendingApproval: initialStatus === 'pending',
+            recoveryCode,
             message: initialStatus === 'pending'
               ? '가입 신청이 완료되었습니다. 관리자 승인 후 이용할 수 있습니다.'
               : '가입이 완료되었습니다.'
@@ -557,22 +567,26 @@ app.patch('/api/auth/password', async (req, res) => {
     const currentPassword = String(req.body?.currentPassword || '').trim();
     const newPassword = String(req.body?.newPassword || '').trim();
     const normId = normalizeId(rawId);
+    if (newPassword.length < 4) return res.status(400).json({ error: '새 비밀번호는 4자 이상 입력하세요.' });
+    const recoveryCode = generateRecoveryCode();
 
     if (HAS_SUPABASE) {
       const { data: rows } = await sb.get('/dc_users', { params: { user_id: 'eq.' + normId, select: '*' } });
       const found = Array.isArray(rows) && rows[0] ? rows[0] : null;
       if (!found) return res.status(404).json({ error: '아이디를 찾을 수 없습니다.' });
       if (!verifyPw(currentPassword, found.pw_hash)) return res.status(403).json({ error: '현재 비밀번호가 일치하지 않습니다.' });
-      await sb.patch('/dc_users', { pw_hash: hashPw(newPassword), updated_at: new Date().toISOString() }, { params: { user_id: 'eq.' + normId }, headers: { Prefer: 'return=minimal' } });
-      return res.json({ ok: true, message: '비밀번호가 변경되었습니다.' });
+      await sb.patch('/dc_users', { pw_hash: hashPw(newPassword), recovery_code_hash: hashPw(recoveryCode), updated_at: new Date().toISOString() }, { params: { user_id: 'eq.' + normId }, headers: { Prefer: 'return=minimal' } });
+      return res.json({ ok: true, recoveryCode, message: '비밀번호가 변경되었습니다. 새 복구 코드를 꼭 보관하세요.' });
     }
 
     const result = await runAuthSerialized(() => {
       const users = readUsersLocal(); const found = findUserEntry(users, rawId);
       if (!found.entry) return { status: 404, body: { error: '아이디를 찾을 수 없습니다.' } };
       if (!verifyPw(currentPassword, found.entry.pw)) return { status: 403, body: { error: '현재 비밀번호가 일치하지 않습니다.' } };
-      found.entry.pw = hashPw(newPassword); found.entry.updatedAt = new Date().toISOString(); users[found.key] = found.entry; saveUsersLocal(users);
-      return { status: 200, body: { ok: true, message: '비밀번호가 변경되었습니다.' } };
+      found.entry.pw = hashPw(newPassword);
+      found.entry.recoveryCodeHash = hashPw(recoveryCode);
+      found.entry.updatedAt = new Date().toISOString(); users[found.key] = found.entry; saveUsersLocal(users);
+      return { status: 200, body: { ok: true, recoveryCode, message: '비밀번호가 변경되었습니다. 새 복구 코드를 꼭 보관하세요.' } };
     });
     return res.status(result.status).json(result.body);
   } catch (e) { res.status(500).json({ error: e.response?.data?.message || e.message }); }
@@ -1490,19 +1504,19 @@ app.post('/api/admin/login', (req, res) => {
   const token = String(req.body?.token || '').trim();
   const id = String(req.body?.id || req.body?.adminId || '').trim();
   const pw = String(req.body?.password || req.body?.adminPassword || '').trim();
-  const secret = ADMIN_TOKEN || '1234';
-  if (token && token === secret) {
-    return res.json({ ok: true, token: secret, mode: 'token' });
+  if (!ADMIN_AUTH_TOKEN) return res.status(503).json({ ok: false, error: '관리자 인증 정보를 서버에 설정하세요.' });
+  if (token && token === ADMIN_AUTH_TOKEN) {
+    return res.json({ ok: true, token: ADMIN_AUTH_TOKEN, userId: normalizeId(ADMIN_ID) || 'admin', mode: 'token' });
   }
   if (ADMIN_ID && ADMIN_PASSWORD && id === ADMIN_ID && pw === ADMIN_PASSWORD) {
-    return res.json({ ok: true, token: secret, mode: 'credentials' });
+    return res.json({ ok: true, token: ADMIN_AUTH_TOKEN, userId: normalizeId(ADMIN_ID) || 'admin', mode: 'credentials' });
   }
   return res.status(403).json({ ok: false, error: '관리자 인증 정보가 올바르지 않습니다.' });
 });
 
 app.get('/api/admin/verify', (req, res) => {
   if (!isAdminAuthorized(req)) return res.status(403).json({ ok: false, error: 'forbidden' });
-  return res.json({ ok: true });
+  return res.json({ ok: true, userId: normalizeId(ADMIN_ID) || 'admin' });
 });
 
 app.get('/api/health', (req,res)=>res.json({ok:true, version:'v1.1.1'}));

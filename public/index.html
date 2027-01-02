@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>전국 관할 행정복지센터 · v2.3.13</title>
+<title>전국 관할 행정복지센터 · v2.3.14</title>
 <link rel="preconnect" href="https://dapi.kakao.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -280,6 +280,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         </span>
         <a id="dongGuideBtn" href="/dong-guide.html" target="_blank" rel="noopener noreferrer" class="smallpill" style="text-decoration:none;background:#0f766e;border-color:#0f766e;color:#fff;font-weight:700" title="행정복지센터 민원서류 마스터 & 목적별 안내 보드 열기">민원서류 안내</a>
         <button id="noticeBtn" class="smallpill">공지·안내</button>
+        <button id="admUsersBtn" class="smallpill" style="display:none;background:#fef3c7;color:#92400e;border-color:#fcd34d">회원·승인</button>
         <button id="userBtn" class="smallpill">로그인</button>
         <button id="logoutBtn" class="smallpill" style="display:none;background:#fff;color:#dc2626;border-color:#fecaca">로그아웃</button>
       </div>
@@ -305,12 +306,21 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="chkSavePw"> 비밀번호 저장</label>
       </div>
       <div style="font-size:11.5px;color:#64748b;margin-bottom:10px;line-height:1.4">
-        처음 오셨나요? 위에 사용할 아이디와 비밀번호를 입력한 뒤 <b>[새 계정 만들기]</b> 버튼을 누르면 바로 가입됩니다. <span style="color:#1d4ed8">(가입 시 기존 사용자 또는 관리자의 추천인 ID 필요)</span>
+        처음 오셨나요? 아이디와 비밀번호를 입력하고 <b>[새 계정 만들기]</b>를 누른 뒤 추천인 ID를 입력해 가입하세요. <span style="color:#1d4ed8">(기존 사용자 또는 관리자 ID 필요)</span>
+      </div>
+      <div id="registerFields" style="display:none;margin:0 0 10px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px">
+        <label for="registerReferrerId" style="display:block;margin-bottom:5px;font-size:12px;font-weight:700;color:#334155">추천인 ID</label>
+        <input id="registerReferrerId" type="text" placeholder="활성 사용자 또는 관리자 ID" autocomplete="off" style="width:100%;box-sizing:border-box">
+        <div style="margin-top:5px;font-size:11px;color:#64748b">복구 코드는 가입 완료 후 발급됩니다. 비밀번호를 잊었을 때 필요하니 안전한 곳에 보관하세요.</div>
+        <div id="registerRecoveryCodeBox" style="display:none;margin-top:7px;padding:8px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;color:#1e3a8a;font-size:12px">
+          발급된 복구 코드: <b id="registerRecoveryCodeValue"></b>
+        </div>
       </div>
       <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap">
         <button type="button" id="secretAdminBtn" style="background:transparent;border:0;color:#94a3b8;font-size:11px;padding:2px 4px;cursor:pointer;text-decoration:underline">관리자</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button id="guestStartBtn" class="btn">아이디 없이 둘러보기</button>
+          <button type="button" id="v233ResetOpenBtn" class="btn">비밀번호 찾기</button>
           <button id="registerStartBtn" class="btn">새 계정 만들기</button>
           <button id="loginStartBtn" class="btn primary" style="padding:0 18px">로그인</button>
         </div>
@@ -440,7 +450,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 - 행정동 경계: 브이월드·공공데이터포털 (센서스경계) 행정동경계 (확인 수정일: 2026-12-31)</div>
     <div id="aboutModalImages" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
-      <button id="admUsersBtn" class="smallpill" style="display:none;background:#fef3c7;color:#92400e;border-color:#fcd34d">회원·승인</button><button id="guideOpenAdminBtn" class="mbtn" style="display:none;color:#2563eb;border-color:#bfdbfe;background:#eff6ff">안내 수정 (관리자)</button>
+      <button id="guideOpenAdminBtn" class="mbtn" style="display:none;color:#2563eb;border-color:#bfdbfe;background:#eff6ff">안내 수정 (관리자)</button>
       <button id="aboutCloseBtn2" class="mbtn primary">닫기</button>
     </div>
   </div>
@@ -671,7 +681,15 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     if(_prevUser){ fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:_prevUser})}).catch(()=>{}); }
     currentUser=''; isAdminMode=false; adminToken=''; restUnlocked=false; checkedFavIds.clear(); clearFavOverlays();
     localStorage.removeItem('dc_user'); localStorage.removeItem('dc_auto_login');
-    sessionStorage.removeItem('dc_admin_mode'); sessionStorage.removeItem('dc_admin_token'); updateUserUI();
+    sessionStorage.removeItem('dc_admin_mode'); sessionStorage.removeItem('dc_admin_token'); sessionStorage.removeItem('dc_admin_user_id'); sessionStorage.removeItem('dc_admin_standalone'); updateUserUI();
+    const recoveryCodeValue=document.getElementById('registerRecoveryCodeValue');
+    const recoveryCodeBox=document.getElementById('registerRecoveryCodeBox');
+    if(recoveryCodeValue) recoveryCodeValue.textContent='';
+    if(recoveryCodeBox) recoveryCodeBox.style.display='none';
+    const recoveryMask=document.getElementById('dcRecoveryCodeMask');
+    const recoveryModal=document.getElementById('dcRecoveryCodeModal');
+    if(recoveryMask) recoveryMask.style.display='none';
+    if(recoveryModal) recoveryModal.style.display='none';
     const rl=document.getElementById('restList'); if(rl) rl.innerHTML='';
     const fl=document.getElementById('favList'); if(fl) fl.innerHTML='<div class="fav-empty">로그인 후 즐겨찾기를 이용할 수 있습니다.</div>';
     document.getElementById('favCountBadge').textContent='';
@@ -2225,6 +2243,23 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
 
   function wireBasicUI(){
     updateUserUI();
+    if(isAdminMode && adminToken && currentUser === 'admin'){
+      sessionStorage.setItem('dc_admin_standalone','1');
+      fetch('/api/admin/verify',{headers:{'x-admin-token':adminToken}})
+        .then(async r=>{
+          const j=await r.json().catch(()=>({}));
+          if(!r.ok) throw new Error(j.error||'관리자 인증을 확인하지 못했습니다.');
+          const adminUserId=String(j.userId||'').trim().toLowerCase();
+          if(adminUserId && adminUserId!=='admin' && currentUser==='admin'){
+            currentUser=adminUserId;
+            localStorage.setItem('dc_user',currentUser);
+            sessionStorage.setItem('dc_admin_user_id',currentUser);
+            updateUserUI();
+            loadFavorites();
+          }
+        })
+        .catch(e=>toast(e.message||'관리자 인증을 확인하지 못했습니다.'));
+    }
     const saveIdChk = document.getElementById('chkSaveId');
     const savePwChk = document.getElementById('chkSavePw');
     if(saveIdChk) saveIdChk.checked = Boolean(savedId);
@@ -2246,13 +2281,16 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       if(!userId||!password){ toast('아이디와 비밀번호를 입력하세요.'); return; }
       const payload={userId,password,mode};
       if(mode==='register'){
-        const ref=(prompt('가입 시 기존 활성 사용자 또는 관리자의 추천인 ID를 입력하세요.')||'').trim();
+        const ref=document.getElementById('registerReferrerId').value.trim();
         if(!ref){ toast('추천인 ID 입력이 필요합니다.'); return; }
         payload.referrerId=ref;
       }
       const r=await fetch('/api/auth',{method:'POST',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify(payload)});
       const j=await r.json(); if(!r.ok){ toast(j.error||'접속 실패'); return; }
-      if(j.pendingApproval){ toast(j.message||'가입 신청이 완료되었습니다. 관리자 승인 후 이용할 수 있습니다.'); return; }
+      if(j.pendingApproval){
+        if(j.recoveryCode) window.showRecoveryCode?.(j.recoveryCode, '가입 복구 코드');
+        toast(j.message||'가입 신청이 완료되었습니다. 관리자 승인 후 이용할 수 있습니다.'); return;
+      }
       currentUser=j.userId; restUnlocked=false; localStorage.setItem('dc_user',currentUser);
       if(saveIdChk?.checked) localStorage.setItem('dc_saved_id', currentUser); else localStorage.removeItem('dc_saved_id');
       if(savePwChk?.checked){ localStorage.setItem('dc_save_pw','1'); localStorage.setItem('dc_saved_pw', btoa(unescape(encodeURIComponent(password)))); localStorage.setItem('dc_saved_cred', btoa(unescape(encodeURIComponent(password)))); }
@@ -2260,6 +2298,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); window.__startHeartbeat();
       if(typeof window.__openNoticeBoard==='function') setTimeout(()=>window.__openNoticeBoard(true), 350);
       toast(j.isNew?`${currentUser} 계정이 생성되었습니다.`:`${currentUser}님 환영합니다.`);
+      if(j.isNew && j.recoveryCode) window.showRecoveryCode?.(j.recoveryCode, '가입 복구 코드');
     };
     (()=>{
       const mask = document.getElementById('adminLoginMask');
@@ -2311,21 +2350,25 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
         }
         if(r.status === 401 || r.status === 403){
           adminToken=''; isAdminMode=false;
-          sessionStorage.removeItem('dc_admin_token'); sessionStorage.removeItem('dc_admin_mode');
+          sessionStorage.removeItem('dc_admin_token'); sessionStorage.removeItem('dc_admin_mode'); sessionStorage.removeItem('dc_admin_user_id'); sessionStorage.removeItem('dc_admin_standalone');
           toast(isIdPw ? '관리자 아이디 또는 비밀번호가 일치하지 않습니다.' : '관리자 토큰이 일치하지 않습니다.');
           return;
         }
         if(!r.ok){ toast('서버 연결 확인 필요 (' + r.status + ')'); return; }
-        let grantedToken = cleanTok;
-        if(isIdPw){
-          try{ const j = await r.json(); grantedToken = String(j.token || '').trim(); }catch{}
-        }
+        let loginData = {};
+        try{ loginData = await r.json(); }catch{}
+        const grantedToken = isIdPw ? String(loginData.token || '').trim() : cleanTok;
         if(!grantedToken){ toast('관리자 토큰 발급에 실패했습니다.'); return; }
         adminToken = grantedToken;
         sessionStorage.setItem('dc_admin_token', adminToken);
         isAdminMode = true;
         sessionStorage.setItem('dc_admin_mode', '1');
-        if(!currentUser){ currentUser = 'admin'; localStorage.setItem('dc_user', currentUser); }
+        sessionStorage.setItem('dc_admin_user_id', String(loginData.userId || 'admin').trim().toLowerCase());
+        sessionStorage.setItem('dc_admin_standalone', !currentUser || currentUser === 'admin' ? '1' : '0');
+        if(!currentUser || currentUser === 'admin'){
+          currentUser = String(loginData.userId || 'admin').trim().toLowerCase();
+          localStorage.setItem('dc_user', currentUser);
+        }
         closeAdm();
         updateUserUI(); revealMap(); loadFavorites(); centerToCurrentLocationOnStart();
         if(typeof window.__openNoticeBoard==='function') setTimeout(()=>window.__openNoticeBoard(true), 350);
@@ -2333,11 +2376,25 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       });
     })();
     document.getElementById('loginStartBtn')?.addEventListener('click',()=>doAuth('login'));
-    document.getElementById('registerStartBtn')?.addEventListener('click',()=>doAuth('register'));
-    document.getElementById('loginPw')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doAuth('auto'); });
+    document.getElementById('registerStartBtn')?.addEventListener('click',()=>{
+      const fields=document.getElementById('registerFields');
+      if(fields.style.display==='none'){
+        fields.style.display='block';
+        document.getElementById('registerStartBtn').textContent='가입 완료';
+        document.getElementById('registerReferrerId').focus();
+        return;
+      }
+      doAuth('register');
+    });
+    document.getElementById('registerReferrerId')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doAuth('register'); });
+    document.getElementById('loginPw')?.addEventListener('keydown',e=>{ if(e.key==='Enter') doAuth('login'); });
     document.getElementById('guestStartBtn')?.addEventListener('click',()=>{ revealMap(); loadFavorites(); centerToCurrentLocationOnStart(); if(typeof window.__openNoticeBoard==='function') setTimeout(()=>window.__openNoticeBoard(true), 350); });
     document.getElementById('userBtn')?.addEventListener('click',()=>{
       if(currentUser){
+        if(isAdminMode && sessionStorage.getItem('dc_admin_standalone') === '1'){
+          toast('관리자 로그인 정보는 Render 환경변수에서 관리합니다.');
+          return;
+        }
         document.getElementById('acctModalMask').style.display='block';
         document.getElementById('acctModal').style.display='block';
       } else {
@@ -2363,6 +2420,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
       const r=await fetch('/api/auth/password',{method:'PATCH',headers:{...{'Content-Type':'application/json'}, ...(isAdminMode && adminToken ? {'x-admin-token': adminToken} : {})},body:JSON.stringify({userId:currentUser,currentPassword:cur,newPassword:nw})});
       const j=await r.json(); if(!r.ok){ toast(j.error||'변경 실패'); return; }
       closeAcct(); toast('비밀번호가 변경되었습니다.');
+      if(j.recoveryCode) window.showRecoveryCode?.(j.recoveryCode, '새 복구 코드');
     });
     document.getElementById('acctDeleteBtn')?.addEventListener('click',async()=>{
       const pw=document.getElementById('acctDelPw').value.trim(), purge=document.getElementById('acctPurgeChk').checked;
@@ -2411,7 +2469,7 @@ input,button,select,textarea{font-family:inherit;font-size:13px;letter-spacing:-
     const searchActions=document.getElementById('favSearchActions');
     const doFavSearch=async()=>{
       const q=document.getElementById('favSearchInput').value.trim(); if(!q) return;
-      const list=await restKeyword((currentArea.sigungu?currentArea.sigungu+' ':'')+q,10);
+      const list=await restKeyword((currentArea.sigungu?currentArea.sigungu+' ':'')+q,15);
       favSearchResultsData=list; favSearchSelected=new Set();
       const box=document.getElementById('favSearchResults'); box.style.display='block';
       box.innerHTML=list.length?list.map((it,i)=>`<label class="sl-item" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="fav-search-chk" data-idx="${i}"><div style="min-width:0"><div class="sl-name">${escHtml(it.place_name)}</div><div class="sl-addr">${escHtml(it.road_address_name||it.address_name)}</div></div></label>`).join(''):'<div style="padding:10px;text-align:center;font-size:12px">검색 결과 없음</div>';
@@ -3509,6 +3567,8 @@ window.addEventListener('click', function(ev){
   #v233RestAllModal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(720px,94vw); max-height:86vh; overflow:auto; background:#fff; border-radius:14px; box-shadow:0 20px 50px rgba(0,0,0,.28); z-index:12011; padding:18px; font-size:13px; color:#0f172a; }
   #v233ResetPwMask { display:none; position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:12020; }
   #v233ResetPwModal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px,92vw); background:#fff; border-radius:14px; box-shadow:0 20px 50px rgba(0,0,0,.28); z-index:12021; padding:18px; font-size:13px; color:#0f172a; }
+  #dcRecoveryCodeMask { display:none; position:fixed; inset:0; background:rgba(15,23,42,.5); z-index:12030; }
+  #dcRecoveryCodeModal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px,92vw); background:#fff; border-radius:14px; box-shadow:0 20px 50px rgba(0,0,0,.28); z-index:12031; padding:18px; font-size:13px; color:#0f172a; }
 </style>
 
 <!-- 맛집 전체보기 모달 -->
@@ -3527,6 +3587,17 @@ window.addEventListener('click', function(ev){
     </select>
   </div>
   <div id="v233RestAllList" style="display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto"></div>
+</div>
+
+<div id="dcRecoveryCodeMask"></div>
+<div id="dcRecoveryCodeModal" role="dialog" aria-modal="true" aria-labelledby="dcRecoveryCodeTitle">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <b id="dcRecoveryCodeTitle" style="font-size:15px">복구 코드</b>
+    <button type="button" id="dcRecoveryCodeClose" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer">닫기</button>
+  </div>
+  <div style="font-size:12px;color:#64748b;margin-bottom:10px">이 코드는 다시 확인할 수 없습니다. 안전한 곳에 복사해 보관하세요.</div>
+  <div id="dcRecoveryCodeValue" style="padding:12px;text-align:center;border:1px solid #bfdbfe;background:#eff6ff;border-radius:9px;font-size:20px;font-weight:800;letter-spacing:1px;color:#1e3a8a"></div>
+  <button type="button" id="dcRecoveryCodeCopy" style="width:100%;margin-top:10px;padding:8px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">복구 코드 복사</button>
 </div>
 
 <!-- 복구 코드 기반 비밀번호 찾기/재설정 모달 -->
@@ -3602,6 +3673,9 @@ window.addEventListener('click', function(ev){
 
   // 4) 비밀번호 찾기 버튼/모달 연결
   function openResetModal(){
+    const userIdInput = document.getElementById('v233ResetUserId');
+    const loginIdInput = document.getElementById('loginId');
+    if (userIdInput && loginIdInput && !userIdInput.value) userIdInput.value = loginIdInput.value.trim();
     document.getElementById('v233ResetPwMask').style.display = 'block';
     document.getElementById('v233ResetPwModal').style.display = 'block';
   }
@@ -3609,6 +3683,33 @@ window.addEventListener('click', function(ev){
     document.getElementById('v233ResetPwMask').style.display = 'none';
     document.getElementById('v233ResetPwModal').style.display = 'none';
   }
+  document.getElementById('v233ResetOpenBtn')?.addEventListener('click', openResetModal);
+  const recoveryMask = document.getElementById('dcRecoveryCodeMask');
+  const recoveryModal = document.getElementById('dcRecoveryCodeModal');
+  const closeRecoveryCode = function(){
+    if (recoveryMask) recoveryMask.style.display = 'none';
+    if (recoveryModal) recoveryModal.style.display = 'none';
+  };
+  window.showRecoveryCode = function(code, title){
+    if (!code || !recoveryMask || !recoveryModal) return;
+    document.getElementById('dcRecoveryCodeTitle').textContent = title || '복구 코드';
+    document.getElementById('dcRecoveryCodeValue').textContent = code;
+    document.getElementById('registerRecoveryCodeValue').textContent = code;
+    document.getElementById('registerRecoveryCodeBox').style.display = 'block';
+    recoveryMask.style.display = 'block';
+    recoveryModal.style.display = 'block';
+  };
+  document.getElementById('dcRecoveryCodeClose')?.addEventListener('click', closeRecoveryCode);
+  recoveryMask?.addEventListener('click', closeRecoveryCode);
+  document.getElementById('dcRecoveryCodeCopy')?.addEventListener('click', async function(){
+    const code = document.getElementById('dcRecoveryCodeValue').textContent;
+    try {
+      await navigator.clipboard.writeText(code);
+      if (typeof toast === 'function') toast('복구 코드를 복사했습니다.');
+    } catch (err) {
+      if (typeof toast === 'function') toast('복사가 안 되면 복구 코드를 직접 선택해 보관하세요.');
+    }
+  });
   document.getElementById('v233ResetPwClose')?.addEventListener('click', closeResetModal);
   document.getElementById('v233ResetPwMask')?.addEventListener('click', closeResetModal);
   document.getElementById('v233ResetSubmit')?.addEventListener('click', async function(){
@@ -3626,7 +3727,8 @@ window.addEventListener('click', function(ev){
       var j = await r.json();
       if (!r.ok || !j.ok) { msg.style.color = '#dc2626'; msg.textContent = j.error || '재설정 실패'; return; }
       msg.style.color = '#059669';
-      msg.textContent = '완료! 새 복구 코드: ' + (j.recoveryCode || '') + ' (꼭 복사·보관하세요)';
+      msg.textContent = '비밀번호가 변경되었습니다. 새 복구 코드를 보관하세요.';
+      if (j.recoveryCode) window.showRecoveryCode(j.recoveryCode, '새 복구 코드');
     } catch (err) {
       msg.style.color = '#dc2626';
       msg.textContent = '네트워크 오류: ' + err.message;
@@ -3778,7 +3880,7 @@ window.addEventListener('click', function(ev){
 
   // 2. 관리자 버튼 상시 동기화 & 가입승인/대기자 모달 연결
   function syncAdminButtons(){
-    const isAdm = sessionStorage.getItem('dc_admin_mode') === '1' || Boolean(sessionStorage.getItem('dc_admin_token'));
+    const isAdm = sessionStorage.getItem('dc_admin_mode') === '1' && Boolean(sessionStorage.getItem('dc_admin_token'));
     ['adminNoticeBtn','admUsersBtn','noticeOpenAdminBtn','guideOpenAdminBtn','fbAdminLink','aptReviewBtn'].forEach(id => {
       const el = document.getElementById(id);
       if (el && isAdm) el.style.display = 'inline-flex';
@@ -3786,24 +3888,6 @@ window.addEventListener('click', function(ev){
   }
   setInterval(syncAdminButtons, 1500);
   window.addEventListener('DOMContentLoaded', syncAdminButtons);
-
-  // 3. 회원가입 추천인 입력창 아래 복구번호 안내 박스 자동 생성
-  function ensureRecoveryBox(){
-    const refInput = document.querySelector('input[placeholder*="추천인"], input[id*="ref"], input[name*="ref"]');
-    if (!refInput || document.getElementById('dcRecoveryPreviewBox')) return;
-    const box = document.createElement('div');
-    box.id = 'dcRecoveryPreviewBox';
-    box.style.cssText = 'margin-top:6px;padding:8px 10px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12px;color:#1e3a8a;display:flex;justify-content:space-between;align-items:center;gap:8px';
-    const code = 'RC-' + Math.random().toString(36).substring(2, 6).toUpperCase() + '-' + Math.floor(1000 + Math.random()*9000);
-    window.__dcGeneratedRecoveryCode = code;
-    box.innerHTML = `<span>가입 완료 시 발급될 복구번호: <b id="dcRecoveryCodeText">${code}</b></span><button type="button" id="dcCopyRecoveryBtn" style="padding:3px 8px;border-radius:6px;border:1px solid #93c5fd;background:#fff;color:#1d4ed8;font-size:11px;cursor:pointer">복사</button>`;
-    refInput.parentNode?.insertBefore(box, refInput.nextSibling);
-    box.querySelector('#dcCopyRecoveryBtn')?.addEventListener('click', () => {
-      navigator.clipboard?.writeText(code).catch(()=>{});
-      if (typeof toast === 'function') toast('복구번호가 복사되었습니다: ' + code);
-    });
-  }
-  setInterval(ensureRecoveryBox, 1000);
 
 })();
 </script>
