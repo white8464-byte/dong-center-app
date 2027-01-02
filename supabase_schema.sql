@@ -148,3 +148,6 @@ alter table public.dc_app_settings enable row level security;
 insert into public.dc_app_settings (key, value)
 values ('signup_approval_required', '{"enabled": false, "threshold": 100}'::jsonb)
 on conflict (key) do nothing;
+
+-- 11. [v2.3.3] 복구 코드 기반 비밀번호 찾기/재설정
+alter table public.dc_users add column if not exists recovery_code_hash text default '';

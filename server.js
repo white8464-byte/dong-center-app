@@ -48,6 +48,15 @@ function hashPw(pw, salt){
   const h = crypto.createHash('sha256').update(s + ':' + String(pw)).digest('hex');
   return s + '$' + h;
 }
+
+function generateRecoveryCode(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  const bytes = crypto.randomBytes(8);
+  for (let i = 0; i < 8; i++) out += chars[bytes[i] % chars.length];
+  return out.slice(0, 4) + '-' + out.slice(4);
+}
+
 function verifyPw(pw, stored){
   if (!stored) return false;
   if (!stored.includes('$')) return stored === String(pw);
@@ -2282,6 +2291,48 @@ app.post('/api/guide/restore', async (req, res) => {
     return res.json({ ok: true, user_id: caller.userId, updated_at: nowIso, data: target.data });
   } catch (e) {
     return res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+
+/* -------------------- v2.3.3 복구 코드 기반 비밀번호 재설정 -------------------- */
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    const rawId = String(req.body?.userId || '').trim();
+    const recoveryCode = String(req.body?.recoveryCode || '').trim().toUpperCase();
+    const newPassword = String(req.body?.newPassword || '').trim();
+    if (!rawId || !recoveryCode || !newPassword) return res.status(400).json({ error: '아이디, 복구 코드, 새 비밀번호를 모두 입력하세요.' });
+    if (newPassword.length < 4) return res.status(400).json({ error: '새 비밀번호는 4자 이상 입력하세요.' });
+    const normId = normalizeId(rawId);
+    const nextCode = generateRecoveryCode();
+    const now = new Date().toISOString();
+    if (HAS_SUPABASE) {
+      const { data: rows } = await sb.get('/dc_users', { params: { user_id: 'eq.' + normId, select: '*' } });
+      const found = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      if (!found) return res.status(404).json({ error: '아이디를 찾을 수 없습니다.' });
+      if (!found.recovery_code_hash || !verifyPw(recoveryCode, found.recovery_code_hash)) {
+        return res.status(403).json({ error: '복구 코드가 일치하지 않습니다.' });
+      }
+      await sb.patch('/dc_users', { pw_hash: hashPw(newPassword), recovery_code_hash: hashPw(nextCode), updated_at: now }, { params: { user_id: 'eq.' + normId }, headers: { Prefer: 'return=minimal' } });
+      return res.json({ ok: true, recoveryCode: nextCode, message: '비밀번호가 재설정되었습니다. 새 복구 코드를 꼭 보관하세요.' });
+    }
+    const result = await runAuthSerialized(() => {
+      const users = readUsersLocal();
+      const found = findUserEntry(users, rawId);
+      if (!found.entry) return { status: 404, body: { error: '아이디를 찾을 수 없습니다.' } };
+      if (!found.entry.recoveryCodeHash || !verifyPw(recoveryCode, found.entry.recoveryCodeHash)) {
+        return { status: 403, body: { error: '복구 코드가 일치하지 않습니다.' } };
+      }
+      found.entry.pw = hashPw(newPassword);
+      found.entry.recoveryCodeHash = hashPw(nextCode);
+      found.entry.updatedAt = now;
+      users[found.key] = found.entry;
+      saveUsersLocal(users);
+      return { status: 200, body: { ok: true, recoveryCode: nextCode, message: '비밀번호가 재설정되었습니다. 새 복구 코드를 꼭 보관하세요.' } };
+    });
+    return res.status(result.status).json(result.body);
+  } catch (e) {
+    res.status(500).json({ error: e.response?.data?.message || e.message });
   }
 });
 
